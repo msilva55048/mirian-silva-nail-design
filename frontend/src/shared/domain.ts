@@ -213,7 +213,7 @@ export function getConfiguredClientStartMinutes(
         .map((item) => timeToMinutes(String(item.start_time).slice(0, 5)));
 
     return [...new Set([...baseStarts, ...addedStarts])]
-        .filter((start) => !removedStarts.has(start))
+        .filter((start) => start !== 15 * 60 && !removedStarts.has(start))
         .sort((a, b) => a - b);
 }
 

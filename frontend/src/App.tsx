@@ -1,5 +1,6 @@
+import {isUnavailableBookingError, unavailableBookingMessage} from "./shared/bookingErrors";
 import {getClientBookingStartContext, canServiceUseClientStart, getAgendaDurationMinutes} from "./shared/dynamicSchedule";
-import {getPublicBaseStartMinutes} from "./shared/publicSchedule";
+import {getPublicBaseStartMinutes, usesTuesday2027Schedule} from "./shared/publicSchedule";
 import {isClientBookingDateBlocked} from "./features/public/bookingDateRules";
 import {getAvailableClientStarts} from "./features/public/clientAvailability";
 import {SelectedClientCard} from "./features/admin/SelectedClientCard";
@@ -446,7 +447,7 @@ function getConfiguredClientStartMinutes(
     // Os horários-base e qualquer horário adicionado pelo painel são âncoras fixas.
     // Um horário removido pelo painel não pode reaparecer como horário disponível.
     return [...new Set([...baseStarts, ...addedStarts])]
-        .filter((start) => !removedStarts.has(start))
+        .filter((start) => start !== 15 * 60 && !removedStarts.has(start))
         .sort((a, b) => a - b);
 }
 
@@ -457,7 +458,7 @@ function getConfiguredAdminStartMinutes(
     overrides: ScheduleTimeOverride[] = [],
 ) {
     if (!date) return [] as number[];
-    const baseStarts = getFixedAdminManualStartMinutes(date);
+    const baseStarts = [...getFixedAdminManualStartMinutes(date), ...(usesTuesday2027Schedule(date) ? getPublicBaseStartMinutes(date) : [])];
     const dateOverrides = overrides.filter((item) => item.override_date === date);
     const removed = new Set(dateOverrides.filter((item) => !item.is_available).map((item) => timeToMinutes(String(item.start_time).slice(0, 5))));
     const added = dateOverrides.filter((item) => item.is_available).map((item) => timeToMinutes(String(item.start_time).slice(0, 5)));
@@ -1753,7 +1754,10 @@ function PublicSite() {
                     : state === "blocked" ? "A permissão de notificações está bloqueada nas configurações do navegador."
                         : state === "unsupported" ? "Este navegador não oferece suporte a notificações Web Push."
                             : "");
-            } catch { setClientPushState("inactive"); }
+            } catch (error) {
+                setClientPushState("error");
+                setClientPushError(error instanceof Error ? error.message : "Não foi possível verificar as notificações. Tente novamente.");
+            }
         })();
     }, [clientProfile]);
 
@@ -1851,12 +1855,15 @@ function PublicSite() {
     }, [clientProfileId]);
 
     async function toggleClientPush() {
+        if (clientPushState === "loading") return;
         setClientPushError("");
         if (clientPushState !== "active" && isIOSDevice() && !isStandaloneDisplay()) { setShowIosPushGuide(true); return; }
+        setClientPushState("loading");
         try {
             if (clientPushState === "active") { await disableClientPush(); setClientPushState("inactive"); }
             else { await enableClientPush(); setClientPushState(await isClientPushRegistered() ? "active" : "inactive"); }
         } catch (error) {
+            setClientPushState(await getClientPushState().catch((): ClientPushState => "error"));
             setClientPushError(error instanceof Error ? error.message : "Não foi possível ativar os lembretes.");
         }
     }
@@ -3635,9 +3642,13 @@ function PublicSite() {
             closeBooking();
         } catch (error) {
             console.error("Erro ao confirmar agendamento:", error);
-            setBookingError(
-                "Não foi possível salvar o agendamento online. Verifique sua conexão e tente novamente.",
-            );
+            if (isUnavailableBookingError(error)) {
+                setSelectedTime("");
+                setBookingStep(3);
+                setBookingError(unavailableBookingMessage);
+            } else {
+                setBookingError("Não foi possível salvar o agendamento online. Tente novamente em instantes.");
+            }
         } finally {
             setIsConfirmingBooking(false);
         }
@@ -3999,7 +4010,7 @@ function PublicSite() {
                         </nav>
                         {clientPushError && <p className="client-push-hint">{clientPushError}</p>}
                         {showIosPushGuide && <div className="client-modal-backdrop"><section className="client-modal" role="dialog" aria-modal="true"><button className="client-modal__close" type="button" onClick={() => setShowIosPushGuide(false)}>×</button><span className="client-modal__eyebrow">Ative as notificações no iPhone</span><h2>Adicione este site à Tela de Início</h2><p>Toque em Compartilhar → Adicionar à Tela de Início. Depois abra pelo novo ícone e toque novamente no sino.</p><button type="button" className="booking-modal__button primary-action" onClick={() => setShowIosPushGuide(false)}>Entendi</button></section></div>}
-                        {showClientNotifications && <div className="client-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowClientNotifications(false); }}><section className="client-modal client-notifications-modal" role="dialog" aria-modal="true" aria-labelledby="client-notifications-title"><button className="client-modal__close" type="button" onClick={() => setShowClientNotifications(false)}>×</button><div className="client-notifications-modal__header"><div><span className="client-modal__eyebrow">Central de notificações</span><h2 id="client-notifications-title">Notificações</h2></div>{unreadClientNotificationCount > 0 && <button type="button" onClick={() => void markAllClientNotificationsRead()}>Marcar todas como lidas</button>}</div><div className="client-notification-push-control"><div className="client-notification-push-control__copy"><strong>Ativar notificações</strong><span>{clientPushState === "active" ? "Notificações ativadas" : clientPushState === "loading" ? "Verificando status..." : clientPushState === "ios-home-screen" ? "Adicione à Tela de Início para ativar" : "Notificações desativadas"}</span></div><button type="button" role="switch" aria-checked={clientPushState === "active"} aria-label={clientPushState === "active" ? "Desativar notificações" : "Ativar notificações"} className={`client-notification-push-toggle${clientPushState === "active" ? " is-active" : ""}`} disabled={clientPushState === "loading"} onClick={() => void toggleClientPush()} /></div><section className="referral-state-card"><span className="client-modal__eyebrow">Indicações</span><h3>Acompanhe suas indicações e seus descontos.</h3>{activeReferrals.length ? activeReferrals.map((referral) => <article key={referral.referral_id} className="referral-state-card__item"><strong>{referral.referred_name}</strong><span className={`referral-state-badge referral-state-badge--${referral.referral_status.toLowerCase()}`}>{referral.referral_status}</span>{referral.referral_status === "REALIZADA" && (referral.reward_id ? <small>Desconto de {referral.discount_percent ?? 30}% {referral.reward_status === "reserved" ? "reservado" : "disponível"}</small> : <small>Atendimento concluído; desconto pendente de regularização.</small>)}</article>) : <p>Você não possui indicações ativas para resgatar desconto no momento. Compartilhe seu link de indicação e acompanhe por aqui o status das suas amigas indicadas.</p>}</section><div className="client-notifications-list">{clientNotifications.length ? clientNotifications.map((notification) => <button key={notification.id} type="button" className={`client-notification-item${notification.read_at ? "" : " is-unread"}`} onClick={() => openClientNotification(notification)}><strong>{notification.title}</strong><p>{notification.message}</p><small>{new Date(notification.created_at).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}</small></button>) : <p className="client-account__empty">Nenhuma notificação por enquanto.</p>}</div></section></div>}
+                        {showClientNotifications && <div className="client-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowClientNotifications(false); }}><section className="client-modal client-notifications-modal" role="dialog" aria-modal="true" aria-labelledby="client-notifications-title"><button className="client-modal__close" type="button" onClick={() => setShowClientNotifications(false)}>×</button><div className="client-notifications-modal__header"><div><span className="client-modal__eyebrow">Central de notificações</span><h2 id="client-notifications-title">Notificações</h2></div>{unreadClientNotificationCount > 0 && <button type="button" onClick={() => void markAllClientNotificationsRead()}>Marcar todas como lidas</button>}</div><div className="client-notification-push-control"><div className="client-notification-push-control__copy"><strong>Ativar notificações</strong><span>{clientPushState === "active" ? "Notificações ativadas" : clientPushState === "loading" ? "Verificando status..." : clientPushState === "ios-home-screen" ? "Adicione à Tela de Início para ativar" : "Notificações desativadas"}</span></div><button type="button" role="switch" aria-checked={clientPushState === "active"} aria-label={clientPushState === "active" ? "Desativar notificações" : "Ativar notificações"} className={`client-notification-push-toggle${clientPushState === "active" ? " is-active" : ""}`} disabled={clientPushState === "loading"} onClick={() => void toggleClientPush()} /></div>{clientPushError && <p className="client-push-hint" role="status">{clientPushError}</p>}<section className="referral-state-card"><span className="client-modal__eyebrow">Indicações</span><h3>Acompanhe suas indicações e seus descontos.</h3>{activeReferrals.length ? activeReferrals.map((referral) => <article key={referral.referral_id} className="referral-state-card__item"><strong>{referral.referred_name}</strong><span className={`referral-state-badge referral-state-badge--${referral.referral_status.toLowerCase()}`}>{referral.referral_status}</span>{referral.referral_status === "REALIZADA" && (referral.reward_id ? <small>Desconto de {referral.discount_percent ?? 30}% {referral.reward_status === "reserved" ? "reservado" : "disponível"}</small> : <small>Atendimento concluído; desconto pendente de regularização.</small>)}</article>) : <p>Você não possui indicações ativas para resgatar desconto no momento. Compartilhe seu link de indicação e acompanhe por aqui o status das suas amigas indicadas.</p>}</section><div className="client-notifications-list">{clientNotifications.length ? clientNotifications.map((notification) => <button key={notification.id} type="button" className={`client-notification-item${notification.read_at ? "" : " is-unread"}`} onClick={() => openClientNotification(notification)}><strong>{notification.title}</strong><p>{notification.message}</p><small>{new Date(notification.created_at).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}</small></button>) : <p className="client-account__empty">Nenhuma notificação por enquanto.</p>}</div></section></div>}
                     </header>
 
                     {clientOpportunityError && !clientOpportunityLoading && opportunityDeepLinkId && (
@@ -11396,6 +11407,11 @@ function AdminPanel() {
             return;
         }
 
+        const scheduleChanged = selectedAdminAppointment.appointment_date !== editAppointmentDate
+            || selectedAdminAppointment.start_time.slice(0, 5) !== editAppointmentTime.slice(0, 5);
+        const reopening = scheduleChanged && ["completed", "cancelled", "no-show"].includes(selectedAdminAppointment.status);
+        if (reopening && !window.confirm("Este atendimento está encerrado. Deseja reabri-lo como agendado na nova data? O estado anterior será preservado no histórico de auditoria.")) return;
+
         setIsSavingAppointment(true);
 
         try {
@@ -11408,16 +11424,26 @@ function AdminPanel() {
                 appointment_date: editAppointmentDate,
                 start_time: editAppointmentTime,
                 duration_minutes: service.duration_minutes,
+                ...(reopening ? {status: "confirmed" as const} : {}),
             };
 
-            const {error} = await supabase
+            const {data, error} = await supabase
                 .from("appointments")
                 .update(updates)
-                .eq("id", selectedAdminAppointment.id);
+                .eq("id", selectedAdminAppointment.id)
+                .eq("status", selectedAdminAppointment.status)
+                .eq("appointment_date", selectedAdminAppointment.appointment_date)
+                .eq("start_time", selectedAdminAppointment.start_time)
+                .select("*")
+                .single();
 
             if (error) {
                 const detail = `${error.message} ${error.details ?? ""}`.toLowerCase();
-                const friendlyMessage = detail.includes("horário ocupado") || detail.includes("conflito")
+                const friendlyMessage = error.code === "PGRST116"
+                    ? "Este agendamento foi atualizado por outra rotina. Reabra o atendimento e confira o status antes de salvar."
+                    : detail.includes("reabertura") || detail.includes("concluído")
+                        ? error.message
+                    : detail.includes("horário ocupado") || detail.includes("conflito")
                     ? "O horário escolhido está ocupado por outro atendimento."
                     : detail.includes("horário bloqueado")
                         ? "O horário escolhido está bloqueado."
@@ -11428,7 +11454,8 @@ function AdminPanel() {
                 return;
             }
 
-            const updated = {...selectedAdminAppointment, ...updates};
+            // Use the persisted row, including any fields reset by the database.
+            const updated = data as AdminAppointment;
             setAppointments((current) => current.map((item) => item.id === updated.id ? updated : item));
             setSelectedAdminAppointment(updated);
             setAgendaDate(editAppointmentDate);

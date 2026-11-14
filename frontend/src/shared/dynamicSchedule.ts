@@ -53,9 +53,11 @@ export function getClientBookingStartContext(
         for (const appointment of validAppointments) {
             const start = timeToMinutes(appointment.startTime);
             if (!reachableStarts.has(start)) continue;
-            if (start === 13 * 60) continue;
+            if (!usesTuesday2027Schedule(date) && start >= 13 * 60 && start < 17 * 60) continue;
             const candidate = start + getAgendaDurationMinutes(appointment.durationMinutes);
 
+            if (candidate === 15 * 60) continue;
+            if (!usesTuesday2027Schedule(date) && candidate > 13 * 60 && candidate < 17 * 60) continue;
             if (removedStarts.has(candidate)) continue;
 
             const nextFixedStart = fixedStarts.find((fixedStart) => fixedStart > start);
@@ -89,10 +91,11 @@ export function canServiceUseClientStart(
     context: ClientBookingStartContext,
     serviceName?: string,
 ) {
-    if (!Number.isFinite(serviceDurationMinutes) || serviceDurationMinutes <= 0) return false;
+    if (!Number.isFinite(serviceDurationMinutes) || serviceDurationMinutes <= 0 || start === 15 * 60) return false;
     const agendaDuration = getAgendaDurationMinutes(serviceDurationMinutes);
-    if (usesTuesday2027Schedule(context.date) && start >= 19 * 60 + 30 &&
-        start + agendaDuration > 21 * 60 + 30) {
+    if (!usesTuesday2027Schedule(context.date) && start >= 13 * 60 && start < 17 * 60 && start + agendaDuration > 15 * 60) return false;
+    const protectedEnd = usesTuesday2027Schedule(context.date) && start >= 19 * 60 + 30 ? 21 * 60 + 30 : 21 * 60;
+    if (start >= 19 * 60 && start + agendaDuration > protectedEnd) {
         return false;
     }
     if (start === 13 * 60 && serviceName !== undefined) {
@@ -101,7 +104,7 @@ export function canServiceUseClientStart(
     }
     if (context.fixedStarts.includes(start)) return true;
 
-    if (!context.generatedStarts.includes(start)) {
+    if ((!usesTuesday2027Schedule(context.date) && start > 13 * 60 && start < 17 * 60) || !context.generatedStarts.includes(start)) {
         return false;
     }
 

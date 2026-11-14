@@ -1,7 +1,7 @@
 import {supabase} from "./supabase";
 import {hasWebPushConfiguration, isWebPushSupported, vapidPublicKey, webPushConfigurationError} from "./pushConfig";
 
-export type ClientPushState = "loading" | "active" | "inactive" | "unsupported" | "ios-home-screen" | "configuration-error" | "blocked";
+export type ClientPushState = "loading" | "error" | "active" | "inactive" | "unsupported" | "ios-home-screen" | "configuration-error" | "blocked";
 
 export function isIOSDevice() {
     return /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
@@ -22,7 +22,10 @@ function decodeKey(value: string) {
 }
 
 async function registration() {
-    return navigator.serviceWorker.register("/push-sw.js", {scope: "/"});
+    await navigator.serviceWorker.register("/push-sw.js", {scope: "/"});
+    const active = await navigator.serviceWorker.ready;
+    if (!active.active) throw new Error("O Service Worker de notificações ainda não está ativo.");
+    return active;
 }
 
 async function send(action: "subscribe" | "unsubscribe", subscription: PushSubscription) {
@@ -48,7 +51,8 @@ export async function getClientPushState(): Promise<ClientPushState> {
     if (Notification.permission === "denied") return "blocked";
     if (Notification.permission !== "granted") return "inactive";
     const subscription = await (await registration()).pushManager.getSubscription();
-    return subscription ? "active" : "inactive";
+    if (!subscription) return "inactive";
+    return await isClientPushRegistered() ? "active" : "inactive";
 }
 
 export async function enableClientPush() {
@@ -61,7 +65,10 @@ export async function enableClientPush() {
     const reg = await registration();
     const current = await reg.pushManager.getSubscription();
     const subscription = current ?? await reg.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: decodeKey(vapidPublicKey!)});
-    try { await send("subscribe", subscription); } catch (error) { if (!current) await subscription.unsubscribe(); throw error; }
+    try {
+        await send("subscribe", subscription);
+        if (!await isClientPushRegistered()) throw new Error("O backend não confirmou a ativação das notificações neste aparelho.");
+    } catch (error) { if (!current) await subscription.unsubscribe(); throw error; }
 }
 
 export async function disableClientPush() {
@@ -69,4 +76,5 @@ export async function disableClientPush() {
     const subscription = await (await registration()).pushManager.getSubscription();
     if (!subscription) return;
     await send("unsubscribe", subscription);
+    if (await isClientPushRegistered()) throw new Error("O backend ainda reconhece as notificações como ativas.");
 }

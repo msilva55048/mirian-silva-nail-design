@@ -49,9 +49,10 @@ async function dispatch(h: Record<string, string>) {
     if (error) return json({error: error.message}, 500, h);
     let sent = 0;
     for (const appointment of (appointments || [])) {
-        const {data: claim} = await admin.from("client_push_reminders").upsert({appointment_id: appointment.id, client_id: appointment.client_id}, {onConflict: "appointment_id,reminder_type", ignoreDuplicates: true}).select("id,status").maybeSingle();
+        const {data: claim, error: claimError} = await admin.from("client_push_reminders").upsert({appointment_id: appointment.id, client_id: appointment.client_id, appointment_at: appointment.appointment_at}, {onConflict: "appointment_id,reminder_type,appointment_at", ignoreDuplicates: true}).select("id,status").maybeSingle();
+        if (claimError) return json({error: "Não foi possível registrar o lembrete."}, 500, h);
         if (!claim || claim.status === "processed") continue;
-        await admin.rpc("create_client_notification", {p_client_id: appointment.client_id, p_type: "appointment-reminder", p_title: "Lembrete do seu agendamento", p_message: `Seu agendamento de ${appointment.service_name} é em aproximadamente 2 horas.`, p_data: {appointment_id: appointment.id}, p_entity_type: "appointment", p_entity_id: appointment.id, p_dedupe_key: `appointment-reminder:${appointment.id}`});
+        await admin.rpc("create_client_notification", {p_client_id: appointment.client_id, p_type: "appointment-reminder", p_title: "Lembrete do seu agendamento", p_message: `Seu agendamento de ${appointment.service_name} é em aproximadamente 2 horas.`, p_data: {appointment_id: appointment.id}, p_entity_type: "appointment", p_entity_id: appointment.id, p_dedupe_key: `appointment-reminder:${appointment.id}:${appointment.appointment_at}`});
         const {data: subs} = await admin.from("client_push_subscriptions").select("id,endpoint,p256dh,auth_key").eq("client_id", appointment.client_id);
         const payload = JSON.stringify({title: "Lembrete de horario do seu agendamento com a Mirian", body: `Seu agendamento de ${appointment.service_name} é em aproximadamente 2 horas.`, url: `/client/reminder?appointment_id=${encodeURIComponent(appointment.id)}`});
         let failed = false;
