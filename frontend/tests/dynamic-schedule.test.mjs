@@ -55,3 +55,34 @@ test('sábado encerra os inícios públicos em 13:00', () => {
     assert.equal(c.allStarts.includes(810), false);
     assert.equal(c.allStarts.includes(840), false);
 });
+
+test('12:30 never appears for clients on any weekday, service duration, or public override', () => {
+    const week = ['2026-10-12', '2026-10-13', '2026-10-14', '2026-10-15', '2026-10-16', '2026-10-17', '2026-10-18'];
+    for (const currentDate of week) {
+        for (const duration of [20, 30, 60, 90, 120, 180]) {
+            const source = {...appointment('11:00', duration), date: currentDate};
+            const c = context(currentDate, [source]);
+            assert.equal(c.generatedStarts.includes(750), false, `${currentDate}, duration ${duration}`);
+            assert.equal(c.allStarts.includes(750), false, `${currentDate}, duration ${duration}`);
+            assert.equal(allows(750, duration, c, 'Qualquer serviço'), false);
+        }
+
+        const lunchOverride = {override_date: currentDate, start_time: '12:30', is_available: true};
+        const overridden = context(currentDate, [], [lunchOverride]);
+        assert.equal(overridden.allStarts.includes(750), false, `${currentDate}, public override`);
+        assert.equal(allows(750, 30, overridden), false);
+    }
+});
+
+test('Tuesday 2027 lunch slot is suppressed while its other dynamic starts remain', () => {
+    const tuesday = '2027-01-05';
+    const c = context(tuesday, [
+        {...appointment('10:30', 120), date: tuesday},
+        {...appointment('13:30', 60), date: tuesday},
+    ]);
+    assert.equal(c.generatedStarts.includes(750), false);
+    assert.equal(c.allStarts.includes(750), false);
+    assert.ok(c.allStarts.includes(14 * 60 + 30));
+    assert.ok(c.fixedStarts.includes(13 * 60 + 30));
+    assert.equal(allows(13 * 60 + 30, 60, c, 'Alongamento'), true);
+});

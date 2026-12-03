@@ -1,6 +1,7 @@
 import {getConfiguredClientStartMinutes, timeToMinutes, type Appointment, type ScheduleTimeOverride} from './domain.ts';
 import {usesTuesday2027Schedule} from './publicSchedule.ts';
 const REPAIR_AGENDA_SLOT_MINUTES = 30;
+const RESERVED_CLIENT_LUNCH_START_MINUTES = 12 * 60 + 30;
 export function getAgendaDurationMinutes(durationMinutes: number) {
     if (!Number.isFinite(durationMinutes) || durationMinutes <= 0) return 0;
 
@@ -23,7 +24,8 @@ export function getClientBookingStartContext(
     overrides: ScheduleTimeOverride[] = [],
     excludedAppointmentId?: string,
 ): ClientBookingStartContext {
-    const fixedStarts = getConfiguredClientStartMinutes(date, overrides);
+    const fixedStarts = getConfiguredClientStartMinutes(date, overrides)
+        .filter((start) => start !== RESERVED_CLIENT_LUNCH_START_MINUTES);
     const fixedStartSet = new Set(fixedStarts);
 
     const removedStarts = new Set(
@@ -56,6 +58,7 @@ export function getClientBookingStartContext(
             if (!usesTuesday2027Schedule(date) && start >= 13 * 60 && start < 17 * 60) continue;
             const candidate = start + getAgendaDurationMinutes(appointment.durationMinutes);
 
+            if (candidate === RESERVED_CLIENT_LUNCH_START_MINUTES) continue;
             if (candidate === 15 * 60) continue;
             if (!usesTuesday2027Schedule(date) && candidate > 13 * 60 && candidate < 17 * 60) continue;
             if (removedStarts.has(candidate)) continue;
@@ -92,6 +95,7 @@ export function canServiceUseClientStart(
     serviceName?: string,
 ) {
     if (!Number.isFinite(serviceDurationMinutes) || serviceDurationMinutes <= 0 || start === 15 * 60) return false;
+    if (start === RESERVED_CLIENT_LUNCH_START_MINUTES) return false;
     const agendaDuration = getAgendaDurationMinutes(serviceDurationMinutes);
     if (!usesTuesday2027Schedule(context.date) && start >= 13 * 60 && start < 17 * 60 && start + agendaDuration > 15 * 60) return false;
     const protectedEnd = usesTuesday2027Schedule(context.date) && start >= 19 * 60 + 30 ? 21 * 60 + 30 : 21 * 60;

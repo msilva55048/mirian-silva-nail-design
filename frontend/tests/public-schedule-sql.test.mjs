@@ -7,15 +7,23 @@ import {getPublicBaseStartMinutes} from '../src/shared/publicSchedule.ts';
 test('corrective SQL and real create/reschedule RPCs follow official dates and repair rules',async()=>{
  const db=new PGlite();
  try {
-  await db.exec(`create schema auth;
+  await db.exec(`create role anon;
+   create role authenticated;
+   create role service_role;
+   create schema auth;
    create function auth.uid() returns uuid language sql as $$ select '00000000-0000-4000-8000-000000000001'::uuid $$;
+   create function public.is_admin() returns boolean language sql as $$ select false $$;
    create table client_profiles(id uuid primary key,user_id uuid,full_name text,phone text,email text);
    insert into client_profiles values('00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000001','Teste','synthetic','synthetic');
    create table services(id bigint primary key,name text,duration_minutes integer,price_cents integer);
    insert into services values(1,'Normal',30,100),(2,'Reparo de Unha (Unitário)',20,100),(3,'Esmaltação Básica',30,100);
    create table appointments(id uuid primary key default gen_random_uuid(),client_id uuid,client_name text,client_phone text,client_email text,service_name text,appointment_date date,start_time time,duration_minutes integer,price_cents integer,status text);
    create table schedule_time_overrides(override_date date,start_time time,is_available boolean);
-   create table schedule_blocks(block_date date,start_time time,end_time time);`);
+   create table schedule_blocks(block_date date,start_time time,end_time time);
+   create function public.waitlist_released_slot_is_eligible(date, time without time zone, integer, uuid default null)
+    returns boolean language sql stable security definer as $$ select true $$;
+   create table public.waitlist_opportunities(status text, start_time time, updated_at timestamptz default now());
+   insert into services values(80,'Longo',90,100),(81,'Uma hora',60,100);`);
   const old=await readFile(new URL('../supabase/migrations/20260908180000_dynamic_repair_slots.sql',import.meta.url),'utf8');
   // Only this synthetic database freezes the clock for repeatable 2026 fixtures.
   await db.exec(old.replaceAll('now()',"timestamptz '2026-09-08T12:00:00Z'"));
@@ -23,6 +31,7 @@ test('corrective SQL and real create/reschedule RPCs follow official dates and r
   await db.exec(await readFile(new URL('../supabase/migrations/20260908220000_final_public_booking_schedule.sql',import.meta.url),'utf8'));
   await db.exec(await readFile(new URL('../supabase/migrations/20260908230000_dynamic_appointment_end_slots.sql',import.meta.url),'utf8'));
   await db.exec(await readFile(new URL('../supabase/migrations/20260916120000_start_client_grid_on_october_2.sql',import.meta.url),'utf8'));
+  await db.exec(await readFile(new URL('../supabase/migrations/20261203160000_reserve_dynamic_lunch_slot.sql',import.meta.url),'utf8'));
   const allowed=async(date,time,duration=30,name='Normal')=>(await db.query('select client_booking_start_allowed($1,$2,$3,$4,null) as ok',[date,time,name,duration])).rows[0].ok;
   const create=async(date,time,name='Normal')=>(await db.query('select create_my_appointment($1,$2,$3) as id',[name,date,time])).rows[0].id;
   let lastId;
@@ -95,5 +104,13 @@ test('corrective SQL and real create/reschedule RPCs follow official dates and r
   assert.equal(await allowed('2026-10-27','10:30',120),true);
   await db.exec("update schedule_time_overrides set is_available=false");
   assert.equal(await allowed('2026-10-27','10:30',30),false);
+  assert.equal(await allowed('2026-10-27','12:30',30),false);
+  await create('2026-10-27','11:00','Longo');
+  await assert.rejects(create('2026-10-27','12:30','Normal'));
+  const rescheduleTarget = await create('2026-10-27','07:00','Normal');
+  await assert.rejects(db.query('select reschedule_my_appointment($1,$2,$3)',[rescheduleTarget,'2026-10-27','12:30']));
+  await db.exec('truncate appointments,schedule_time_overrides');
+  await create('2026-10-27','11:00','Uma hora');
+  assert.equal(await allowed('2026-10-27','12:00',30),true);
  } finally {await db.close();}
 });
