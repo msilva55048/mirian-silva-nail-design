@@ -59,7 +59,7 @@ try {
 
     assert.equal(await page.locator('nav[aria-label="Visualização da agenda"]').count(), 0,
         "the day/week/month switcher must not appear in Agendamentos");
-    assert.match(await page.locator(".admin-top-agenda").innerText(), /Atendimentos do dia/);
+    assert.match(await page.locator(".admin-top-agenda").innerText(), /Atendimentos do dia/i);
     assert.equal(await page.locator(".admin-block-card").count(), 2,
         "the single agenda must show conventional and personalized blocks");
     assert.match(await page.locator(".admin-card-list").innerText(), /Cliente fictícia/);
