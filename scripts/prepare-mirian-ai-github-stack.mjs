@@ -125,6 +125,8 @@ create table if not exists public.schedule_time_overrides (
 );
 create table if not exists public.whatsapp_notifications (
   id uuid primary key default gen_random_uuid(),
+  appointment_id bigint,
+  notification_type text,
   client_id uuid references public.client_profiles(id) on delete set null,
   phone text,
   message text not null default '',
