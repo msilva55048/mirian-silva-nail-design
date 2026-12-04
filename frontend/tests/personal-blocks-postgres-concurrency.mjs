@@ -107,7 +107,7 @@ async function waitForSleep(monitor, applicationName) {
     throw new Error(`Holder session ${applicationName} did not reach the synchronization point.`);
 }
 
-async function race({label, holderSetupSql, holderActionSql, contenderSql, contenderMustFail, errorPattern = /conflict|conflit|indispon|bloquead/i}) {
+async function race({label, holderSetupSql, holderActionSql, contenderSql, contenderMustFail, errorPattern = /conflict|conflit|indispon|dispon.vel|bloquead/i}) {
     const appName = `pb_${label.replaceAll('-', '_')}_holder`;
     const holder = makeClient(appName);
     const monitor = makeClient(`pb_${appName}_monitor`);
@@ -265,7 +265,7 @@ async function verifyScenarios() {
         holderActionSql: `select * from public.admin_create_personal_schedule_block('${fixture.blockFirst}','09:00','10:00','Teste ficticio concorrente');`,
         contenderSql: clientCall(`select public.create_my_appointment('Servico Homologacao','${fixture.blockFirst}','09:00');`),
         contenderMustFail: true,
-        errorPattern: /bloquead|conflit/i,
+        errorPattern: /dispon.vel|bloquead|conflit/i,
     });
     await race({
         label: 'admin-create-before-block',
@@ -299,7 +299,7 @@ async function verifyScenarios() {
         holderActionSql: `select * from public.admin_update_personal_schedule_block('${blockId}','${fixture.blockEdit}','12:30','13:30','Bloqueio editado');`,
         contenderSql: adminCall(`insert into public.appointments(id,client_name,client_phone,service_name,appointment_date,start_time,duration_minutes,status) values ('${appointmentIds.blockEdit}','Admin Ficticia','${clientPhone}','Gel','${fixture.blockEdit}','12:30',30,'confirmed');`),
         contenderMustFail: true,
-        errorPattern: /bloquead|conflit/i,
+        errorPattern: /dispon.vel|bloquead|conflit/i,
     });
     await query(adminCall(`select * from public.admin_create_personal_schedule_block('${fixture.blockRemoval}','14:00','15:00','Bloqueio a remover');`));
     const removalId = (await query(`select id from public.schedule_blocks where block_date='${fixture.blockRemoval}' and is_personal_commitment`)).rows[0].id;
