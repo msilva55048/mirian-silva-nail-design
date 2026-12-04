@@ -36,7 +36,7 @@ test("Cloudflare adapter sends only one request to the fixed chat and embedding 
     const provider = createMirianAiProvider({
       get: (name) => ({
         MIRIAN_AI_PROVIDER: "cloudflare-workers-ai",
-        CLOUDFLARE_ACCOUNT_ID: "test-cloudflare-account-id",
+        CLOUDFLARE_ACCOUNT_ID: "1234567890abcdef1234567890abcdef",
         CLOUDFLARE_API_TOKEN: "x",
       })[name],
     });
@@ -74,11 +74,11 @@ test("clear operational intents select only relevant tool schemas while unknown 
 
 test("provider prompts and tool results use reversible private aliases", () => {
   const privacy = createPrivacyContext();
-  privacy.maskValue("CLIENTE_FICTICIO_HOMOLOGACAO");
-  const prompt = privacy.maskText("Localize CLIENTE_FICTICIO_HOMOLOGACAO, telefone 00000000000, e-mail cliente-ficticio@example.invalid. A cliente OUTRO_CLIENTE_FICTICIO_B fez cadastro.");
-  assert.doesNotMatch(prompt, /CLIENTE_FICTICIO_HOMOLOGACAO|99999-8888|cliente-ficticio@example\.invalid|OUTRO_CLIENTE_FICTICIO_B/);
+  privacy.maskValue("Aurora Ficticia");
+  const prompt = privacy.maskText("Localize Aurora Ficticia, telefone 00000000000, e-mail aurora-ficticia@example.invalid. A cliente Brisa Ficticia fez cadastro.");
+  assert.doesNotMatch(prompt, /Aurora Ficticia|99999-8888|aurora-ficticia@example\.invalid|Brisa Ficticia/);
   assert.match(prompt, /\[DADO_PRIVADO_\d{4}\]/);
-  const result = privacy.sanitizeToolResult({id: "12345678-1234-1234-1234-123456789012", client_id: "12345678-1234-1234-1234-123456789013", client_name: "CLIENTE_FICTICIO_HOMOLOGACAO", client_phone: "00000000000", anamnesis: {allergies: "acrilato", diabetes: false}}, "get_client_details");
+  const result = privacy.sanitizeToolResult({id: "12345678-1234-1234-1234-123456789012", client_id: "12345678-1234-1234-1234-123456789013", client_name: "Aurora Ficticia", client_phone: "00000000000", anamnesis: {allergies: "acrilato", diabetes: false}}, "get_client_details");
   const encoded = JSON.stringify(result);
   assert.doesNotMatch(encoded, /CLIENTE_FICTICIO_HOMOLOGACAO|00000000000|acrilato|false/);
   const restored = privacy.restoreText(`Cliente ${result.client_name} possui alergias ${result.anamnesis.allergies}.`);
