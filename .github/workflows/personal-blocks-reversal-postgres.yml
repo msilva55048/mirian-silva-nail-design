@@ -1,0 +1,55 @@
+name: Personal blocks frontend rollback test
+
+on:
+  push:
+    branches:
+      - recovery/personal-blocks-reversal
+    paths:
+      - '.github/workflows/personal-blocks-reversal-postgres.yml'
+      - 'frontend/tests/personal-blocks-frontend-reversal-postgres.mjs'
+      - 'frontend/supabase/baseline/20261201_public_consolidated.sql'
+      - 'frontend/supabase/migrations/20261203160000_reserve_dynamic_lunch_slot.sql'
+      - 'frontend/supabase/migrations/20261203190000_admin_personal_schedule_blocks.sql'
+      - 'frontend/supabase/migrations/20261203210000_close_personal_block_bypasses.sql'
+
+permissions:
+  contents: read
+
+jobs:
+  frontend-reversal:
+    name: Isolated PostgreSQL 17 frontend rollback test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17.12-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: ci-only-fictitious-password
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - name: Check out isolated recovery branch
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install PostgreSQL client
+        working-directory: frontend
+        run: npm install --no-save --package-lock=false --ignore-scripts pg@8.16.3
+      - name: Run frontend rollback and preservation scenario
+        working-directory: frontend
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: 5432
+          PGDATABASE: postgres
+          PGUSER: postgres
+          PGPASSWORD: ci-only-fictitious-password
+        run: node tests/personal-blocks-frontend-reversal-postgres.mjs
