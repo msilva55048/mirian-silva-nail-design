@@ -31,6 +31,9 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
       - run: npx playwright install --with-deps chromium
+      - name: Generate a fictitious VAPID public key
+        run: |
+          node --input-type=module -e 'import {appendFileSync} from "node:fs"; import {generateKeyPairSync} from "node:crypto"; const {publicKey}=generateKeyPairSync("ec",{namedCurve:"prime256v1"}); const jwk=publicKey.export({format:"jwk"}); const key=Buffer.concat([Buffer.from([4]),Buffer.from(jwk.x,"base64url"),Buffer.from(jwk.y,"base64url")]).toString("base64url"); appendFileSync(process.env.GITHUB_ENV,"VITE_WEB_PUSH_VAPID_PUBLIC_KEY="+key+"\\n");'
       - run: npm run build
       - name: Start local Vite fixture server
         run: |
