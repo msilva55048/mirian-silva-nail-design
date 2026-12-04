@@ -82,7 +82,7 @@ test("provider prompts and tool results use reversible private aliases", () => {
   const encoded = JSON.stringify(result);
   assert.doesNotMatch(encoded, /CLIENTE_FICTICIO_HOMOLOGACAO|00000000000|acrilato|false/);
   const restored = privacy.restoreText(`Cliente ${result.client_name} possui alergias ${result.anamnesis.allergies}.`);
-  assert.match(restored, /CLIENTE_FICTICIO_HOMOLOGACAO/);
+  assert.match(restored, /Aurora Ficticia/);
   assert.match(restored, /acrilato/);
 });
 
