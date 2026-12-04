@@ -42,6 +42,10 @@ jobs:
 
       - name: TypeScript and production build
         working-directory: frontend
+        env:
+          VITE_SUPABASE_URL: https://ci.invalid.supabase.co
+          VITE_SUPABASE_PUBLISHABLE_KEY: ci-only-not-a-real-publishable-key
+          VITE_WEB_PUSH_VAPID_PUBLIC_KEY: BAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
         run: npm run build
 
       - name: Install PostgreSQL client library for the temporary runner
