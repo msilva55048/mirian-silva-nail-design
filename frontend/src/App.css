@@ -2718,3 +2718,134 @@ a {
         font-size: .62rem;
     }
 }
+
+
+/* Formulário de bloqueio personalizado, alinhado à agenda administrativa. */
+.admin-page .admin-block-personal-form {
+  margin: 20px 0;
+  padding: 20px;
+  border: 1px solid var(--color-gold-border) !important;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, .94);
+  box-shadow: 0 12px 35px rgba(83, 48, 58, .06);
+  text-align: center;
+}
+.admin-block-personal-form h3 {
+  margin: 0;
+  color: #4d363e;
+  font-size: 1.08rem;
+}
+.admin-block-personal-form__date {
+  margin: 7px 0 19px;
+  color: #785660;
+  font-weight: 750;
+  text-transform: capitalize;
+}
+.admin-block-personal-form__times {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 190px));
+  justify-content: center;
+  gap: 14px;
+  margin: 0 auto 20px;
+}
+.personal-block-time-picker { position: relative; min-width: 0; }
+.personal-block-time-picker__label {
+  display: block;
+  margin-bottom: 7px;
+  color: #5f454d;
+  font-size: .86rem;
+  font-weight: 800;
+}
+.admin-page .personal-block-time-picker__trigger {
+  width: 100%;
+  min-height: 44px;
+  padding: 9px 12px;
+  border: 1px solid #bc8d83 !important;
+  border-radius: 12px;
+  background: #fffaf9 !important;
+  color: #5e3944 !important;
+  font: inherit;
+  font-weight: 800;
+  letter-spacing: .04em;
+  cursor: pointer;
+}
+.personal-block-time-picker__menu {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 7px);
+  left: 0;
+  width: min(250px, calc(100vw - 64px));
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  padding: 11px;
+  border: 1px solid #bc8d83;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 16px 32px rgba(83, 48, 58, .18);
+  text-align: center;
+}
+.personal-block-time-picker:last-child .personal-block-time-picker__menu { left: auto; right: 0; }
+.personal-block-time-picker__column { min-width: 0; }
+.personal-block-time-picker__column > span { display: block; margin-bottom: 7px; font-size: .76rem; font-weight: 800; color: #704957; }
+.personal-block-time-picker__options { max-height: 184px; overflow-y: auto; display: grid; gap: 3px; }
+.admin-page .personal-block-time-picker__options button {
+  min-height: 34px;
+  border: 1px solid transparent !important;
+  border-radius: 8px;
+  background: #fff !important;
+  color: #5e3944 !important;
+  cursor: pointer;
+}
+.admin-page .personal-block-time-picker__options button:hover,
+.admin-page .personal-block-time-picker__options button[aria-pressed="true"] {
+  border-color: #bc8d83 !important;
+  background: #f7e6e8 !important;
+}
+.admin-block-personal-form__reason { display: grid; gap: 8px; width: 100%; text-align: center; font-weight: 800; color: #5f454d; }
+.admin-page .admin-block-personal-form__reason textarea {
+  display: block;
+  width: 100%;
+  min-height: 86px;
+  padding: 11px 13px;
+  border: 1px solid #bc8d83 !important;
+  border-radius: 12px;
+  background: #fff !important;
+  color: #35272c;
+  font: inherit;
+  resize: vertical;
+  text-align: left;
+}
+.admin-page .admin-block-personal-form__reason textarea:focus,
+.admin-page .personal-block-time-picker__trigger:focus-visible {
+  outline: 2px solid #bc8d83 !important;
+  outline-offset: 2px;
+}
+.admin-block-personal-form__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 16px; }
+.admin-page .admin-block-personal-form__submit {
+  min-height: 44px;
+  padding: 10px 23px;
+  border: 1px solid #bc8d83 !important;
+  border-radius: 999px;
+  background: var(--gradient-primary-action) !important;
+  color: #fff !important;
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+.admin-page .admin-block-personal-form__cancel {
+  min-height: 44px;
+  padding: 10px 20px;
+  border: 1px solid #bc8d83 !important;
+  border-radius: 999px;
+  background: #fff !important;
+  color: #704957 !important;
+  font: inherit;
+  font-weight: 800;
+}
+.admin-page .admin-block-personal-form__actions button:disabled,
+.admin-page .personal-block-time-picker__trigger:disabled { opacity: .55; cursor: wait; }
+@media (max-width: 440px) {
+  .admin-page .admin-block-personal-form { padding: 16px 13px; }
+  .admin-block-personal-form__times { gap: 10px; }
+}
