@@ -37,6 +37,10 @@ jobs:
         run: npm ci
         working-directory: frontend
       - name: TypeScript and production bundle
+        env:
+          VITE_SUPABASE_URL: https://homolog.invalid
+          VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_homologation_build_only
+          VITE_WEB_PUSH_VAPID_PUBLIC_KEY: BGsX0fLhLEJH-Lzm5WOkQPJ3A32BLeszoPShOUXYmMKWT-NC4v4af5uO5-tKfA-eFivOM1drMV7Oy7ZAaDe_UfU
         run: npm run build
         working-directory: frontend
       - name: Node tests
