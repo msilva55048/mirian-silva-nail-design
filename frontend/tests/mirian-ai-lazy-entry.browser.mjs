@@ -39,11 +39,8 @@ try {
   await launcher.click();
   await page.getByRole("button", {name: "Falar comando"}).waitFor();
   assert.equal(await page.getByRole("button", {name: "Fechar Mirian AI"}).count(), 1);
-  await page.evaluate((key) => {
-    const oldValue = localStorage.getItem(key);
-    localStorage.removeItem(key);
-    window.dispatchEvent(new StorageEvent("storage", {key, oldValue, newValue: null, storageArea: localStorage}));
-  }, storageKey);
+  const logout = await page.evaluate(() => window.__mirianAiTestLogout());
+  assert.equal(logout.error, null, "the mocked authenticated admin session logs out successfully");
   await page.getByTestId("mirian-ai-admin-entry").waitFor({state: "detached"});
   await context.close();
 
