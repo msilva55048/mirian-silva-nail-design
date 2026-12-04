@@ -123,7 +123,7 @@ async function run() {
     await admin("select * from public.admin_create_client_appointment('"+profileId+"','Cliente de Reversao Ficticio','"+phone+"',null,'Servico Homologacao','"+newAppointmentDate+"','09:00',60,0);",'reversal-admin-booking');
 
     await assert.rejects(customer("select public.create_my_appointment('Servico Homologacao','"+personalDate+"','10:30');",'reversal-public-conflict'),/bloque|dispon|conflit|hor.rio/i);
-    await assert.rejects(admin("insert into public.appointments(client_id,client_name,client_phone,service_name,appointment_date,start_time,duration_minutes,status) values ('"+profileId+"','Tentativa Ficticia','"+phone+"','Servico Homologacao','"+personalDate+"','10:30',60,'confirmed');",'reversal-admin-conflict'),/conflit|compromisso|bloque/i);
+    await assert.rejects(admin("select * from public.admin_create_client_appointment('"+profileId+"','Tentativa Ficticia','"+phone+"',null,'Servico Homologacao','"+personalDate+"','10:30',60,0);",'reversal-admin-conflict'),/conflit|compromisso|bloque/i);
     console.log('PASS legitimate appointments created; overlapping customer/admin bookings rejected');
 
     await admin("insert into public.schedule_blocks(block_date,start_time,end_time,reason) values ('"+oldBlockDate+"','14:00','15:00','Bloqueio convencional ficticio');",'reversal-old-block-create');
@@ -133,9 +133,9 @@ async function run() {
     assert.equal(updateCheck.rows[0].n,1,'previous admin update operation remains available');
 
     await query("insert into public.booking_holidays(holiday_date,holiday_name,scope,legal_basis) values ('"+holidayDate+"','Feriado ficticio','Nacional','Fixture de CI');\n"+
-      "insert into public.schedule_blocks(block_date,start_time,end_time,reason) values ('"+holidayDate+"','00:00','23:59','Feriado automatico ficticio');");
+      "insert into public.schedule_blocks(block_date,start_time,end_time,reason) values ('"+holidayDate+"','00:00','23:59','Feriado automático fictício');");
     await admin("select * from public.admin_create_personal_schedule_block('"+holidayDate+"','17:00','18:00','Feriado automatico compromisso pessoal ficticio');",'reversal-holiday-personal');
-    await admin("delete from public.schedule_blocks where block_date='"+holidayDate+"' and reason='Feriado automatico ficticio';",'reversal-holiday-unlock');
+    await admin("delete from public.schedule_blocks where block_date='"+holidayDate+"' and reason='Feriado automático fictício';",'reversal-holiday-unlock');
     const holidayState=await query("select (select count(*)::int from public.booking_holidays where holiday_date='"+holidayDate+"') as holiday_count,"+
       "(select count(*)::int from public.booking_holiday_block_exceptions where holiday_date='"+holidayDate+"') as unlock_count,"+
       "(select count(*)::int from public.schedule_blocks where block_date='"+holidayDate+"' and is_personal_commitment) as personal_count");
@@ -144,7 +144,7 @@ async function run() {
     console.log('PASS holiday and explicit unlock retained alongside personal commitment');
 
     const publicRows=await customer("select * from public.client_schedule_blocks where block_date='"+personalDate+"' order by start_time",'reversal-previous-public-view');
-    assert.ok(publicRows.rows.some((r)=>r.start_time==='10:00'&&r.end_time==='11:00'),'previous public UI still sees the blocked interval');
+    assert.ok(publicRows.rows.some((r)=>String(r.start_time).startsWith('10:00')&&String(r.end_time).startsWith('11:00')),'previous public UI still sees the blocked interval');
     assert.ok(publicRows.rows.every((r)=>!Object.hasOwn(r,'reason')&&!Object.hasOwn(r,'is_personal_commitment')),'public view omits private reason and category');
     const privateRows=await customer("select id,block_date,start_time,end_time,reason from public.schedule_blocks where block_date='"+personalDate+"'",'reversal-private-base-table');
     assert.equal(privateRows.rowCount,0,'ordinary authenticated client cannot read private reason');
