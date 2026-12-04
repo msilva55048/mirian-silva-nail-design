@@ -1,0 +1,56 @@
+name: Personal block form visual homologation
+on:
+  push:
+    branches:
+      - homolog/admin-personal-block-ui
+    paths:
+      - ".github/workflows/admin-personal-block-ui.yml"
+      - "frontend/src/App.tsx"
+      - "frontend/src/App.css"
+      - "frontend/src/features/admin/PersonalBlockTimePicker.tsx"
+      - "frontend/tests/admin-personal-block-ui.browser.mjs"
+permissions:
+  contents: read
+jobs:
+  form:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: frontend
+    env:
+      VITE_SUPABASE_URL: https://fixture-personal-block.supabase.co
+      VITE_SUPABASE_PUBLISHABLE_KEY: fixture-public-key
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Substitute fictitious administrator identity in CI workspace
+        run: |
+          sed -i 's/^const MIRIAN_ADMIN_EMAIL = .*;$/const MIRIAN_ADMIN_EMAIL = "fixture-admin@example.test";/' src/App.tsx
+      - name: Generate fictitious public VAPID key
+        run: |
+          node --input-type=module -e 'import {appendFileSync} from "node:fs"; import {generateKeyPairSync} from "node:crypto"; const {publicKey}=generateKeyPairSync("ec",{namedCurve:"prime256v1"}); const jwk=publicKey.export({format:"jwk"}); const key=Buffer.concat([Buffer.from([4]),Buffer.from(jwk.x,"base64url"),Buffer.from(jwk.y,"base64url")]).toString("base64url"); appendFileSync(process.env.GITHUB_ENV,"VITE_WEB_PUSH_VAPID_PUBLIC_KEY="+key+"\n");'
+      - run: npm run build
+      - name: Start fictitious Vite fixture
+        run: |
+          npm run dev -- --host 127.0.0.1 --port 5173 > /tmp/personal-block-vite.log 2>&1 &
+          for attempt in {1..30}; do
+            if curl --fail --silent http://127.0.0.1:5173/admin > /dev/null; then exit 0; fi
+            sleep 1
+          done
+          cat /tmp/personal-block-vite.log
+          exit 1
+      - run: node tests/admin-personal-block-ui.browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: personal-block-form-screenshots
+          path: frontend/test-results/admin-personal-block-ui/*.png
+          if-no-files-found: ignore
+          retention-days: 14
