@@ -142,6 +142,39 @@ insert into auth.users (
   now(), '{"provider":"email","providers":["email"]}'::jsonb, '{}'::jsonb,
   now(), now()
 ) on conflict (id) do nothing;
+create or replace function public.admin_create_client_appointment(
+  p_client_profile_id uuid,
+  p_client_name text,
+  p_client_phone text,
+  p_client_email text,
+  p_service_name text,
+  p_appointment_date date,
+  p_start_time time without time zone,
+  p_duration_minutes integer,
+  p_price_cents integer
+) returns jsonb
+language plpgsql security definer
+set search_path = pg_catalog, public
+as $admin_rpc$
+declare
+  v_service public.services%rowtype;
+  v_appointment_id uuid;
+begin
+  select * into v_service from public.services where name = p_service_name limit 1;
+  if not found then
+    raise exception 'Configuração inválida do serviço.';
+  end if;
+    if p_client_profile_id is not null then
+      null;
+    end if;
+    insert into public.client_profiles (id, full_name, phone, email, user_id, phone_digits)
+    values (p_client_profile_id, p_client_name, p_client_phone, p_client_email, p_client_profile_id, p_client_phone);
+    insert into public.appointments (client_name, client_phone, client_email, service_name, appointment_date, start_time, duration_minutes, status, client_id, price_cents)
+    values (p_client_name, p_client_phone, p_client_email, p_service_name, p_appointment_date, p_start_time, p_duration_minutes, 'pending', p_client_profile_id, p_price_cents)
+    returning id into v_appointment_id;
+  return jsonb_build_object('id', v_appointment_id);
+end;
+$admin_rpc$;
 insert into public.admin_users (user_id) values ('${syntheticAdminId}')
 on conflict (user_id) do nothing;
 create or replace function public.is_admin()
