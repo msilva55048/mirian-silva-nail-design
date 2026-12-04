@@ -1,0 +1,3 @@
+.mirian-ai-root { position: fixed; z-index: 1200; right: max(18px, env(safe-area-inset-right)); bottom: max(18px, env(safe-area-inset-bottom)); font-family: inherit; }
+.mirian-ai-launcher { display: inline-flex; align-items: center; gap: 9px; min-height: 54px; padding: 0 19px; border: 0; border-radius: 999px; background: linear-gradient(135deg, #a84d70, #75436a); color: #fff; box-shadow: 0 8px 28px #40162c42; font: inherit; font-weight: 700; cursor: pointer; }
+.mirian-ai-launcher:disabled { opacity: .75; cursor: wait; }

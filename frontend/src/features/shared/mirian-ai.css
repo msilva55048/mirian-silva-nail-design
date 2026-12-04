@@ -1,0 +1,34 @@
+.mirian-ai-root { position: fixed; z-index: 1200; right: max(18px, env(safe-area-inset-right)); bottom: max(18px, env(safe-area-inset-bottom)); font-family: inherit; }
+.mirian-ai-launcher { display: inline-flex; align-items: center; gap: 9px; min-height: 54px; padding: 0 19px; border: 0; border-radius: 999px; background: linear-gradient(135deg, #a84d70, #75436a); color: #fff; box-shadow: 0 8px 28px #40162c42; font: inherit; font-weight: 700; cursor: pointer; }
+.mirian-ai-launcher:first-letter { font-size: 22px; }
+.mirian-ai-panel { position: absolute; right: 0; bottom: 68px; display: flex; flex-direction: column; width: min(390px, calc(100vw - 28px)); height: min(610px, calc(100dvh - 112px)); overflow: hidden; border: 1px solid #e8d7df; border-radius: 18px; background: #fffafc; box-shadow: 0 16px 50px #321a2d38; color: #382932; }
+.mirian-ai-header { display: flex; justify-content: space-between; align-items: center; padding: 15px 17px; background: #814761; color: white; }
+.mirian-ai-header div { display: grid; gap: 3px; }
+.mirian-ai-header span { font-size: 12px; opacity: .85; }
+.mirian-ai-header-actions { display: flex !important; align-items: center; gap: 10px; }
+.mirian-ai-header button { border: 0; background: transparent; color: white; font-size: 26px; cursor: pointer; }
+.mirian-ai-header button.mirian-ai-new-chat { border: 1px solid #ffffff80; border-radius: 9px; padding: 7px 9px; font-size: 12px; font-weight: 650; }
+.mirian-ai-header button:disabled { opacity: .55; cursor: default; }
+.mirian-ai-messages { flex: 1; overflow-y: auto; padding: 16px; }
+.mirian-ai-welcome,.mirian-ai-status { color: #786b73; font-size: 14px; line-height: 1.5; }
+.mirian-ai-message { width: fit-content; max-width: 90%; margin: 0 0 11px; padding: 10px 12px; border-radius: 14px; font-size: 14px; line-height: 1.45; white-space: pre-wrap; }
+.mirian-ai-message--user { margin-left: auto; background: #f1e0e8; }
+.mirian-ai-message--assistant { background: white; border: 1px solid #efe4e9; }
+.mirian-ai-proposal { margin: 12px 0; padding: 13px; border: 1px solid #d7b0c2; border-radius: 13px; background: #fff; font-size: 14px; }
+.mirian-ai-proposal p { margin: 7px 0 12px; line-height: 1.4; }
+.mirian-ai-proposal div,.mirian-ai-controls { display: flex; align-items: center; gap: 8px; }
+.mirian-ai-proposal button,.mirian-ai-controls button { border: 0; border-radius: 9px; padding: 9px 12px; background: #874761; color: white; font: inherit; font-size: 13px; font-weight: 650; cursor: pointer; }
+.mirian-ai-proposal button:disabled,.mirian-ai-controls button:disabled { opacity: .55; cursor: default; }
+.mirian-ai-proposal button.mirian-ai-secondary,.mirian-ai-controls button.mirian-ai-secondary { border: 1px solid #dfcbd4; background: white; color: #603c50; }
+.mirian-ai-link { display: inline-block; margin: 4px 0 10px; color: #7b3f61; font-weight: 650; }
+.mirian-ai-error { padding: 10px 12px; border-radius: 10px; background: #fff0ef; color: #a13935; font-size: 13px; line-height: 1.4; }
+.mirian-ai-compose { padding: 12px; border-top: 1px solid #ebdfe5; background: white; }
+.mirian-ai-compose textarea { box-sizing: border-box; width: 100%; resize: vertical; border: 1px solid #ddcbd4; border-radius: 11px; padding: 10px; color: inherit; font: inherit; font-size: 14px; outline-color: #a96180; }
+.mirian-ai-file-input { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; clip-path: inset(50%); }
+.mirian-ai-attachments { display: flex; gap: 8px; overflow-x: auto; margin-top: 9px; padding: 2px 0; }
+.mirian-ai-attachment { display: grid; flex: 0 0 88px; gap: 4px; justify-items: center; min-width: 0; font-size: 10px; color: #604b57; }
+.mirian-ai-attachment img { width: 64px; height: 64px; object-fit: cover; border: 1px solid #e8d7df; border-radius: 9px; }
+.mirian-ai-attachment span { width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; }
+.mirian-ai-attachment button { border: 0; padding: 3px 5px; background: transparent; color: #784360; font: inherit; text-decoration: underline; cursor: pointer; }
+.mirian-ai-controls { justify-content: flex-end; margin-top: 8px; }
+@media (max-width: 480px) { .mirian-ai-root { right: max(12px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom)); } .mirian-ai-panel { position: fixed; right: 12px; bottom: max(76px, calc(env(safe-area-inset-bottom) + 68px)); width: calc(100vw - 24px); height: min(72dvh, 620px); } }

@@ -1,0 +1,97 @@
+export const MIRIAN_AI_KNOWLEDGE_REVISION = "2026-11-29.1";
+
+export type KnowledgeSource = {
+  audience: "public" | "client" | "admin";
+  title: string;
+  content: string;
+};
+
+/** Select a fixed, non-identifying retrieval query instead of embedding user text. */
+export function knowledgeQueryForRequest(message: string): string | null {
+  const normalized = message.normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .toLocaleLowerCase("pt-BR");
+  if (/\b(lista de espera|encaixe|fila de espera)\b/.test(normalized)) {
+    return "regras de lista de espera e encaixes";
+  }
+  if (
+    /\b(indicacao|indicacoes|recompensa|desconto|beneficio)\b/.test(normalized)
+  ) return "regras de indicacao e recompensas";
+  if (/\b(servico|servicos|preco|precos|valor|duracao)\b/.test(normalized)) {
+    return "catalogo de servicos, precos e duracoes";
+  }
+  if (
+    /\b(horario|horarios|atendimento|aberto|abre|fecha|feriado)\b/.test(
+      normalized,
+    )
+  ) return "regras de funcionamento, horarios e feriados";
+  if (
+    /\b(regra|regras|politica|politicas|procedimento|procedimentos|funcionamento)\b/
+      .test(normalized)
+  ) return "regras e funcionamento geral do site";
+  return null;
+}
+
+// Keep this curated, non-customer-specific knowledge aligned with the UI and
+// database migrations. The Edge Function hashes and re-embeds changed chunks.
+export const MIRIAN_AI_KNOWLEDGE: KnowledgeSource[] = [
+  {
+    audience: "public",
+    title: "Mirian Silva Nail Design: funcionamento do site",
+    content:
+      "O site público permite consultar serviços ativos e horários, criar conta, entrar e iniciar um agendamento. Informações pessoais e agendamentos só podem ser consultados após autenticação e pertencem à conta autenticada.",
+  },
+  {
+    audience: "client",
+    title: "Conta e agendamentos da cliente",
+    content:
+      "A cliente autenticada pode consultar seus próprios agendamentos, editar o perfil, gerenciar a foto de perfil, remarcar ou cancelar agendamentos que ainda permitem alteração. O backend valida novamente titularidade, status, prazo, disponibilidade e conflitos. Nunca consultar dados de outra cliente.",
+  },
+  {
+    audience: "client",
+    title: "Indicações e notificações da cliente",
+    content:
+      "As indicações e recompensas são calculadas pelo banco de dados a partir dos atendimentos qualificados. A cliente pode consultar somente suas próprias indicações e notificações. Não inferir que uma recompensa foi obtida ou utilizada sem consultar as RPCs atuais.",
+  },
+  {
+    audience: "admin",
+    title: "Regras públicas de disponibilidade e horários fixos",
+    content:
+      "Em dias úteis, os horários base são 07:00, 09:00, 11:00, 13:00, 17:00 e 19:00. Aos sábados, 07:00, 09:00, 11:00 e 13:00. Domingo fica fechado para agendamento público; a Mirian pode fazer agendamento manual pelo painel. O calendário do banco de dados é a fonte final da disponibilidade.",
+  },
+  {
+    audience: "admin",
+    title: "Regras especiais de duração e horários",
+    content:
+      "O serviço Reparo de Unha (Unitário) ocupa um bloco de agenda de 30 minutos, mesmo tendo duração cadastrada de 20 minutos. Às 13:00, são permitidos serviços de esmaltação elegíveis e alongamento, com término até 15:00; não gerar horários dinâmicos entre 13:00 e 17:00. Não oferecer 15:00 como horário público. Às terças a partir de janeiro de 2027, a grade especial começa às 08:30, 10:30, 13:30, 15:30, 17:30 e 19:30, com encerramento até 21:30. Overrides e bloqueios devem ser considerados.",
+  },
+  {
+    audience: "admin",
+    title: "Agenda e conflitos",
+    content:
+      "A disponibilidade depende do serviço ativo, data, duração real e de agenda, horários ocupados, status, bloqueios, overrides, feriados, fechamento do negócio e exceções. Revalidar no banco antes de criar ou remarcar. Para novas operações, reutilizar as RPCs e validações do painel; não criar uma fonte de horários concorrente.",
+  },
+  {
+    audience: "admin",
+    title: "Lista de espera e oportunidades",
+    content:
+      "A lista compartilhada é administrada pelo painel. A administradora consulta, adiciona, agenda e encerra solicitações. O banco pode criar oportunidades quando um horário é liberado e notificá-las automaticamente. Uma notificação ou oportunidade não equivale a agendamento confirmado; somente a operação de agendamento concluída cria o atendimento.",
+  },
+  {
+    audience: "admin",
+    title: "Financeiro, serviços e cadastros",
+    content:
+      "O financeiro é calculado a partir de appointments.price_cents, status e is_paid para o período escolhido; não estimar quando houver dados reais. Preços e durações atuais vêm da tabela services. A anamnese contém dados pessoais sensíveis e só deve ser consultada quando solicitada por uma administradora autorizada.",
+  },
+  {
+    audience: "admin",
+    title: "WhatsApp e Web Push",
+    content:
+      "As mensagens de confirmação e lembrete do painel usam os textos existentes e abrem wa.me para envio manual. Abrir a conversa não significa que a mensagem foi enviada. O registro de confirmação só pode ser marcado depois da confirmação da administradora. Web Push tem uma fila própria e status de dispatch; não confundir push com mensagem de WhatsApp.",
+  },
+  {
+    audience: "admin",
+    title: "Permissões, confirmação e segurança",
+    content:
+      "Cada operação deve usar a sessão autenticada do solicitante e respeitar RLS e RPCs. Nunca usar service_role para ler ou alterar dados de clientes, nunca aceitar SQL livre do modelo e nunca expor segredos no frontend. Antes de cancelar, remover, remarcar, alterar cadastro, serviço, preço, horário, bloqueio ou iniciar envio externo, apresentar os dados exatos e aguardar confirmação explícita.",
+  },
+];

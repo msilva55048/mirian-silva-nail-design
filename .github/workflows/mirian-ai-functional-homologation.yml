@@ -1,0 +1,125 @@
+name: Mirian AI functional homologation
+
+on:
+  push:
+    branches:
+      - homolog/mirian-ai-functional
+    paths-ignore:
+      - "docs/**"
+      - ".codex-checkpoints/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mirian-ai-functional-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  functional-homologation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.4.0
+      - name: Install frontend dependencies
+        run: npm ci
+        working-directory: frontend
+      - name: TypeScript and production bundle
+        run: npm run build
+        working-directory: frontend
+      - name: Node tests
+        run: node tests/run-node-tests.mjs
+        working-directory: frontend
+      - name: Deno tests and type check
+        run: |
+          deno test --allow-env --allow-read --allow-net mirian-ai/knowledge_test.ts
+          deno check mirian-ai/index.ts
+        working-directory: frontend/supabase/functions
+      - name: Install headless browser
+        run: npx playwright install --with-deps chromium
+        working-directory: frontend
+      - name: Browser mock regressions
+        run: |
+          node tests/mirian-ai-lazy-entry.browser.mjs
+          node tests/mirian-ai-attachments.browser.mjs
+        working-directory: frontend
+      - name: Prepare isolated Supabase migration stack
+        run: node scripts/prepare-mirian-ai-github-stack.mjs "$RUNNER_TEMP/mirian-ai-supabase"
+      - name: Start PostgreSQL 17 and local Supabase services
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP/mirian-ai-supabase"
+          supabase start --exclude studio,logflare,vector,imgproxy,mailpit,storage-api,realtime,supavisor > "$RUNNER_TEMP/supabase-start.log" 2>&1
+          supabase db reset --local > "$RUNNER_TEMP/supabase-reset.log" 2>&1
+          supabase status --output env > "$RUNNER_TEMP/supabase-status.env"
+          echo "Hosted isolated Supabase stack started; logs remain private to the runner."
+      - name: Seed fictitious admin and appointment
+        run: node scripts/mirian-ai-github-prepare.mjs "$RUNNER_TEMP/supabase-status.env"
+      - name: Build app with isolated Supabase credentials
+        run: npm run build
+        working-directory: frontend
+      - name: Serve production bundle on the hosted runner
+        shell: bash
+        run: |
+          npm run preview -- --host 127.0.0.1 --port 4173 --strictPort > "$RUNNER_TEMP/vite-preview.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/vite-preview.pid"
+          for attempt in $(seq 1 40); do
+            if curl --silent --fail http://127.0.0.1:4173/admin >/dev/null; then exit 0; fi
+            sleep 1
+          done
+          echo "Vite preview did not become ready."
+          exit 1
+        working-directory: frontend
+      - name: Cloudflare model and quota preflight
+        id: cloudflare
+
+        env:
+          MIRIAN_AI_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.MIRIAN_AI_CLOUDFLARE_ACCOUNT_ID }}
+          MIRIAN_AI_CLOUDFLARE_API_TOKEN: ${{ secrets.MIRIAN_AI_CLOUDFLARE_API_TOKEN }}
+          MIRIAN_AI_CLOUDFLARE_ANALYTICS_TOKEN: ${{ secrets.MIRIAN_AI_CLOUDFLARE_ANALYTICS_TOKEN }}
+        run: node scripts/cloudflare-workers-ai-preflight.mjs
+      - name: Prepare Edge Function environment
+        if: ${{ steps.cloudflare.outputs.ready == 'true' }}
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.MIRIAN_AI_CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.MIRIAN_AI_CLOUDFLARE_API_TOKEN }}
+        run: node scripts/mirian-ai-write-edge-env.mjs "$RUNNER_TEMP/supabase-status.env" "$RUNNER_TEMP/mirian-ai-edge.env"
+      - name: Serve authenticated Mirian AI function
+        if: ${{ steps.cloudflare.outputs.ready == 'true' }}
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP/mirian-ai-supabase"
+          supabase functions serve mirian-ai --no-verify-jwt --env-file "$RUNNER_TEMP/mirian-ai-edge.env" > "$RUNNER_TEMP/mirian-ai-edge.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/mirian-ai-edge.pid"
+          ready=0
+          for attempt in $(seq 1 60); do
+            code=$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 2 -X OPTIONS -H 'Origin: http://localhost' -H 'Access-Control-Request-Method: POST' http://127.0.0.1:54321/functions/v1/mirian-ai || true)
+            if [ "$code" = "200" ]; then ready=1; break; fi
+            sleep 1
+          done
+          if [ "$ready" -ne 1 ]; then echo "Mirian AI Edge Function did not become ready."; exit 1; fi
+          echo "Local Mirian AI Edge Function is ready."
+      - name: First real end-to-end query
+        if: ${{ steps.cloudflare.outputs.ready == 'true' }}
+        run: node tests/mirian-ai-live-e2e.mjs
+        working-directory: frontend
+      - name: Stop isolated Supabase services
+        if: always()
+        shell: bash
+        run: |
+          if [ -d "$RUNNER_TEMP/mirian-ai-supabase" ]; then
+            cd "$RUNNER_TEMP/mirian-ai-supabase"
+            supabase stop --no-backup >/dev/null 2>&1 || true
+          fi
