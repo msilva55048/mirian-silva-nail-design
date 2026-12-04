@@ -356,9 +356,15 @@ insert into public.schedule_blocks(block_date,start_time,end_time,reason) values
 await bootstrap();
 
 const rlsProbeDate = '2098-11-17';
-await query(adminCall(`select * from public.admin_create_personal_schedule_block('${rlsProbeDate}','10:00','11:00','Justificativa fictícia de laboratório');`));
-const adminCanReadReason = await query(adminCall(`select count(*)::int as n from public.schedule_blocks where block_date='${rlsProbeDate}' and reason='Justificativa fictícia de laboratório'`));
-const clientCanReadReason = await query(clientCall(`select count(*)::int as n from public.schedule_blocks where block_date='${rlsProbeDate}'`));
+await query(adminCall(`select * from public.admin_create_personal_schedule_block('${rlsProbeDate}','10:00','11:00','Fictitious lab reason');`));
+const adminCanReadReason = await withClient(async (client) => {
+    await client.query(adminSetup);
+    return client.query(`select count(*)::int as n from public.schedule_blocks where block_date='${rlsProbeDate}' and reason='Fictitious lab reason'`);
+}, 'personal-blocks-admin-rls-probe');
+const clientCanReadReason = await withClient(async (client) => {
+    await client.query(clientSetup);
+    return client.query(`select count(*)::int as n from public.schedule_blocks where block_date='${rlsProbeDate}'`);
+}, 'personal-blocks-client-rls-probe');
 assert.equal(adminCanReadReason.rows[0].n, 1, 'admin RLS permits the administrator to read the reason');
 assert.equal(clientCanReadReason.rows[0].n, 0, 'ordinary authenticated user cannot read personal block or reason');
 console.log('PASS RLS keeps block reasons visible to the admin and private from ordinary clients');
