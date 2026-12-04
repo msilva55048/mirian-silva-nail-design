@@ -13,6 +13,7 @@ const redact = (line) => line
     try { const url = new URL(value); return `${url.protocol}//${url.host}${url.pathname}`; } catch { return "[redacted-url]"; }
   })
   .replace(/\b[A-Za-z0-9_-]{48,}\b/g, "[redacted-long-token]")
+  .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, "[redacted-email]")
   .slice(0, 700);
 const safe = relevant.slice(-20).map(redact);
 if (safe.length) console.log(safe.join("\n"));

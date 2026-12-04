@@ -30,7 +30,30 @@ mkdirSync(path.join(supabaseDir, "functions", "_shared"), {recursive: true});
 writeFileSync(path.join(supabaseDir, "config.toml"), [
   'project_id = "mirian-ai-functional-homologation"', "", "[db]", "major_version = 17", "", "[analytics]", "enabled = false", "", "[functions.mirian-ai]", "verify_jwt = true", "",
 ].join("\n"), {mode: 0o600});
-for (const name of migrationFiles) copyFileSync(path.join(migrationSource, name), path.join(migrationsDir, name));
+const adminIdentityMigration = "20260901000000_admin_web_push.sql";
+const syntheticAdminEmail = "mirian-ai-admin@homolog.invalid";
+const syntheticAdminId = "11111111-1111-4111-8111-111111111111";
+for (const name of migrationFiles) {
+  const source = readFileSync(path.join(migrationSource, name), "utf8");
+  const emailLiterals = [...new Set(source.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi) ?? [])];
+  if (name === adminIdentityMigration) {
+    if (emailLiterals.length !== 1) throw new Error("Admin identity migration did not contain exactly one identity; refusing to start with uncertain auth fixture.");
+    writeFileSync(path.join(migrationsDir, name), source.replaceAll(emailLiterals[0], syntheticAdminEmail), {mode: 0o600});
+  } else {
+    writeFileSync(path.join(migrationsDir, name), source, {mode: 0o600});
+  }
+}
+const bootstrap = `insert into auth.users (
+  id, instance_id, aud, role, email, encrypted_password, email_confirmed_at,
+  raw_app_meta_data, raw_user_meta_data, created_at, updated_at
+) values (
+  '${syntheticAdminId}', '00000000-0000-0000-0000-000000000000',
+  'authenticated', 'authenticated', '${syntheticAdminEmail}', '',
+  now(), '{"provider":"email","providers":["email"]}'::jsonb, '{}'::jsonb,
+  now(), now()
+) on conflict (id) do nothing;
+`;
+writeFileSync(path.join(migrationsDir, "00000000000001_homolog_admin_prerequisite.sql"), bootstrap, {mode: 0o600});
 for (const dir of ["mirian-ai", "_shared"]) {
   for (const entry of readdirSync(path.join(repo, "frontend/supabase/functions", dir), {withFileTypes: true})) {
     if (!entry.isFile()) continue;

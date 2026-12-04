@@ -13,12 +13,15 @@ const anonKey = vars.ANON_KEY ?? vars.PUBLISHABLE_KEY ?? vars.SUPABASE_ANON_KEY;
 const serviceKey = vars.SERVICE_ROLE_KEY ?? vars.SUPABASE_SERVICE_ROLE_KEY;
 if (![apiUrl, dbUrl, anonKey, serviceKey].every(Boolean)) throw new Error("Local Supabase status omitted one required URL or key; values were not printed.");
 const emails = [
-  `mirian-ai-admin-${process.env.GITHUB_RUN_ID}@homolog.invalid`,
   `mirian-ai-aurora-${process.env.GITHUB_RUN_ID}@homolog.invalid`,
   `mirian-ai-brisa-${process.env.GITHUB_RUN_ID}@homolog.invalid`,
 ];
 const password = `${randomBytes(40).toString("base64url")}Aa1!`;
-const ids = [];
+const syntheticAdminId = "11111111-1111-4111-8111-111111111111";
+const syntheticAdminEmail = "mirian-ai-admin@homolog.invalid";
+const ids = [syntheticAdminId];
+const adminUpdate = await fetch(`${apiUrl}/auth/v1/admin/users/${syntheticAdminId}`, {method: "PUT", headers: {apikey: serviceKey, authorization: `Bearer ${serviceKey}`, "content-type": "application/json"}, body: JSON.stringify({password, email_confirm: true})});
+if (!adminUpdate.ok) throw new Error(`Fictitious local admin password setup failed (${adminUpdate.status}); response body withheld.`);
 for (const email of emails) {
   const response = await fetch(`${apiUrl}/auth/v1/admin/users`, {method: "POST", headers: {apikey: serviceKey, authorization: `Bearer ${serviceKey}`, "content-type": "application/json"}, body: JSON.stringify({email, password, email_confirm: true})});
   if (!response.ok) throw new Error(`Fictitious local Auth user creation failed (${response.status}); response body withheld.`);
@@ -32,7 +35,7 @@ const psql = spawnSync("psql", [dbUrl, "--set", "ON_ERROR_STOP=1"], {input: seed
 if (psql.status !== 0) throw new Error(`Fictitious SQL seed failed (${psql.status ?? psql.error?.code ?? "unknown"}); SQL output withheld.`);
 const githubEnv = process.env.GITHUB_ENV;
 if (!githubEnv) throw new Error("GitHub Actions environment output is unavailable.");
-const outputs = {SUPABASE_URL: apiUrl, SUPABASE_DB_URL: dbUrl, SUPABASE_PUBLISHABLE_KEY: anonKey, SUPABASE_SERVICE_ROLE_KEY: serviceKey, MIRIAN_AI_TEST_ADMIN_EMAIL: emails[0], MIRIAN_AI_TEST_CLIENT_EMAIL: emails[1], MIRIAN_AI_TEST_ADMIN_PASSWORD: password, MIRIAN_AI_TEST_ADMIN_ID: ids[0], VITE_SUPABASE_URL: apiUrl, VITE_SUPABASE_PUBLISHABLE_KEY: anonKey, VITE_WEB_PUSH_VAPID_PUBLIC_KEY: "BGsX0fLhLEJH-Lzm5WOkQPJ3A32BLeszoPShOUXYmMKWT-NC4v4af5uO5-tKfA-eFivOM1drMV7Oy7ZAaDe_UfU", VITE_MAINTENANCE_MODE: "false"};
+const outputs = {SUPABASE_URL: apiUrl, SUPABASE_DB_URL: dbUrl, SUPABASE_PUBLISHABLE_KEY: anonKey, SUPABASE_SERVICE_ROLE_KEY: serviceKey, MIRIAN_AI_TEST_ADMIN_EMAIL: syntheticAdminEmail, MIRIAN_AI_TEST_CLIENT_EMAIL: emails[0], MIRIAN_AI_TEST_ADMIN_PASSWORD: password, MIRIAN_AI_TEST_ADMIN_ID: ids[0], VITE_SUPABASE_URL: apiUrl, VITE_SUPABASE_PUBLISHABLE_KEY: anonKey, VITE_WEB_PUSH_VAPID_PUBLIC_KEY: "BGsX0fLhLEJH-Lzm5WOkQPJ3A32BLeszoPShOUXYmMKWT-NC4v4af5uO5-tKfA-eFivOM1drMV7Oy7ZAaDe_UfU", VITE_MAINTENANCE_MODE: "false"};
 for (const value of Object.values(outputs)) console.log(`::add-mask::${value}`);
 appendFileSync(githubEnv, Object.entries(outputs).map(([name, value]) => `${name}=${value}`).join("\n") + "\n");
 const check = spawnSync("psql", [dbUrl, "--set", "ON_ERROR_STOP=1", "--tuples-only", "--no-align", "--command", "select count(*) from public.appointments where appointment_date = timezone('America/Sao_Paulo', now())::date + 1 and client_name = 'Cliente Ficticia Aurora' and service_name = 'Servico Ficticio de Homologacao'"], {encoding: "utf8", timeout: 30000, maxBuffer: 1024 * 1024});
