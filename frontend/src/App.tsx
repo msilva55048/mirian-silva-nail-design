@@ -11,6 +11,7 @@ import {isClientInactive} from "./features/admin/clientWithoutAppointment";
 import {SharedWaitlist} from "./features/admin/SharedWaitlist";
 import {ServicePicker} from "./features/shared/ServicePicker";
 import ProfilePhoto from "./features/shared/ProfilePhoto";
+import {PersonalBlockTimePicker} from "./features/admin/PersonalBlockTimePicker";
 import {hasScheduleBlockConflict} from "./features/admin/scheduleBlockConflicts";
 import {
     mergeAdminAgendaItems,
@@ -301,6 +302,15 @@ function formatDateForInput(date: Date) {
     const month = String(date.getMonth() + 1).padStart(2, "0");
     const day = String(date.getDate()).padStart(2, "0");
     return `${year}-${month}-${day}`;
+}
+
+function formatEstablishmentDate(date: Date) {
+    const parts = new Intl.DateTimeFormat("pt-BR", {
+        timeZone: "America/Sao_Paulo",
+        day: "2-digit", month: "2-digit", year: "numeric",
+    }).formatToParts(date);
+    const part = (type: string) => parts.find((item) => item.type === type)?.value ?? "";
+    return `${part("year")}-${part("month")}-${part("day")}`;
 }
 
 function parseLocalDate(date: string) {
@@ -10685,11 +10695,11 @@ function AdminPanel() {
     const [scheduleConfigSuccess, setScheduleConfigSuccess] = useState("");
     const [isSavingScheduleConfig, setIsSavingScheduleConfig] = useState(false);
 
-    const [blockDate, setBlockDate] = useState(formatDateForInput(new Date()));
-    const [blockWeekReferenceDate, setBlockWeekReferenceDate] = useState(formatDateForInput(new Date()));
+    const [blockDate, setBlockDate] = useState(() => formatEstablishmentDate(new Date()));
+    const [blockWeekReferenceDate, setBlockWeekReferenceDate] = useState(() => formatEstablishmentDate(new Date()));
     const [blockCalendarMonth, setBlockCalendarMonth] = useState(() => {
-        const now = new Date();
-        return new Date(now.getFullYear(), now.getMonth(), 1);
+        const selected = parseLocalDate(formatEstablishmentDate(new Date()));
+        return new Date(selected.getFullYear(), selected.getMonth(), 1);
     });
     const [selectedBlockTimes, setSelectedBlockTimes] = useState<string[]>([]);
     const [blockReason, setBlockReason] = useState("");
@@ -13617,7 +13627,7 @@ function AdminPanel() {
     );
 
     function selectBlockDate(date: string) {
-        const today = formatDateForInput(new Date());
+        const today = formatEstablishmentDate(new Date());
         if (date < today) return;
 
         const selected = new Date(`${date}T12:00:00`);
@@ -13638,7 +13648,7 @@ function AdminPanel() {
         const currentWeek = getManualWeekDates(blockWeekReferenceDate);
         const nextReference = addDaysToInputDate(currentWeek[0], amount * 7);
         const nextWeek = getManualWeekDates(nextReference);
-        const today = formatDateForInput(new Date());
+        const today = formatEstablishmentDate(new Date());
         const firstSelectable = nextWeek.find((date) => date >= today);
 
         setBlockWeekReferenceDate(nextReference);
@@ -16255,7 +16265,7 @@ function AdminPanel() {
                                     </div>
                                     <div className="admin-manual-month-calendar__weekdays">{["DOM","SEG","TER","QUA","QUI","SEX","SÁB"].map((day) => <span key={day}>{day}</span>)}</div>
                                     <div className="admin-manual-month-calendar__grid">
-                                        {getMonthCellsForDate(formatDateForInput(blockCalendarMonth)).map((date, index) => date ? (() => { const isPast = date < formatDateForInput(new Date()); return <button key={date} type="button" disabled={isPast} className={`${blockDate === date ? "is-selected" : ""}${isPast ? " is-past" : ""}`} onClick={() => selectBlockDate(date)}>{new Date(`${date}T12:00:00`).getDate()}</button>; })() : <span className="is-empty" key={`block-empty-${index}`} />)}
+                                        {getMonthCellsForDate(formatDateForInput(blockCalendarMonth)).map((date, index) => date ? (() => { const isPast = date < formatEstablishmentDate(new Date()); return <button key={date} type="button" disabled={isPast} className={`${blockDate === date ? "is-selected" : ""}${isPast ? " is-past" : ""}`} onClick={() => selectBlockDate(date)}>{new Date(`${date}T12:00:00`).getDate()}</button>; })() : <span className="is-empty" key={`block-empty-${index}`} />)}
                                     </div>
                                 </div>
 
@@ -16263,7 +16273,7 @@ function AdminPanel() {
                                     <div className="admin-manual-week-days__row admin-manual-week-days__row--four">
                                         {blockVisibleWeekDates.slice(0, 4).map((date) => {
                                             const parsed = new Date(`${date}T12:00:00`);
-                                            const isPast = date < formatDateForInput(new Date());
+                                            const isPast = date < formatEstablishmentDate(new Date());
 
                                             return (
                                                 <button
@@ -16283,7 +16293,7 @@ function AdminPanel() {
                                     <div className="admin-manual-week-days__row admin-manual-week-days__row--three">
                                         {blockVisibleWeekDates.slice(4).map((date) => {
                                             const parsed = new Date(`${date}T12:00:00`);
-                                            const isPast = date < formatDateForInput(new Date());
+                                            const isPast = date < formatEstablishmentDate(new Date());
 
                                             return (
                                                 <button
@@ -16306,18 +16316,20 @@ function AdminPanel() {
                                 id="admin-personal-block-form"
                                 className="admin-block-personal-form"
                                 onSubmit={(event) => void savePersonalScheduleBlock(event)}
-                                style={{margin: "20px 0", padding: 18, border: "1px solid rgba(120, 70, 80, .2)", borderRadius: 16, background: "rgba(255,255,255,.72)"}}
                             >
-                                <h3 style={{margin: "0 0 6px"}}>{editingPersonalBlockId ? "Editar compromisso bloqueado" : "Bloquear um intervalo personalizado"}</h3>
-                                <p style={{margin: "0 0 14px"}}>Data selecionada: <strong>{formatAdminDate(blockDate)}</strong>. O intervalo aceita qualquer hora e minuto e não cria horário para clientes.</p>
-                                <div style={{display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 12}}>
-                                    <label>Início<input type="time" step={60} required value={personalBlockStart} onChange={(event) => setPersonalBlockStart(event.target.value)} /></label>
-                                    <label>Fim<input type="time" step={60} required value={personalBlockEnd} onChange={(event) => setPersonalBlockEnd(event.target.value)} /></label>
-                                    <label style={{gridColumn: "1 / -1"}}>Justificativa obrigatória<textarea required minLength={1} maxLength={500} value={personalBlockReason} onChange={(event) => setPersonalBlockReason(event.target.value)} placeholder="Ex.: consulta médica" rows={2} /></label>
+                                <h3>Bloqueio personalizado</h3>
+                                <p className="admin-block-personal-form__date">{formatAdminDate(blockDate)}</p>
+                                <div className="admin-block-personal-form__times">
+                                    <PersonalBlockTimePicker label="Início" value={personalBlockStart} onChange={setPersonalBlockStart} disabled={isSavingPersonalBlock} />
+                                    <PersonalBlockTimePicker label="Fim" value={personalBlockEnd} onChange={setPersonalBlockEnd} disabled={isSavingPersonalBlock} />
                                 </div>
-                                <div style={{display: "flex", gap: 10, flexWrap: "wrap", marginTop: 12}}>
-                                    <button type="submit" disabled={isSavingPersonalBlock}>{isSavingPersonalBlock ? "Salvando..." : editingPersonalBlockId ? "Salvar alterações" : "Confirmar bloqueio"}</button>
-                                    {editingPersonalBlockId && <button type="button" disabled={isSavingPersonalBlock} onClick={cancelPersonalBlockEdit}>Cancelar edição</button>}
+                                <label className="admin-block-personal-form__reason">
+                                    <span>Justificativa</span>
+                                    <textarea required minLength={1} maxLength={500} value={personalBlockReason} onChange={(event) => setPersonalBlockReason(event.target.value)} rows={3} disabled={isSavingPersonalBlock} />
+                                </label>
+                                <div className="admin-block-personal-form__actions">
+                                    <button className="admin-block-personal-form__submit" type="submit" disabled={isSavingPersonalBlock}>{isSavingPersonalBlock ? "Salvando..." : editingPersonalBlockId ? "Salvar alterações" : "Confirmar bloqueio"}</button>
+                                    {editingPersonalBlockId && <button className="admin-block-personal-form__cancel" type="button" disabled={isSavingPersonalBlock} onClick={cancelPersonalBlockEdit}>Cancelar edição</button>}
                                 </div>
                             </form>
 
