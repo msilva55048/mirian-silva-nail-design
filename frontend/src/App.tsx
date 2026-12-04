@@ -14607,14 +14607,6 @@ function AdminPanel() {
                     aria-hidden="true"
                 />
 
-                {(adminView === "agenda" || adminView === "week" || adminView === "month") && (
-                    <nav aria-label="Visualização da agenda" className="admin-agenda-view-switcher">
-                        <button type="button" aria-pressed={adminView === "agenda"} onClick={() => setAdminView("agenda")}>Dia</button>
-                        <button type="button" aria-pressed={adminView === "week"} onClick={() => setAdminView("week")}>Semana</button>
-                        <button type="button" aria-pressed={adminView === "month"} onClick={() => setAdminView("month")}>Mês</button>
-                    </nav>
-                )}
-
                 {(adminView === "agenda" || adminView === "week") && (
                     <section className="admin-top-agenda">
                         <div className="admin-top-agenda__header">
