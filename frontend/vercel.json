@@ -46,5 +46,5 @@
       "destination": "/index.html"
     }
   ],
-  "ignoreCommand": "test \"$VERCEL_GIT_COMMIT_REF\" = \"homolog/personal-schedule-blocks\""
+  "ignoreCommand": "test \"$VERCEL_GIT_COMMIT_REF\" = \"homolog/personal-schedule-blocks\" || test \"$VERCEL_GIT_COMMIT_REF\" = \"homolog/admin-calendar-views\""
 }

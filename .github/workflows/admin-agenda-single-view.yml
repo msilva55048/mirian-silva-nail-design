@@ -1,0 +1,51 @@
+name: Admin agenda single-view restoration
+on:
+  push:
+    branches:
+      - homolog/admin-calendar-views
+    paths:
+      - ".github/workflows/admin-agenda-single-view.yml"
+      - "frontend/src/App.tsx"
+      - "frontend/tests/admin-agenda-single-view.browser.mjs"
+      - "frontend/package.json"
+      - "frontend/package-lock.json"
+permissions:
+  contents: read
+jobs:
+  agenda:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: frontend
+    env:
+      VITE_SUPABASE_URL: https://fixture-calendar.supabase.co
+      VITE_SUPABASE_PUBLISHABLE_KEY: fixture-public-key
+      ADMIN_TEST_SUPABASE_URL: https://fixture-calendar.supabase.co
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+      - name: Start local Vite fixture server
+        run: |
+          npm run dev -- --host 127.0.0.1 --port 5173 > /tmp/admin-agenda-vite.log 2>&1 &
+          for attempt in {1..30}; do
+            if curl --fail --silent http://127.0.0.1:5173/admin > /dev/null; then exit 0; fi
+            sleep 1
+          done
+          cat /tmp/admin-agenda-vite.log
+          exit 1
+      - run: node tests/admin-agenda-single-view.browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: admin-agenda-single-view-screenshots
+          path: frontend/test-results/admin-agenda-single-view/*.png
+          if-no-files-found: ignore
+          retention-days: 14
