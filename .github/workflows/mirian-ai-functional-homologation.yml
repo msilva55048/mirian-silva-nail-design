@@ -65,10 +65,22 @@ jobs:
         shell: bash
         run: |
           cd "$RUNNER_TEMP/mirian-ai-supabase"
-          supabase start --exclude studio,logflare,vector,imgproxy,mailpit,storage-api,realtime,supavisor > "$RUNNER_TEMP/supabase-start.log" 2>&1
-          supabase db reset --local > "$RUNNER_TEMP/supabase-reset.log" 2>&1
-          supabase status --output env > "$RUNNER_TEMP/supabase-status.env"
-          echo "Hosted isolated Supabase stack started; logs remain private to the runner."
+          if ! supabase start --exclude studio,logflare,vector,imgproxy,mailpit,storage-api,realtime,supavisor > "$RUNNER_TEMP/supabase-start.log" 2>&1; then
+            echo "Supabase startup failed; emitting only filtered, masked diagnostics."
+            node "$GITHUB_WORKSPACE/scripts/summarize-supabase-failure.mjs" "$RUNNER_TEMP/supabase-start.log"
+            exit 1
+          fi
+          if ! supabase db reset --local > "$RUNNER_TEMP/supabase-reset.log" 2>&1; then
+            echo "Fresh isolated migration replay failed; emitting only filtered, masked diagnostics."
+            node "$GITHUB_WORKSPACE/scripts/summarize-supabase-failure.mjs" "$RUNNER_TEMP/supabase-reset.log"
+            exit 1
+          fi
+          if ! supabase status --output env > "$RUNNER_TEMP/supabase-status.env"; then
+            echo "Supabase status export failed; emitting only filtered, masked diagnostics."
+            node "$GITHUB_WORKSPACE/scripts/summarize-supabase-failure.mjs" "$RUNNER_TEMP/supabase-start.log"
+            exit 1
+          fi
+          echo "Hosted isolated Supabase stack started; raw logs remain private to the runner."
       - name: Seed fictitious admin and appointment
         run: node scripts/mirian-ai-github-prepare.mjs "$RUNNER_TEMP/supabase-status.env"
       - name: Build app with isolated Supabase credentials
