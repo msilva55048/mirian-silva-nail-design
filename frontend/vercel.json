@@ -45,5 +45,6 @@
       "source": "/(.*)",
       "destination": "/index.html"
     }
-  ]
+  ],
+  "ignoreCommand": "test \"$VERCEL_GIT_COMMIT_REF\" = \"homolog/personal-schedule-blocks\""
 }

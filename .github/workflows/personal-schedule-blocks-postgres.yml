@@ -1,0 +1,63 @@
+name: Personal schedule blocks PostgreSQL 17
+
+on:
+  push:
+    branches:
+      - homolog/personal-schedule-blocks
+
+permissions:
+  contents: read
+
+jobs:
+  postgres-concurrency:
+    name: PostgreSQL 17 migrations, regressions, and 11 concurrency races
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17.12-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: ci-only-fictitious-password
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - name: Check out the isolated homologation branch
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install project dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Install PostgreSQL client library for the temporary runner
+        working-directory: frontend
+        run: npm install --no-save --package-lock=false --ignore-scripts pg@8.16.3
+
+      - name: Run targeted personal-block regressions
+        working-directory: frontend
+        run: >-
+          node --test
+          tests/personal-schedule-blocks.test.mjs
+          tests/personal-schedule-blocks-availability.test.mjs
+          tests/audit-concurrency-direct-update-repro.mjs
+
+      - name: Apply the structural baseline and run PostgreSQL 17 races
+        working-directory: frontend
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: 5432
+          PGDATABASE: postgres
+          PGUSER: postgres
+          PGPASSWORD: ci-only-fictitious-password
+        run: node tests/personal-blocks-postgres-concurrency.mjs
