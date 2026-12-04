@@ -215,7 +215,9 @@ create function supabase_functions.http_request() returns trigger language plpgs
       'appointment_conflict_guard_trigger', exists (select 1 from pg_trigger where tgrelid='public.appointments'::regclass and tgname='appointments_guard_personal_block_conflict' and not tgisinternal),
       'admin_reschedule_has_personal_check', exists (select 1 from pg_proc where proname='admin_reschedule_appointment' and pg_get_functiondef(oid) like '%is_personal_commitment%'),
       'anon_reason_private', not has_column_privilege('anon','public.schedule_blocks','reason','SELECT'),
-      'authenticated_reason_private', not has_column_privilege('authenticated','public.schedule_blocks','reason','SELECT'),
+      'authenticated_reason_column_for_admin', has_column_privilege('authenticated','public.schedule_blocks','reason','SELECT'),
+      'public_schedule_blocks_policy_absent', not exists (select 1 from pg_policy where polrelid='public.schedule_blocks'::regclass and polname='Publico pode consultar bloqueios'),
+      'admin_schedule_blocks_policy_retained', exists (select 1 from pg_policy where polrelid='public.schedule_blocks'::regclass and polname='ADM gerencia bloqueios' and pg_get_expr(polqual, polrelid) like '%is_mirian_admin%'),
       'authenticated_block_date_read', has_column_privilege('authenticated','public.schedule_blocks','block_date','SELECT'),
       'authenticated_status_update', has_column_privilege('authenticated','public.appointments','status','UPDATE'),
       'authenticated_interval_update', has_column_privilege('authenticated','public.appointments','appointment_date','UPDATE')
@@ -352,4 +354,12 @@ insert into public.schedule_blocks(block_date,start_time,end_time,reason) values
 }
 
 await bootstrap();
+
+const rlsProbeDate = '2098-11-17';
+await query(adminCall(`select * from public.admin_create_personal_schedule_block('${rlsProbeDate}','10:00','11:00','Justificativa fictícia de laboratório');`));
+const adminCanReadReason = await query(adminCall(`select count(*)::int as n from public.schedule_blocks where block_date='${rlsProbeDate}' and reason='Justificativa fictícia de laboratório'`));
+const clientCanReadReason = await query(clientCall(`select count(*)::int as n from public.schedule_blocks where block_date='${rlsProbeDate}'`));
+assert.equal(adminCanReadReason.rows[0].n, 1, 'admin RLS permits the administrator to read the reason');
+assert.equal(clientCanReadReason.rows[0].n, 0, 'ordinary authenticated user cannot read personal block or reason');
+console.log('PASS RLS keeps block reasons visible to the admin and private from ordinary clients');
 await verifyScenarios();
