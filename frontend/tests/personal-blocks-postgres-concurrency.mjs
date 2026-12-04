@@ -275,7 +275,7 @@ async function verifyScenarios() {
         contenderMustFail: true,
         errorPattern: /conflit/i,
     });
-    await query(adminCall(`insert into public.appointments(id,client_name,client_phone,service_name,appointment_date,start_time,duration_minutes,status) values ('${appointmentIds.adminReschedule}','Admin Ficticia','${clientPhone}','Esmaltacao em gel','${fixture.adminReschedule}','09:00',60,'confirmed');`));
+await query(`insert into public.appointments(id,client_name,client_phone,service_name,appointment_date,start_time,duration_minutes,status) values ('${appointmentIds.adminReschedule}','Admin Ficticia','${clientPhone}','Esmaltacao em gel','${fixture.adminReschedule}','09:00',60,'confirmed');`);
     await race({
         label: 'admin-reschedule-before-block',
         holderSetupSql: adminSetup,
@@ -297,7 +297,7 @@ async function verifyScenarios() {
         label: 'block-edit-before-appointment',
         holderSetupSql: adminSetup,
         holderActionSql: `select * from public.admin_update_personal_schedule_block('${blockId}','${fixture.blockEdit}','12:30','13:30','Bloqueio editado');`,
-        contenderSql: adminCall(`insert into public.appointments(id,client_name,client_phone,service_name,appointment_date,start_time,duration_minutes,status) values ('${appointmentIds.blockEdit}','Admin Ficticia','${clientPhone}','Gel','${fixture.blockEdit}','12:30',30,'confirmed');`),
+contenderSql: adminCall(`select * from public.admin_create_client_appointment('${profileId}','Cliente Concorrencia Ficticia','${clientPhone}',null,'Servico Homologacao','${fixture.blockEdit}','12:30',60,0);`),
         contenderMustFail: true,
         errorPattern: /dispon.vel|bloquead|conflit/i,
     });
@@ -307,10 +307,10 @@ async function verifyScenarios() {
         label: 'block-remove-before-appointment',
         holderSetupSql: adminSetup,
         holderActionSql: `select public.admin_delete_personal_schedule_block('${removalId}');`,
-        contenderSql: adminCall(`insert into public.appointments(id,client_name,client_phone,service_name,appointment_date,start_time,duration_minutes,status) values ('${appointmentIds.blockRemoval}','Admin Ficticia','${clientPhone}','Gel','${fixture.blockRemoval}','14:00',60,'confirmed');`),
+contenderSql: adminCall(`select * from public.admin_create_client_appointment('${profileId}','Cliente Concorrencia Ficticia','${clientPhone}',null,'Servico Homologacao','${fixture.blockRemoval}','14:00',60,0);`),
         contenderMustFail: false,
     });
-    await query(adminCall(`insert into public.appointments(id,client_id,client_name,client_phone,service_name,appointment_date,start_time,duration_minutes,status) values ('${appointmentIds.publicReschedule}','${profileId}','Cliente Concorrencia Ficticia','${clientPhone}','Esmaltacao em gel','${fixture.publicReschedule}','09:00',60,'pending');`));
+await query(`insert into public.appointments(id,client_id,client_name,client_phone,service_name,appointment_date,start_time,duration_minutes,status) values ('${appointmentIds.publicReschedule}','${profileId}','Cliente Concorrencia Ficticia','${clientPhone}','Esmaltacao em gel','${fixture.publicReschedule}','09:00',60,'pending');`);
     await race({
         label: 'public-reschedule-before-block',
         holderSetupSql: clientSetup,
@@ -323,7 +323,7 @@ async function verifyScenarios() {
         label: 'different-dates',
         holderSetupSql: adminSetup,
         holderActionSql: `select * from public.admin_create_personal_schedule_block('${fixture.blockOtherDate}','08:00','09:00','Outro dia ficticio');`,
-        contenderSql: adminCall(`insert into public.appointments(id,client_name,client_phone,service_name,appointment_date,start_time,duration_minutes,status) values ('${appointmentIds.differentDate}','Admin Ficticia','${clientPhone}','Gel','${fixture.appointmentOtherDate}','09:00',60,'confirmed');`),
+contenderSql: adminCall(`select * from public.admin_create_client_appointment('${profileId}','Cliente Concorrencia Ficticia','${clientPhone}',null,'Servico Homologacao','${fixture.appointmentOtherDate}','09:00',60,0);`),
         contenderMustFail: false,
     });
     await query(`insert into public.booking_holidays(holiday_date,holiday_name,scope,legal_basis) values ('${fixture.holiday}','Feriado ficticio','Nacional','Fixture de homologacao');
@@ -339,11 +339,11 @@ insert into public.schedule_blocks(block_date,start_time,end_time,reason) values
     await assertCount('scenario 4 preserves legitimate administrative reschedule', `select count(*)::int as n from public.appointments where id='${appointmentIds.adminReschedule}' and appointment_date='${fixture.adminReschedule}' and start_time='10:30'`, 1);
     await assertCount('scenario 5 keeps both non-overlapping blocks', `select count(*)::int as n from public.schedule_blocks where block_date='${date(3)}' and is_personal_commitment`, 2);
     await assertCount('scenario 6 keeps edited block without inserting conflicting appointment', `select count(*)::int as n from public.schedule_blocks where block_date='${fixture.blockEdit}' and start_time='12:30' and end_time='13:30' and is_personal_commitment`, 1);
-    await assertCount('scenario 6 did not insert rejected appointment', `select count(*)::int as n from public.appointments where id='${appointmentIds.blockEdit}'`, 0);
-    await assertCount('scenario 7 preserves removal and legitimate appointment', `select count(*)::int as n from public.appointments where id='${appointmentIds.blockRemoval}' and start_time='14:00'`, 1);
+await assertCount('scenario 6 did not insert rejected appointment', `select count(*)::int as n from public.appointments where appointment_date='${fixture.blockEdit}' and start_time='12:30'`, 0);
+await assertCount('scenario 7 preserves removal and legitimate appointment', `select count(*)::int as n from public.appointments where appointment_date='${fixture.blockRemoval}' and start_time='14:00'`, 1);
     await assertCount('scenario 8 preserves legitimate public reschedule', `select count(*)::int as n from public.appointments where id='${appointmentIds.publicReschedule}' and start_time='11:00'`, 1);
     await assertCount('scenario 9 keeps independent operations on different dates', `select count(*)::int as n from public.schedule_blocks where block_date='${fixture.blockOtherDate}' and is_personal_commitment`, 1);
-    await assertCount('scenario 9 preserves unrelated appointment', `select count(*)::int as n from public.appointments where id='${appointmentIds.differentDate}'`, 1);
+await assertCount('scenario 9 preserves unrelated appointment', `select count(*)::int as n from public.appointments where appointment_date='${fixture.appointmentOtherDate}' and start_time='09:00'`, 1);
     const finalChecks = await query(`select
       (select count(*)::int from public.appointments a join public.schedule_blocks b on b.block_date=a.appointment_date and b.is_personal_commitment and coalesce(a.status,'') not in ('cancelled','canceled','cancelado','no_show','no-show') and a.start_time < b.end_time and a.start_time + make_interval(mins=>greatest(30,coalesce(a.duration_minutes,0))) > b.start_time) as overlaps,
       (select count(*)::int from pg_stat_activity where wait_event_type='Lock' and datname=current_database() and pid<>pg_backend_pid()) as lock_waiters`);
