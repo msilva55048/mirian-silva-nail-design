@@ -127,11 +127,13 @@ create table if not exists public.whatsapp_notifications (
   id uuid primary key default gen_random_uuid(),
   appointment_id bigint,
   notification_type text,
+  template_name text,
   client_id uuid references public.client_profiles(id) on delete set null,
   phone text,
   message text not null default '',
   status text not null default 'pending',
   scheduled_at timestamptz,
+  scheduled_for timestamptz,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
