@@ -43,8 +43,8 @@ jobs:
           VITE_WEB_PUSH_VAPID_PUBLIC_KEY: BGsX0fLhLEJH-Lzm5WOkQPJ3A32BLeszoPShOUXYmMKWT-NC4v4af5uO5-tKfA-eFivOM1drMV7Oy7ZAaDe_UfU
         run: npm run build
         working-directory: frontend
-      - name: Node tests
-        run: node tests/run-node-tests.mjs
+      - name: Mirian AI Node tests
+        run: node --test tests/mirian-ai-*.test.mjs
         working-directory: frontend
       - name: Deno tests and type check
         run: |
