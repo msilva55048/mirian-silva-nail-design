@@ -4,7 +4,7 @@ import {getPublicBaseStartMinutes, usesTuesday2027Schedule} from "./shared/publi
 import {isClientBookingDateBlocked} from "./features/public/bookingDateRules";
 import {getAvailableClientStarts} from "./features/public/clientAvailability";
 import {SelectedClientCard} from "./features/admin/SelectedClientCard";
-import {useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type MouseEvent} from "react";
+import {useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type FormEvent, type MouseEvent} from "react";
 import {supabase} from "./lib/supabase";
 import {filterAdminClients, type ClientAppointmentFilter} from "./features/admin/clientFilters";
 import {isClientInactive} from "./features/admin/clientWithoutAppointment";
@@ -13,7 +13,6 @@ import {ServicePicker} from "./features/shared/ServicePicker";
 import ProfilePhoto from "./features/shared/ProfilePhoto";
 import {hasScheduleBlockConflict} from "./features/admin/scheduleBlockConflicts";
 import {
-    formatAdminBlockReason,
     mergeAdminAgendaItems,
     type AdminAgendaEntry,
 } from "./features/admin/adminAgendaBlocks";
@@ -3079,6 +3078,11 @@ function PublicSite() {
         }
 
         void loadAppointments();
+        const refreshPublicSchedule = () => {
+            if (document.visibilityState === "visible") void loadAppointments();
+        };
+        const scheduleRefreshTimer = window.setInterval(refreshPublicSchedule, 30000);
+        window.addEventListener("focus", refreshPublicSchedule);
 
         const appointmentsChannel = supabase
             .channel("public-appointments-updates")
@@ -3088,21 +3092,6 @@ function PublicSite() {
                     event: "*",
                     schema: "public",
                     table: "appointments",
-                },
-                () => {
-                    void loadAppointments();
-                },
-            )
-            .subscribe();
-
-        const blocksChannel = supabase
-            .channel("public-schedule-blocks-updates")
-            .on(
-                "postgres_changes",
-                {
-                    event: "*",
-                    schema: "public",
-                    table: "schedule_blocks",
                 },
                 () => {
                     void loadAppointments();
@@ -3127,8 +3116,9 @@ function PublicSite() {
 
     return () => {
             void supabase.removeChannel(appointmentsChannel);
-            void supabase.removeChannel(blocksChannel);
             void supabase.removeChannel(scheduleOverridesChannel);
+            window.clearInterval(scheduleRefreshTimer);
+            window.removeEventListener("focus", refreshPublicSchedule);
         };
     }, []);
 
@@ -5203,6 +5193,7 @@ type AdminScheduleBlock = {
     end_time: string;
     reason: string | null;
     created_at: string;
+    is_personal_commitment?: boolean;
 };
 
 type AdminServiceSetting = {
@@ -8459,6 +8450,7 @@ const adminEnhancementStyles = `
 }
 
 .admin-page .admin-month-agenda__nav button,
+.admin-page .admin-agenda-view-switcher button,
 .admin-page .admin-message-item a,
 .admin-page .admin-view-switch button,
 .admin-page .admin-date-navigation button,
@@ -8477,6 +8469,20 @@ const adminEnhancementStyles = `
     background-image: none;
     border-color: var(--color-primary-action);
     color: #fff;
+}
+
+.admin-page .admin-agenda-view-switcher {
+    display: flex;
+    gap: 8px;
+    margin: 16px 0;
+    flex-wrap: wrap;
+}
+
+.admin-page .admin-agenda-view-switcher button[aria-pressed="false"] {
+    background: #fff;
+    background-image: none;
+    border: 1px solid var(--color-primary-action);
+    color: var(--color-primary-action);
 }
 
 .admin-page .admin-message-item a:hover,
@@ -10687,6 +10693,11 @@ function AdminPanel() {
     });
     const [selectedBlockTimes, setSelectedBlockTimes] = useState<string[]>([]);
     const [blockReason, setBlockReason] = useState("");
+    const [personalBlockStart, setPersonalBlockStart] = useState("");
+    const [personalBlockEnd, setPersonalBlockEnd] = useState("");
+    const [personalBlockReason, setPersonalBlockReason] = useState("");
+    const [editingPersonalBlockId, setEditingPersonalBlockId] = useState<string | null>(null);
+    const [isSavingPersonalBlock, setIsSavingPersonalBlock] = useState(false);
     const [blockError, setBlockError] = useState("");
     const [isSavingBlock, setIsSavingBlock] = useState(false);
 
@@ -10816,10 +10827,7 @@ function AdminPanel() {
                     .select("id, client_id, client_name, client_phone, client_email, musical_taste, service_name, appointment_date, start_time, duration_minutes, price_cents, original_price_cents, referral_discount_percent, referral_reward_id, is_referred_first_appointment, is_paid, client_hidden, status, confirmation_sent_at, created_at")
                     .order("appointment_date", {ascending: true})
                     .order("start_time", {ascending: true}),
-                supabase.from("schedule_blocks")
-                    .select("id, block_date, start_time, end_time, reason, created_at")
-                    .order("block_date", {ascending: true})
-                    .order("start_time", {ascending: true}),
+                supabase.rpc("admin_list_schedule_blocks", {p_block_date: null}),
                 supabase.from("services")
                     .select("id, name, description, duration_minutes, price_cents, display_order")
                     .order("price_cents", {ascending: false})
@@ -10867,10 +10875,6 @@ function AdminPanel() {
         const appointmentsChannel = supabase.channel("admin-appointments-updates")
             .on("postgres_changes", {event: "*", schema: "public", table: "appointments"}, () => void loadAdminData())
             .subscribe();
-        const blocksChannel = supabase.channel("admin-schedule-blocks-updates")
-            .on("postgres_changes", {event: "*", schema: "public", table: "schedule_blocks"}, () => void loadAdminData())
-            .subscribe();
-
         const clientProfilesChannel = supabase.channel("admin-client-profiles-updates")
             .on(
                 "postgres_changes",
@@ -10893,7 +10897,6 @@ function AdminPanel() {
         return () => {
             isPushStateCurrent = false;
             void supabase.removeChannel(appointmentsChannel);
-            void supabase.removeChannel(blocksChannel);
             void supabase.removeChannel(clientProfilesChannel);
             void supabase.removeChannel(timeOverridesChannel);
             window.clearInterval(refreshTimer);
@@ -11427,26 +11430,32 @@ function AdminPanel() {
                 ...(reopening ? {status: "confirmed" as const} : {}),
             };
 
-            const {data, error} = await supabase
-                .from("appointments")
-                .update(updates)
-                .eq("id", selectedAdminAppointment.id)
-                .eq("status", selectedAdminAppointment.status)
-                .eq("appointment_date", selectedAdminAppointment.appointment_date)
-                .eq("start_time", selectedAdminAppointment.start_time)
-                .select("*")
-                .single();
+            const {data, error} = await supabase.rpc("admin_reschedule_appointment", {
+                p_appointment_id: selectedAdminAppointment.id,
+                p_expected_status: selectedAdminAppointment.status,
+                p_expected_date: selectedAdminAppointment.appointment_date,
+                p_expected_time: selectedAdminAppointment.start_time,
+                p_client_name: updates.client_name,
+                p_client_phone: updates.client_phone,
+                p_client_email: updates.client_email,
+                p_musical_taste: updates.musical_taste,
+                p_service_name: updates.service_name,
+                p_new_date: updates.appointment_date,
+                p_new_time: updates.start_time,
+                p_new_duration_minutes: updates.duration_minutes,
+                p_new_status: updates.status ?? null,
+            });
 
             if (error) {
                 const detail = `${error.message} ${error.details ?? ""}`.toLowerCase();
-                const friendlyMessage = error.code === "PGRST116"
+                const friendlyMessage = error.code === "PGRST116" || error.code === "40001"
                     ? "Este agendamento foi atualizado por outra rotina. Reabra o atendimento e confira o status antes de salvar."
                     : detail.includes("reabertura") || detail.includes("concluído")
                         ? error.message
                     : detail.includes("horário ocupado") || detail.includes("conflito")
                     ? "O horário escolhido está ocupado por outro atendimento."
-                    : detail.includes("horário bloqueado")
-                        ? "O horário escolhido está bloqueado."
+                    : detail.includes("horário bloqueado") || detail.includes("compromisso administrativo bloqueado")
+                        ? "O horário escolhido está bloqueado por um compromisso administrativo."
                         : detail.includes("já passou")
                             ? "Não é possível mover para um horário que já passou."
                             : "Não foi possível salvar as alterações. Tente novamente.";
@@ -11455,7 +11464,11 @@ function AdminPanel() {
             }
 
             // Use the persisted row, including any fields reset by the database.
-            const updated = data as AdminAppointment;
+            const updated = (Array.isArray(data) ? data[0] : data) as AdminAppointment | null;
+            if (!updated) {
+                setAppointmentEditError("O banco não retornou o atendimento atualizado.");
+                return;
+            }
             setAppointments((current) => current.map((item) => item.id === updated.id ? updated : item));
             setSelectedAdminAppointment(updated);
             setAgendaDate(editAppointmentDate);
@@ -13058,6 +13071,21 @@ function AdminPanel() {
                 .sort((a, b) => `${a.appointment_date}${String(a.start_time).slice(0, 5)}`.localeCompare(`${b.appointment_date}${String(b.start_time).slice(0, 5)}`)),
         [appointments, weekDates, adminNow]);
 
+    const weeklyAgendaEntries = useMemo(
+        () => mergeAdminAgendaItems(
+            weeklyAppointments,
+            adminBlocks.filter((block) => block.is_personal_commitment && weekDates.includes(block.block_date)),
+        ),
+        [weeklyAppointments, adminBlocks, weekDates],
+    );
+
+    const monthlyPersonalBlocksByDate = useMemo(
+        () => adminBlocks.filter((block) =>
+            block.is_personal_commitment && block.block_date.startsWith(monthlyAgendaMonth),
+        ),
+        [adminBlocks, monthlyAgendaMonth],
+    );
+
     useEffect(() => {
         if (adminView !== "agenda" || !pendingAppointmentNavigationId) return;
         const targetAppointment = filteredAgendaAppointments.find(
@@ -13107,12 +13135,13 @@ function AdminPanel() {
         () =>
             Array.from(
                 new Set(
-                    monthlyAgendaAppointments.map(
-                        (appointment) => appointment.appointment_date,
-                    ),
+                    [
+                        ...monthlyAgendaAppointments.map((appointment) => appointment.appointment_date),
+                        ...monthlyPersonalBlocksByDate.map((block) => block.block_date),
+                    ],
                 ),
-            ),
-        [monthlyAgendaAppointments],
+            ).sort(),
+        [monthlyAgendaAppointments, monthlyPersonalBlocksByDate],
     );
 
     function addMonthsToFinanceMonth(monthValue: string, amount: number) {
@@ -13599,6 +13628,10 @@ function AdminPanel() {
         );
         setSelectedBlockTimes([]);
         setBlockError("");
+        setEditingPersonalBlockId(null);
+        setPersonalBlockStart("");
+        setPersonalBlockEnd("");
+        setPersonalBlockReason("");
     }
 
     function moveBlockWeek(amount: number) {
@@ -13671,45 +13704,140 @@ function AdminPanel() {
             end_time: minutesToTime(getConfiguredClientBlockEndMinutes(getMinutesFromTime(time), configuredStarts)),
             reason: blockReason.trim() || null,
         }));
-        const {data, error} = await supabase.from("schedule_blocks").insert(rows)
-            .select("id, block_date, start_time, end_time, reason, created_at");
+        const {error} = await supabase.from("schedule_blocks").insert(rows);
         if (error) {
             console.error("Erro ao bloquear horários:", error);
             setBlockError("Não foi possível bloquear os horários selecionados.");
             setIsSavingBlock(false);
             return;
         }
-        const insertedBlocks = (data ?? []) as AdminScheduleBlock[];
-        if (insertedBlocks.length > 0) {
-            setAdminBlocks((current) => [...current, ...insertedBlocks]);
-        } else {
-            // Algumas configurações do Supabase não devolvem as linhas do
-            // INSERT, mesmo quando ele foi concluído. Recarregamos somente
-            // os bloqueios do dia para atualizar a lista imediatamente.
-            const {data: refreshedBlocks} = await supabase
-                .from("schedule_blocks")
-                .select("id, block_date, start_time, end_time, reason, created_at")
-                .eq("block_date", blockDate)
-                .order("start_time", {ascending: true});
-            if (refreshedBlocks) {
-                setAdminBlocks((current) => [
-                    ...current.filter((item) => item.block_date !== blockDate),
-                    ...(refreshedBlocks as AdminScheduleBlock[]),
-                ]);
-            }
+        const {data: refreshedBlocks, error: refreshError} = await supabase.rpc(
+            "admin_list_schedule_blocks",
+            {p_block_date: blockDate},
+        );
+        if (refreshError) {
+            setBlockError("Os bloqueios foram gravados, mas não foi possível atualizar a lista. Recarregue a agenda.");
+            setIsSavingBlock(false);
+            return;
         }
+        setAdminBlocks((current) => [
+            ...current.filter((item) => item.block_date !== blockDate),
+            ...((refreshedBlocks ?? []) as AdminScheduleBlock[]),
+        ]);
         setSelectedBlockTimes([]);
         setBlockReason("");
         setIsSavingBlock(false);
     }
 
     async function deleteScheduleBlock(blockId: string) {
-        const {error} = await supabase.from("schedule_blocks").delete().eq("id", blockId);
+        const block = adminBlocks.find((item) => item.id === blockId);
+        const {error} = block?.is_personal_commitment
+            ? await supabase.rpc("admin_delete_personal_schedule_block", {p_block_id: blockId})
+            : await supabase.from("schedule_blocks").delete().eq("id", blockId);
         if (error) {
             setBlockError("Não foi possível remover o bloqueio.");
             return;
         }
         setAdminBlocks((current) => current.filter((item) => item.id !== blockId));
+    }
+
+    function openPersonalBlockEditor(block: AdminScheduleBlock) {
+        if (!block.is_personal_commitment) return;
+        setBlockDate(block.block_date);
+        setBlockWeekReferenceDate(block.block_date);
+        setBlockCalendarMonth(new Date(`${block.block_date}T12:00:00`));
+        setEditingPersonalBlockId(block.id);
+        setPersonalBlockStart(String(block.start_time).slice(0, 5));
+        setPersonalBlockEnd(String(block.end_time).slice(0, 5));
+        setPersonalBlockReason(block.reason ?? "");
+        setBlockError("");
+        setAdminView("blocks");
+        window.setTimeout(() => document.getElementById("admin-personal-block-form")?.scrollIntoView({behavior: "smooth", block: "center"}), 40);
+    }
+
+    function cancelPersonalBlockEdit() {
+        setEditingPersonalBlockId(null);
+        setPersonalBlockStart("");
+        setPersonalBlockEnd("");
+        setPersonalBlockReason("");
+        setBlockError("");
+    }
+
+    async function savePersonalScheduleBlock(event: FormEvent<HTMLFormElement>) {
+        event.preventDefault();
+        const reason = personalBlockReason.trim();
+        if (!blockDate || !personalBlockStart || !personalBlockEnd || !reason) {
+            setBlockError("Informe a data, os horários e a justificativa.");
+            return;
+        }
+        const start = getMinutesFromTime(personalBlockStart);
+        const end = getMinutesFromTime(personalBlockEnd);
+        if (start >= end) {
+            setBlockError("O horário final precisa ser posterior ao horário inicial no mesmo dia.");
+            return;
+        }
+
+        const conflictingAppointment = appointments.find((appointment) => {
+            if (appointment.appointment_date !== blockDate || ["cancelled", "no-show"].includes(appointment.status)) return false;
+            const appointmentStart = getMinutesFromTime(appointment.start_time);
+            const appointmentEnd = appointmentStart + getAgendaDurationMinutes(Math.max(1, Number(appointment.duration_minutes) || 1));
+            return intervalsOverlap(start, end, appointmentStart, appointmentEnd);
+        });
+        if (conflictingAppointment) {
+            const conflictStart = getMinutesFromTime(conflictingAppointment.start_time);
+            const conflictEnd = conflictStart + getAgendaDurationMinutes(Math.max(1, Number(conflictingAppointment.duration_minutes) || 1));
+            setBlockError(`O intervalo conflita com o atendimento de ${String(conflictingAppointment.client_name).trim()} (${minutesToTime(conflictStart)}–${minutesToTime(conflictEnd)}). Resolva o atendimento pelos controles administrativos; ele não foi alterado e o bloqueio não foi gravado.`);
+            return;
+        }
+
+        setIsSavingPersonalBlock(true);
+        setBlockError("");
+        try {
+            const {data, error} = await supabase.rpc(
+                editingPersonalBlockId ? "admin_update_personal_schedule_block" : "admin_create_personal_schedule_block",
+                editingPersonalBlockId
+                    ? {
+                        p_block_id: editingPersonalBlockId,
+                        p_block_date: blockDate,
+                        p_start_time: personalBlockStart,
+                        p_end_time: personalBlockEnd,
+                        p_reason: reason,
+                    }
+                    : {
+                        p_block_date: blockDate,
+                        p_start_time: personalBlockStart,
+                        p_end_time: personalBlockEnd,
+                        p_reason: reason,
+                    },
+            );
+            if (error) throw error;
+            const savedRow = (Array.isArray(data) ? data[0] : data) as AdminScheduleBlock | null;
+            if (!savedRow) throw new Error("O servidor não retornou o bloqueio salvo.");
+            const savedBlock: AdminScheduleBlock = {
+                ...savedRow,
+                start_time: String(savedRow.start_time).slice(0, 5),
+                end_time: String(savedRow.end_time).slice(0, 5),
+                is_personal_commitment: true,
+            };
+            setAdminBlocks((current) => editingPersonalBlockId
+                ? current.map((block) => block.id === savedBlock.id ? savedBlock : block)
+                : [...current, savedBlock],
+            );
+            cancelPersonalBlockEdit();
+        } catch (error) {
+            const message = error instanceof Error ? error.message : String((error as {message?: unknown})?.message ?? error);
+            setBlockError(message.toLowerCase().includes("conflit") || message.toLowerCase().includes("agendamento")
+                ? `${message} Nenhum atendimento foi alterado e o bloqueio não foi gravado.`
+                : message);
+        } finally {
+            setIsSavingPersonalBlock(false);
+        }
+    }
+
+    async function confirmAndDeleteScheduleBlock(block: AdminScheduleBlock) {
+        const reason = block.reason?.trim() ? `\n\n${block.reason.trim()}` : "";
+        if (!window.confirm(`Remover o bloqueio de ${String(block.start_time).slice(0, 5)} a ${String(block.end_time).slice(0, 5)} em ${formatAdminDate(block.block_date)}?${reason}`)) return;
+        await deleteScheduleBlock(block.id);
     }
 
     function resetServiceForm() {
@@ -14169,26 +14297,34 @@ function AdminPanel() {
     }
 
     const renderBlockCard = (block: AdminScheduleBlock) => {
-        const reason = formatAdminBlockReason(block.reason);
+        const reason = block.reason?.trim() ?? "";
+        const isPersonalCommitment = Boolean(block.is_personal_commitment);
 
         return (
             <article
                 key={`schedule-block-${block.id}`}
-                className="admin-booking-card admin-block-card"
+                className={`admin-booking-card admin-block-card${isPersonalCommitment ? " admin-block-card--personal" : ""}`}
+                style={isPersonalCommitment ? {border: "2px solid rgba(150, 72, 92, .38)", background: "linear-gradient(135deg, rgba(255, 249, 250, .98), rgba(255, 255, 255, .96))"} : undefined}
                 aria-label={`Bloqueado de ${String(block.start_time).slice(0, 5)} a ${String(block.end_time).slice(0, 5)}, ${formatAdminDate(block.block_date)}`}
             >
                 <div className="admin-block-card__top">
                     <span className="admin-block-card__time">
-                        {String(block.start_time).slice(0, 5)}–{String(block.end_time).slice(0, 5)}
+                        {String(block.start_time).slice(0, 5)} – {String(block.end_time).slice(0, 5)}
                     </span>
-                    <span className="admin-block-card__badge">Horário bloqueado</span>
+                    <span className="admin-block-card__badge">{isPersonalCommitment ? "Compromisso pessoal" : "Horário bloqueado"}</span>
                 </div>
-                <h3>Bloqueado</h3>
-                {reason && <p className="admin-block-card__reason">{reason}</p>}
+                <h3>BLOQUEADO</h3>
+                {reason && <p className="admin-block-card__reason" style={{whiteSpace: "pre-wrap", overflowWrap: "anywhere"}}>{reason}</p>}
                 <div className="admin-booking-card__compact-date">
                     <span>Data:</span>
                     <strong>{formatAdminDate(block.block_date)}</strong>
                 </div>
+                {isPersonalCommitment && (
+                    <div className="admin-booking-card__footer" style={{display: "flex", gap: 8, flexWrap: "wrap"}}>
+                        <button type="button" onClick={() => openPersonalBlockEditor(block)}>Editar compromisso</button>
+                        <button type="button" onClick={() => void confirmAndDeleteScheduleBlock(block)}>Remover bloqueio</button>
+                    </div>
+                )}
             </article>
         );
     };
@@ -14470,6 +14606,14 @@ function AdminPanel() {
                     className="admin-active-content-anchor"
                     aria-hidden="true"
                 />
+
+                {(adminView === "agenda" || adminView === "week" || adminView === "month") && (
+                    <nav aria-label="Visualização da agenda" className="admin-agenda-view-switcher">
+                        <button type="button" aria-pressed={adminView === "agenda"} onClick={() => setAdminView("agenda")}>Dia</button>
+                        <button type="button" aria-pressed={adminView === "week"} onClick={() => setAdminView("week")}>Semana</button>
+                        <button type="button" aria-pressed={adminView === "month"} onClick={() => setAdminView("month")}>Mês</button>
+                    </nav>
+                )}
 
                 {(adminView === "agenda" || adminView === "week") && (
                     <section className="admin-top-agenda">
@@ -14826,9 +14970,9 @@ function AdminPanel() {
                             </div>
                         ) : (
                             <div className="admin-card-list">
-                                {weeklyAppointments.length
-                                    ? weeklyAppointments.map(renderAppointmentCard)
-                                    : <div className="admin-empty admin-empty--top">Nenhum agendamento nesta semana.</div>}
+                                {weeklyAgendaEntries.length
+                                    ? weeklyAgendaEntries.map(renderAdminAgendaEntry)
+                                    : <div className="admin-empty admin-empty--top">Nenhum agendamento ou compromisso bloqueado nesta semana.</div>}
                             </div>
                         )}
                     </section>
@@ -14895,19 +15039,17 @@ function AdminPanel() {
                                         </div>
 
                                         <div className="admin-card-list">
-                                            {monthlyAgendaAppointments
-                                                .filter(
-                                                    (appointment) =>
-                                                        appointment.appointment_date === date,
-                                                )
-                                                .map(renderAppointmentCard)}
+                                            {mergeAdminAgendaItems(
+                                                monthlyAgendaAppointments.filter((appointment) => appointment.appointment_date === date),
+                                                monthlyPersonalBlocksByDate.filter((block) => block.block_date === date),
+                                            ).map(renderAdminAgendaEntry)}
                                         </div>
                                     </section>
                                 ))}
                             </div>
                         ) : (
                             <div className="admin-empty">
-                                Nenhum agendamento ativo neste mês.
+                                Nenhum agendamento ou compromisso bloqueado neste mês.
                             </div>
                         )}
                     </section>
@@ -16168,6 +16310,25 @@ function AdminPanel() {
                                 </div>
                             </div>
 
+                            <form
+                                id="admin-personal-block-form"
+                                className="admin-block-personal-form"
+                                onSubmit={(event) => void savePersonalScheduleBlock(event)}
+                                style={{margin: "20px 0", padding: 18, border: "1px solid rgba(120, 70, 80, .2)", borderRadius: 16, background: "rgba(255,255,255,.72)"}}
+                            >
+                                <h3 style={{margin: "0 0 6px"}}>{editingPersonalBlockId ? "Editar compromisso bloqueado" : "Bloquear um intervalo personalizado"}</h3>
+                                <p style={{margin: "0 0 14px"}}>Data selecionada: <strong>{formatAdminDate(blockDate)}</strong>. O intervalo aceita qualquer hora e minuto e não cria horário para clientes.</p>
+                                <div style={{display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 12}}>
+                                    <label>Início<input type="time" step={60} required value={personalBlockStart} onChange={(event) => setPersonalBlockStart(event.target.value)} /></label>
+                                    <label>Fim<input type="time" step={60} required value={personalBlockEnd} onChange={(event) => setPersonalBlockEnd(event.target.value)} /></label>
+                                    <label style={{gridColumn: "1 / -1"}}>Justificativa obrigatória<textarea required minLength={1} maxLength={500} value={personalBlockReason} onChange={(event) => setPersonalBlockReason(event.target.value)} placeholder="Ex.: consulta médica" rows={2} /></label>
+                                </div>
+                                <div style={{display: "flex", gap: 10, flexWrap: "wrap", marginTop: 12}}>
+                                    <button type="submit" disabled={isSavingPersonalBlock}>{isSavingPersonalBlock ? "Salvando..." : editingPersonalBlockId ? "Salvar alterações" : "Confirmar bloqueio"}</button>
+                                    {editingPersonalBlockId && <button type="button" disabled={isSavingPersonalBlock} onClick={cancelPersonalBlockEdit}>Cancelar edição</button>}
+                                </div>
+                            </form>
+
                             <div className="admin-block-date-row">
                                 <div>
                                     <strong>
@@ -16230,14 +16391,12 @@ function AdminPanel() {
                                                 <strong>
                                                     {String(block.start_time).slice(0, 5)}–{String(block.end_time).slice(0, 5)}
                                                 </strong>
-                                                <span>{block.reason || "Horário bloqueado"}</span>
+                                                <span>{block.reason || "Horário bloqueado"}{block.is_personal_commitment ? " • Compromisso pessoal" : ""}</span>
                                             </div>
-                                            <button
-                                                type="button"
-                                                onClick={() => void deleteScheduleBlock(block.id)}
-                                            >
-                                                Remover
-                                            </button>
+                                            <div style={{display: "flex", gap: 8, flexWrap: "wrap"}}>
+                                                {block.is_personal_commitment && <button type="button" onClick={() => openPersonalBlockEditor(block)}>Editar</button>}
+                                                <button type="button" onClick={() => void confirmAndDeleteScheduleBlock(block)}>Remover</button>
+                                            </div>
                                         </div>
                                     ))}
                             </div>

@@ -331,10 +331,7 @@ export default function AdminPanel() {
                     .select("id, client_id, client_name, client_phone, client_email, musical_taste, service_name, appointment_date, start_time, duration_minutes, price_cents, client_hidden, status, created_at")
                     .order("appointment_date", {ascending: true})
                     .order("start_time", {ascending: true}),
-                supabase.from("schedule_blocks")
-                    .select("id, block_date, start_time, end_time, reason, created_at")
-                    .order("block_date", {ascending: true})
-                    .order("start_time", {ascending: true}),
+                supabase.rpc("admin_list_schedule_blocks", {p_block_date: null}),
                 supabase.from("services")
                     .select("id, name, description, duration_minutes, price_cents, display_order")
                     .order("price_cents", {ascending: false})
@@ -2628,15 +2625,23 @@ export default function AdminPanel() {
             end_time: minutesToTime(getMinutesFromTime(time) + 30),
             reason: blockReason.trim() || null,
         }));
-        const {data, error} = await supabase.from("schedule_blocks").insert(rows)
-            .select("id, block_date, start_time, end_time, reason, created_at");
+        const {error} = await supabase.from("schedule_blocks").insert(rows);
         if (error) {
             console.error("Erro ao bloquear horários:", error);
             setBlockError("Não foi possível bloquear os horários selecionados.");
             setIsSavingBlock(false);
             return;
         }
-        setAdminBlocks((current) => [...current, ...((data ?? []) as AdminScheduleBlock[])]);
+        const {data, error: reloadError} = await supabase.rpc("admin_list_schedule_blocks", {p_block_date: blockDate});
+        if (reloadError) {
+            setBlockError("Os bloqueios foram gravados, mas não foi possível atualizar a lista. Recarregue a agenda.");
+            setIsSavingBlock(false);
+            return;
+        }
+        setAdminBlocks((current) => [
+            ...current.filter((block) => block.block_date !== blockDate),
+            ...((data ?? []) as AdminScheduleBlock[]),
+        ]);
         setSelectedBlockTimes([]);
         setBlockReason("");
         setIsSavingBlock(false);
