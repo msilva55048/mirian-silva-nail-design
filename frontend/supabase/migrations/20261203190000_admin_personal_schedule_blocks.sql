@@ -187,7 +187,7 @@ begin
      for update;
 
     if not found then
-        raise exception 'O bloqueio personalizado nÃ£o foi encontrado.' using errcode = 'P0002';
+        raise exception 'O bloqueio personalizado não foi encontrado.' using errcode = 'P0002';
     end if;
 
     -- Lock old and new dates in deterministic order before UPDATE acquires
@@ -233,7 +233,7 @@ declare
     v_block_date date;
 begin
     if auth.uid() is null or not public.is_mirian_admin() then
-        raise exception 'Acesso administrativo obrigatÃ³rio.' using errcode = '42501';
+        raise exception 'Acesso administrativo obrigatório.' using errcode = '42501';
     end if;
 
     select block_date
@@ -244,7 +244,7 @@ begin
      for update;
 
     if not found then
-        raise exception 'O bloqueio personalizado nÃ£o foi encontrado.' using errcode = 'P0002';
+        raise exception 'O bloqueio personalizado não foi encontrado.' using errcode = 'P0002';
     end if;
 
     perform pg_advisory_xact_lock(

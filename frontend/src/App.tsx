@@ -473,7 +473,7 @@ function normalizeBrazilianPhoneDigits(value: string) {
     let digits = value.replace(/\D/g, "");
 
     // Se vier com código do país (+55), remove antes de formatar.
-    // Ex.: 00000000000 -> 00000000000.
+    // Ex.: 5548999999999 -> 48999999999.
     if ((digits.length === 12 || digits.length === 13) && digits.startsWith("55")) {
         digits = digits.slice(2);
     }
@@ -4405,7 +4405,7 @@ function PublicSite() {
 
                                 <a
                                     className="button button--whatsapp"
-                                    href="https://wa.me/00000000000?text=Olá%2C%20Mirian!%20Gostaria%20de%20mais%20informações%20sobre%20os%20serviços."
+                                    href="https://wa.me/5548998074518?text=Olá%2C%20Mirian!%20Gostaria%20de%20mais%20informações%20sobre%20os%20serviços."
                                     target="_blank"
                                     rel="noopener noreferrer"
                                 >
@@ -9251,7 +9251,7 @@ const adminEnhancementStyles = `
 `;
 
 
-const MIRIAN_ADMIN_EMAIL = "mirian-admin-homolog@example.invalid";
+const MIRIAN_ADMIN_EMAIL = "mirian201420@gmail.com";
 const EXISTING_EMAIL_SIGNUP_MESSAGE =
     'Você já possui uma conta cadastrada com esse e-mail. Caso não lembre a senha, você pode recuperá-la na aba Entrar, digitando seu e-mail e clicando em "Esqueci a senha" logo abaixo.';
 

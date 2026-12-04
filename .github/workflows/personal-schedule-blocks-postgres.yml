@@ -40,6 +40,10 @@ jobs:
         working-directory: frontend
         run: npm ci
 
+      - name: TypeScript and production build
+        working-directory: frontend
+        run: npm run build
+
       - name: Install PostgreSQL client library for the temporary runner
         working-directory: frontend
         run: npm install --no-save --package-lock=false --ignore-scripts pg@8.16.3
