@@ -43,7 +43,8 @@ for (const name of migrationFiles) {
     writeFileSync(path.join(migrationsDir, name), source, {mode: 0o600});
   }
 }
-const bootstrap = `create table if not exists public.admin_users (
+const bootstrap = `create extension if not exists pg_cron;
+create table if not exists public.admin_users (
   user_id uuid primary key references auth.users(id) on delete cascade,
   created_at timestamptz not null default now()
 );
