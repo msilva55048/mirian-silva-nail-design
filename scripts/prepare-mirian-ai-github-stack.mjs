@@ -159,6 +159,13 @@ create table if not exists public.schedule_time_overrides (
   is_available boolean not null default true,
   created_at timestamptz not null default now()
 );
+create table if not exists public.business_closures (
+  id uuid primary key default gen_random_uuid(),
+  start_date date not null,
+  end_date date not null,
+  reason text not null default '',
+  created_at timestamptz not null default now()
+);
 create table if not exists public.whatsapp_notifications (
   id uuid primary key default gen_random_uuid(),
   appointment_id bigint,
