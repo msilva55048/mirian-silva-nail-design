@@ -6,6 +6,16 @@ INSERT INTO public.admin_users (user_id)
 VALUES ('__ADMIN_AUTH_ID__'::uuid)
 ON CONFLICT (user_id) DO NOTHING;
 
+-- Run fixture inserts under the generated administrator context. This allows
+-- the isolated seed to include a historical completed appointment without
+-- weakening the production trigger that rejects past client bookings.
+SELECT set_config('request.jwt.claim.sub', '__ADMIN_AUTH_ID__', false);
+SELECT set_config(
+    'request.jwt.claims',
+    json_build_object('sub', '__ADMIN_AUTH_ID__', 'role', 'authenticated')::text,
+    false
+);
+
 INSERT INTO public.client_profiles
     (id, full_name, phone, email, user_id, phone_digits, whatsapp_opt_in)
 VALUES
