@@ -85,6 +85,10 @@ create table if not exists public.appointments (
   service_id bigint references public.services(id) on delete set null,
   price_cents integer not null default 0,
   original_price_cents integer not null default 0,
+  referral_discount_percent integer,
+  referral_reward_id uuid,
+  is_referred_first_appointment boolean not null default false,
+  confirmation_sent_at timestamptz,
   is_paid boolean not null default false,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
@@ -95,6 +99,19 @@ create table if not exists public.client_referrals (
   referred_client_id uuid references public.client_profiles(id) on delete cascade,
   referral_code text not null default '',
   status text not null default 'pending',
+  qualified_at timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create table if not exists public.referral_rewards (
+  id uuid primary key default gen_random_uuid(),
+  client_id uuid not null references public.client_profiles(id) on delete cascade,
+  referral_id uuid not null references public.client_referrals(id) on delete cascade,
+  discount_percent integer not null default 30,
+  status text not null default 'available',
+  earned_at timestamptz not null default now(),
+  reserved_at timestamptz,
+  used_at timestamptz,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
