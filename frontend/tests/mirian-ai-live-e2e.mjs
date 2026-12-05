@@ -18,7 +18,7 @@ const storageKey = storageClient.auth.storageKey;
 const apiOrigin = new URL(apiUrl).origin;
 const buildSupabaseOrigin = new URL(buildSupabaseUrl).origin;
 if (buildSupabaseOrigin !== "https://homolog.invalid") throw new Error("The isolated app must use the reserved homologation origin.");
-const appOrigin = "http://127.0.0.1:4173";
+const appOrigin = "http://127.0.0.1:5173";
 const browser = await chromium.launch({headless: true, args: ["--no-sandbox", "--disable-dev-shm-usage"]});
 let commandId = null;
 try {
