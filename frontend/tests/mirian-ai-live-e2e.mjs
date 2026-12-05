@@ -15,6 +15,8 @@ if (!session.access_token || !session.user?.id) throw new Error("Local Auth retu
 const client = createClient(apiUrl, publishableKey, {auth: {persistSession: false, autoRefreshToken: false}});
 const storageKey = client.auth.storageKey;
 const apiOrigin = new URL(apiUrl).origin;
+const buildSupabaseOrigin = new URL(process.env.VITE_SUPABASE_URL ?? "").origin;
+if (buildSupabaseOrigin !== "https://homolog.invalid") throw new Error("The isolated app must use the reserved homologation origin.");
 const appOrigin = "http://127.0.0.1:4173";
 const browser = await chromium.launch({headless: true, args: ["--no-sandbox", "--disable-dev-shm-usage"]});
 let commandId = null;
@@ -23,14 +25,17 @@ try {
   await context.addInitScript(({storageKey, session}) => localStorage.setItem(storageKey, JSON.stringify(session)), {storageKey, session});
   await context.route("**/*", async (route) => {
     const url = new URL(route.request().url());
-    if (url.origin === appOrigin) return route.continue();
-    if (url.origin === apiOrigin) return route.continue();
+    if (url.origin === appOrigin || url.origin === apiOrigin) return route.continue();
+    if (url.origin === buildSupabaseOrigin) {
+      return route.continue({url: route.request().url().replace(buildSupabaseOrigin, apiOrigin)});
+    }
     return route.abort();
   });
   const page = await context.newPage();
   page.setDefaultTimeout(30000);
   page.on("request", (request) => {
-    if (!request.url().startsWith(`${apiUrl}/functions/v1/mirian-ai`)) return;
+    const requestUrl = new URL(request.url());
+    if (![apiOrigin, buildSupabaseOrigin].includes(requestUrl.origin) || requestUrl.pathname !== "/functions/v1/mirian-ai") return;
     try { const body = request.postDataJSON(); if (body.mode === "chat") commandId = body.command_id; } catch { /* no request contents are logged */ }
   });
   await page.goto(`${appOrigin}/admin`);
@@ -71,6 +76,9 @@ try {
   await clientContext.route("**/*", async (route) => {
     const url = new URL(route.request().url());
     if (url.origin === appOrigin || url.origin === apiOrigin) return route.continue();
+    if (url.origin === buildSupabaseOrigin) {
+      return route.continue({url: route.request().url().replace(buildSupabaseOrigin, apiOrigin)});
+    }
     return route.abort();
   });
   const clientPage = await clientContext.newPage();
