@@ -38,6 +38,7 @@ for (const email of emails) {
   ids.push(user.id);
 }
 let seed = readFileSync("scripts/fixtures/mirian-ai-homologation-seed.sql", "utf8");
+seed = seed.replace("\\set ON_ERROR_STOP on", "\\set ON_ERROR_STOP on\\n\\set VERBOSITY verbose");
 seed = seed.replaceAll("__ADMIN_AUTH_ID__", ids[0]).replaceAll("__CLIENT_A_AUTH_ID__", ids[1]).replaceAll("__CLIENT_B_AUTH_ID__", ids[2]);
 const psql = spawnSync("psql", [dbUrl, "--set", "ON_ERROR_STOP=1"], {input: seed, encoding: "utf8", timeout: 120000, maxBuffer: 16 * 1024 * 1024});
 if (psql.status !== 0) {
@@ -55,7 +56,7 @@ if (psql.status !== 0) {
     [/function ([a-z0-9_.]+)\(/i, (_m, fn) => `function-error:${fn}`],
   ];
   const match = safePatterns.map(([pattern, format]) => {
-    const found = errorLine.match(pattern);
+    const found = normalizedError.match(pattern);
     return found ? format(...found) : null;
   }).find(Boolean) ?? "unclassified-sql-error";
   const safeSqlState = /^[0-9A-Z]{5}$/.test(sqlState) ? sqlState : "unknown";
