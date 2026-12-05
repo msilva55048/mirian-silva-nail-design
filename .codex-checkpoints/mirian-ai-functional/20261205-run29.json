@@ -1,0 +1,75 @@
+{
+  "date": "2026-12-05",
+  "branch": "homolog/mirian-ai-functional",
+  "codeCommit": "d4f8f01c79829405b413ab7162ca66aeb417c654",
+  "workflowRun": 47462408506,
+  "runNumber": 29,
+  "stage": "isolated functional checks completed; live provider blocked",
+  "passed": [
+    "TypeScript and production bundle",
+    "Mirian AI Node tests",
+    "Deno tests and type check",
+    "Browser mock regressions",
+    "fresh PostgreSQL 17 isolated stack",
+    "all source migrations replayed in the isolated database",
+    "fictional Auth users and appointment fixture",
+    "real local Auth login for synthetic admin and client",
+    "is_admin true for synthetic admin and false for synthetic client",
+    "client_notifications owner RLS allows owner and denies another client",
+    "local Mirian AI Edge Function starts and rejects anonymous request with HTTP 401",
+    "application bundle serves on hosted runner",
+    "test origin is reserved .invalid and browser routes only to isolated Supabase"
+  ],
+  "corrections": [
+    "Create the synthetic admin through local Auth API rather than PUT to a manually inserted auth.users row",
+    "Seed historical fake appointment under the synthetic admin JWT claims; production trigger unchanged",
+    "Use reserved HTTPS .invalid origin in test build and route browser requests only to local Supabase",
+    "Test RLS against client_notifications policy explicitly defined in a versioned migration",
+    "Pass Supabase status file to Edge smoke environment builder"
+  ],
+  "failuresObserved": [
+    {
+      "run": 20,
+      "reason": "Auth password update on a manually inserted synthetic user returned HTTP 500"
+    },
+    {
+      "run": 21,
+      "reason": "psql fixture rejected past appointment as non-admin; SQLSTATE P0001"
+    },
+    {
+      "run": 24,
+      "reason": "Vite production guard rejected local HTTP URL"
+    },
+    {
+      "run": 26,
+      "reason": "initial RLS assertion targeted appointments without a policy in isolated bootstrap"
+    },
+    {
+      "run": 28,
+      "reason": "Edge smoke setup was invoked without the Supabase status path"
+    }
+  ],
+  "liveCloudflare": {
+    "preflightStep": "completed; no inference sent",
+    "status": "blocked",
+    "reason": "GitHub Actions did not expose the required scoped Cloudflare account, API, and analytics secrets",
+    "modelsValidated": false,
+    "freeQuotaValidated": false,
+    "neuronsConsumed": 0
+  },
+  "pending": [
+    "Provide authorized Cloudflare credentials to Actions secrets or an official account integration, then verify free quota and exact models before inference",
+    "Run the real GLM-4.7-Flash and BGE-M3 integrated query, RAG, tool, response, and ledger checks",
+    "Run fictitious write commands only after read-only live end-to-end flow passes",
+    "Delete only Actions run 47443519133; available GitHub connector has no run-delete operation and browser initialization is unavailable"
+  ],
+  "safety": {
+    "productionDatabaseChanged": false,
+    "productionMigrationsApplied": false,
+    "productionDeploymentPerformed": false,
+    "mainModified": false,
+    "realClientDataUsed": false,
+    "paidFallbackUsed": false,
+    "additionalCostBRL": 0
+  }
+}
