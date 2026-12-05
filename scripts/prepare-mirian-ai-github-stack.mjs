@@ -111,6 +111,9 @@ create table if not exists public.appointments (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+create or replace view public.occupied_appointments as
+select id, appointment_date, start_time, duration_minutes, status
+from public.appointments;
 create table if not exists public.client_referrals (
   id uuid primary key default gen_random_uuid(),
   referrer_client_id uuid references public.client_profiles(id) on delete cascade,
