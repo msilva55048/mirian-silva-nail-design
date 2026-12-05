@@ -85,6 +85,30 @@ jobs:
         run: node scripts/mirian-ai-github-prepare.mjs "$RUNNER_TEMP/supabase-status.env"
       - name: Validate real isolated Auth and RLS
         run: node scripts/mirian-ai-auth-rsl-e2e.mjs
+      - name: Prepare Edge auth smoke environment
+        run: node scripts/mirian-ai-write-edge-smoke-env.mjs "$RUNNER_TEMP/mirian-ai-edge-smoke.env"
+      - name: Start isolated Mirian AI Edge Function
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP/mirian-ai-supabase"
+          supabase functions serve mirian-ai --no-verify-jwt --env-file "$RUNNER_TEMP/mirian-ai-edge-smoke.env" > "$RUNNER_TEMP/mirian-ai-edge-smoke.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/mirian-ai-edge-smoke.pid"
+          ready=0
+          for attempt in $(seq 1 60); do
+            code=$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 2 -X OPTIONS -H 'Origin: http://127.0.0.1:4173' -H 'Access-Control-Request-Method: POST' http://127.0.0.1:54321/functions/v1/mirian-ai || true)
+            if [ "$code" = "200" ]; then ready=1; break; fi
+            sleep 1
+          done
+          if [ "$ready" -ne 1 ]; then echo "Mirian AI Edge Function smoke runtime did not become ready."; exit 1; fi
+      - name: Verify Edge Function rejects anonymous requests
+        run: node scripts/mirian-ai-edge-auth-smoke.mjs
+      - name: Stop isolated Edge smoke runtime
+        if: always()
+        shell: bash
+        run: |
+          if [ -f "$RUNNER_TEMP/mirian-ai-edge-smoke.pid" ]; then
+            kill "$(cat "$RUNNER_TEMP/mirian-ai-edge-smoke.pid")" >/dev/null 2>&1 || true
+          fi
       - name: Build app with isolated Supabase credentials
         run: npm run build
         working-directory: frontend
