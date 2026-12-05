@@ -38,13 +38,15 @@ for (const email of emails) {
   ids.push(user.id);
 }
 let seed = readFileSync("scripts/fixtures/mirian-ai-homologation-seed.sql", "utf8");
-seed = seed.replace("\\set ON_ERROR_STOP on", "\\set ON_ERROR_STOP on\\n\\set VERBOSITY verbose");
+seed = seed.replace("\\set ON_ERROR_STOP on", "\\set ON_ERROR_STOP on");
+seed = "\\set VERBOSITY verbose\n" + seed;
 seed = seed.replaceAll("__ADMIN_AUTH_ID__", ids[0]).replaceAll("__CLIENT_A_AUTH_ID__", ids[1]).replaceAll("__CLIENT_B_AUTH_ID__", ids[2]);
 const psql = spawnSync("psql", [dbUrl, "--set", "ON_ERROR_STOP=1"], {input: seed, encoding: "utf8", timeout: 120000, maxBuffer: 16 * 1024 * 1024});
 if (psql.status !== 0) {
-  const stderr = psql.stderr ?? "";
-  const sqlState = stderr.match(/SQL state: ([0-9A-Z]{5})/i)?.[1] ?? "unknown";
-  const errorLine = stderr.split(/\r?\n/).find((line) => /ERROR:/i.test(line)) ?? "";
+  const processOutput = `${psql.stderr ?? ""}\n${psql.stdout ?? ""}`;
+  const sqlState = processOutput.match(/(?:SQL state: |ERROR:\s*)([0-9A-Z]{5})(?::|\b)/i)?.[1] ?? "unknown";
+  const errorLine = processOutput.split(/\r?\n/).find((line) => /ERROR:/i.test(line)) ?? "";
+  const normalizedError = errorLine.replace(/^.*?ERROR:\s*(?:[0-9A-Z]{5}:\s*)?/i, "");
   const safePatterns = [
     [/column "([a-z0-9_]+)" of relation "([a-z0-9_]+)" does not exist/i, (_m, column, relation) => `missing-column:${relation}.${column}`],
     [/column "([a-z0-9_]+)" does not exist/i, (_m, column) => `missing-column:${column}`],
