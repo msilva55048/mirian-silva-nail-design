@@ -13,6 +13,15 @@ import {
 
 const guard = (extra = {}) => new MirianAiExecutionGuard({ commandId: "test-command", ...extra });
 
+test("close invokes the injected timer cleanup with the global receiver", () => {
+  let receiver;
+  const execution = guard({
+    clearTimer: function () { receiver = this; },
+  });
+  execution.close();
+  assert.equal(receiver, globalThis);
+});
+
 test("server-side limits are fixed and independent of model output", () => {
   assert.deepEqual(MIRIAN_AI_EXECUTION_LIMITS, {
     dailyNeurons: 7000,

@@ -136,7 +136,7 @@ export class MirianAiExecutionGuard {
   }
 
   close() {
-    this.clearTimer(this.timer);
+    this.clearTimer.call(globalThis, this.timer);
   }
 
   get remainingMs() {
