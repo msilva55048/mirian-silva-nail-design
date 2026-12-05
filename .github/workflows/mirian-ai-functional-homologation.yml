@@ -83,6 +83,8 @@ jobs:
           echo "Hosted isolated Supabase stack started; raw logs remain private to the runner."
       - name: Seed fictitious admin and appointment
         run: node scripts/mirian-ai-github-prepare.mjs "$RUNNER_TEMP/supabase-status.env"
+      - name: Validate real isolated Auth and RLS
+        run: node scripts/mirian-ai-auth-rsl-e2e.mjs
       - name: Build app with isolated Supabase credentials
         run: npm run build
         working-directory: frontend
