@@ -36,13 +36,15 @@ try {
   const page = await context.newPage();
   page.setDefaultTimeout(30000);
   let chatHttpStatus = null;
+  let chatResponseMethod = null;
+  let chatResponseType = null;
   page.on("request", (request) => {
     const requestUrl = new URL(request.url());
     if (![apiOrigin, buildSupabaseOrigin].includes(requestUrl.origin) || requestUrl.pathname !== "/functions/v1/mirian-ai") return;
     try { const body = request.postDataJSON(); if (body.mode === "chat") commandId = body.command_id; } catch { /* no request contents are logged */ }
   });
   page.on("response", (response) => {
-    try { if (new URL(response.url()).pathname === "/functions/v1/mirian-ai") chatHttpStatus = response.status(); } catch { /* ignore non-URL responses */ }
+    try { if (new URL(response.url()).pathname === "/functions/v1/mirian-ai") { chatHttpStatus = response.status(); chatResponseMethod = response.request().method(); chatResponseType = response.headers()["content-type"] ?? null; } } catch { /* ignore non-URL responses */ }
   });
   await page.goto(`${appOrigin}/admin`);
   await page.getByRole("button", {name: "Abrir Mirian AI"}).waitFor();
@@ -66,7 +68,10 @@ try {
         }
       }
     }
-    console.log(JSON.stringify({liveQuery: chatOutcome, chatRequestSubmitted: Boolean(commandId), chatHttpStatus, alertPresented: await page.getByRole("alert").count() > 0, audit}));
+    const alertCount = await page.getByRole("alert").count();
+    const alertText = alertCount ? (await page.getByRole("alert").last().innerText()).toLowerCase() : "";
+    const alertCategory = /cors|cross.origin/.test(alertText) ? "cors" : /fetch|network|rede|conex/.test(alertText) ? "network" : /sess[aã]o|autentic/.test(alertText) ? "auth" : /limite|neuron|quota/.test(alertText) ? "quota" : alertText ? "application_error" : "none";
+    console.log(JSON.stringify({liveQuery: chatOutcome, chatRequestSubmitted: Boolean(commandId), chatHttpStatus, chatResponseMethod, chatResponseType, alertPresented: alertCount > 0, alertCategory, audit}));
     throw new Error("Live end-to-end chat did not return an assistant reply; safe status diagnostics were recorded.");
   }
   const reply = await answer.innerText();
