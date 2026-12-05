@@ -16,6 +16,8 @@ test("edge summary extracts Cloudflare status and code without returning raw det
       '# MIRIAN_AI_PROVIDER_FAILURE {"httpStatus":429,"cloudflareErrorCode":3040,"failureKind":"capacity","body":"DO_NOT_PRINT_PROVIDER_BODY"}',
       '# MIRIAN_AI_REQUEST_FAILURE {"errorName":"Error","httpStatus":503,"cloudflareErrorCode":3040,"failureKind":"capacity","executionLimitCode":null}',
       '# MIRIAN_AI_PROVIDER_FAILURE_RECORD {"persisted":false,"httpStatus":400,"databaseCode":"PGRST202","message":"DO_NOT_PRINT_DATABASE_BODY"}',
+      '# MIRIAN_AI_HANDLER_FAILURE {"errorName":"TypeError","httpStatus":500,"failureKind":"request","private":"DO_NOT_PRINT_HANDLER_BODY"}',
+      '# MIRIAN_AI_CLEANUP_FAILURE {"stage":"finish_command_rpc","private":"DO_NOT_PRINT_CLEANUP_BODY"}',
     ].join("\n"));
     const result = spawnSync(process.execPath, [summarizer, logFile], {encoding: "utf8"});
     assert.equal(result.status, 0, result.stderr);
@@ -36,7 +38,13 @@ test("edge summary extracts Cloudflare status and code without returning raw det
       httpStatus: 400,
       databaseCode: "PGRST202",
     });
-    assert.doesNotMatch(result.stdout, /DO_NOT_PRINT_PROVIDER_BODY|DO_NOT_PRINT_DATABASE_BODY/);
+    assert.deepEqual(summary.handlerFailure, {
+      httpStatus: 500,
+      failureKind: "request",
+      errorName: "TypeError",
+    });
+    assert.deepEqual(summary.cleanupFailure, {stage: "finish_command_rpc"});
+    assert.doesNotMatch(result.stdout, /DO_NOT_PRINT_PROVIDER_BODY|DO_NOT_PRINT_DATABASE_BODY|DO_NOT_PRINT_HANDLER_BODY|DO_NOT_PRINT_CLEANUP_BODY/);
   } finally {
     await rm(directory, {recursive: true, force: true});
   }

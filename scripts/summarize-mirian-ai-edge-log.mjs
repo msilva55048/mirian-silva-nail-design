@@ -7,10 +7,8 @@ try { raw = await readFile(file, "utf8"); } catch {
   process.exit(0);
 }
 const lines = raw.split(/\r?\n/);
-const errorLines = lines
-  .map((line) => line.toLowerCase())
-  .filter((line) => /error|exception|failed|failure|panic/.test(line));
-const recent = errorLines.slice(-80).join("\n");
+const errorLines = lines.filter((line) => /error|exception|failed|failure|panic/i.test(line));
+const recent = errorLines.slice(-80).join("\n").toLowerCase();
 const safeProviderDiagnostics = lines
   .filter((line) => line.includes("MIRIAN_AI_PROVIDER_FAILURE "))
   .map((line) => {
@@ -45,6 +43,35 @@ const safeRequestFailure = lines
       return null;
     }
   }).filter((item) => item && Object.keys(item).length > 0);
+const safeHandlerFailure = lines
+  .filter((line) => line.includes("MIRIAN_AI_HANDLER_FAILURE "))
+  .map((line) => {
+    const marker = line.indexOf("MIRIAN_AI_HANDLER_FAILURE ") + "MIRIAN_AI_HANDLER_FAILURE ".length;
+    try {
+      const parsed = JSON.parse(line.slice(marker));
+      const safe = {};
+      if (Number.isInteger(parsed.httpStatus)) safe.httpStatus = parsed.httpStatus;
+      if (Number.isInteger(parsed.cloudflareErrorCode)) safe.cloudflareErrorCode = parsed.cloudflareErrorCode;
+      if (["daily_quota", "capacity", "rate_limit", "authentication", "upstream", "request", "communication"].includes(parsed.failureKind)) safe.failureKind = parsed.failureKind;
+      if (["Error", "TypeError", "ReferenceError", "SyntaxError", "RangeError", "DOMException", "AbortError", "TimeoutError", "NonError"].includes(parsed.errorName)) safe.errorName = parsed.errorName;
+      return safe;
+    } catch {
+      return null;
+    }
+  }).filter((item) => item && Object.keys(item).length > 0);
+const safeCleanupFailure = lines
+  .filter((line) => line.includes("MIRIAN_AI_CLEANUP_FAILURE "))
+  .map((line) => {
+    const marker = line.indexOf("MIRIAN_AI_CLEANUP_FAILURE ") + "MIRIAN_AI_CLEANUP_FAILURE ".length;
+    try {
+      const parsed = JSON.parse(line.slice(marker));
+      return ["execution_guard_close", "finish_command_rpc"].includes(parsed.stage)
+        ? {stage: parsed.stage}
+        : null;
+    } catch {
+      return null;
+    }
+  }).filter(Boolean);
 const safeLedgerFailures = lines
   .filter((line) => line.includes("MIRIAN_AI_PROVIDER_FAILURE_RECORD "))
   .map((line) => {
@@ -84,5 +111,7 @@ console.log(JSON.stringify({
   signals: classify,
   providerFailure: safeProviderDiagnostics.at(-1) ?? null,
   requestFailure: safeRequestFailure.at(-1) ?? null,
+  handlerFailure: safeHandlerFailure.at(-1) ?? null,
   providerFailureLedger: safeLedgerFailures.at(-1) ?? null,
+  cleanupFailure: safeCleanupFailure.at(-1) ?? null,
 }));

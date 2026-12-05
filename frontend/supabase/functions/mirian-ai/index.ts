@@ -3446,6 +3446,46 @@ Deno.serve(async (request) => {
           : 400,
       );
     }
+  } catch (error) {
+    const item = error && typeof error === "object"
+      ? error as {
+        name?: unknown;
+        status?: unknown;
+        cloudflareErrorCode?: unknown;
+        cloudflareFailureKind?: unknown;
+      }
+      : {};
+    const errorName = ["Error", "TypeError", "ReferenceError", "SyntaxError", "RangeError", "DOMException", "AbortError", "TimeoutError"]
+      .includes(String(item.name))
+      ? String(item.name)
+      : "NonError";
+    const failureKind = ["daily_quota", "capacity", "rate_limit", "authentication", "upstream", "request", "communication"]
+      .includes(String(item.cloudflareFailureKind))
+      ? String(item.cloudflareFailureKind)
+      : null;
+    console.error("MIRIAN_AI_HANDLER_FAILURE " + JSON.stringify({
+      errorName,
+      httpStatus: typeof item.status === "number" ? item.status : null,
+      cloudflareErrorCode: typeof item.cloudflareErrorCode === "number" ? item.cloudflareErrorCode : null,
+      failureKind,
+    }));
+    const safeMessage = temporaryProviderError(error) ??
+      (error instanceof MirianAiExecutionLimitError
+        ? error.message
+        : isFreeQuotaError(error)
+        ? freeQuotaError(error).message
+        : "Falha interna ao processar o comando. Nenhum provedor pago será utilizado.");
+    return responseJson(
+      {error: safeMessage},
+      error instanceof MirianAiExecutionLimitError &&
+          error.code === "command-timeout"
+        ? 504
+        : isFreeQuotaError(error)
+        ? 429
+        : isRetryableProviderError(error)
+        ? 503
+        : 500,
+    );
   } finally {
     try {
       guard.close();
