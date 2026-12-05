@@ -38,13 +38,24 @@ try {
   let chatHttpStatus = null;
   let chatResponseMethod = null;
   let chatResponseType = null;
+  let chatErrorClass = null;
   page.on("request", (request) => {
     const requestUrl = new URL(request.url());
     if (![apiOrigin, buildSupabaseOrigin].includes(requestUrl.origin) || requestUrl.pathname !== "/functions/v1/mirian-ai") return;
     try { const body = request.postDataJSON(); if (body.mode === "chat") commandId = body.command_id; } catch { /* no request contents are logged */ }
   });
-  page.on("response", (response) => {
-    try { if (new URL(response.url()).pathname === "/functions/v1/mirian-ai") { chatHttpStatus = response.status(); chatResponseMethod = response.request().method(); chatResponseType = response.headers()["content-type"] ?? null; } } catch { /* ignore non-URL responses */ }
+  page.on("response", async (response) => {
+    try {
+      if (new URL(response.url()).pathname !== "/functions/v1/mirian-ai") return;
+      chatHttpStatus = response.status();
+      chatResponseMethod = response.request().method();
+      chatResponseType = response.headers()["content-type"] ?? null;
+      if (chatResponseMethod === "POST" && chatHttpStatus >= 400) {
+        const payload = await response.json().catch(() => null);
+        const error = typeof payload?.error === "string" ? payload.error.toLowerCase() : "";
+        chatErrorClass = /ledger/.test(error) ? "execution_ledger" : /circuito/.test(error) ? "provider_circuit" : /limite|quota|neurons/.test(error) ? "quota_guard" : /permiss/.test(error) ? "permission_check" : /sess[aã]o|conta/.test(error) ? "authentication" : /concluir a solicita/.test(error) ? "generic_ai_handler" : /gateway|upstream/.test(error) ? "gateway" : error ? "other_json_error" : "no_json_error";
+      }
+    } catch { /* ignore non-URL or unreadable responses */ }
   });
   await page.goto(`${appOrigin}/admin`);
   await page.getByRole("button", {name: "Abrir Mirian AI"}).waitFor();
@@ -71,7 +82,7 @@ try {
     const alertCount = await page.getByRole("alert").count();
     const alertText = alertCount ? (await page.getByRole("alert").last().innerText()).toLowerCase() : "";
     const alertCategory = /cors|cross.origin/.test(alertText) ? "cors" : /fetch|network|rede|conex/.test(alertText) ? "network" : /sess[aã]o|autentic/.test(alertText) ? "auth" : /limite|neuron|quota/.test(alertText) ? "quota" : alertText ? "application_error" : "none";
-    console.log(JSON.stringify({liveQuery: chatOutcome, chatRequestSubmitted: Boolean(commandId), chatHttpStatus, chatResponseMethod, chatResponseType, alertPresented: alertCount > 0, alertCategory, audit}));
+    console.log(JSON.stringify({liveQuery: chatOutcome, chatRequestSubmitted: Boolean(commandId), chatHttpStatus, chatResponseMethod, chatResponseType, chatErrorClass, alertPresented: alertCount > 0, alertCategory, audit}));
     throw new Error("Live end-to-end chat did not return an assistant reply; safe status diagnostics were recorded.");
   }
   const reply = await answer.innerText();
