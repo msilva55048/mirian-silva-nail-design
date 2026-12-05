@@ -86,7 +86,7 @@ jobs:
       - name: Validate real isolated Auth and RLS
         run: node scripts/mirian-ai-auth-rsl-e2e.mjs
       - name: Prepare Edge auth smoke environment
-        run: node scripts/mirian-ai-write-edge-smoke-env.mjs "$RUNNER_TEMP/mirian-ai-edge-smoke.env"
+        run: node scripts/mirian-ai-write-edge-smoke-env.mjs "$RUNNER_TEMP/supabase-status.env" "$RUNNER_TEMP/mirian-ai-edge-smoke.env"
       - name: Start isolated Mirian AI Edge Function
         shell: bash
         run: |
