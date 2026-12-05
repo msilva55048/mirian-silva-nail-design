@@ -28,7 +28,8 @@ try {
     const url = new URL(route.request().url());
     if (url.origin === appOrigin || url.origin === apiOrigin) return route.continue();
     if (url.origin === buildSupabaseOrigin) {
-      return route.continue({url: route.request().url().replace(buildSupabaseOrigin, apiOrigin)});
+      const response = await route.fetch({url: route.request().url().replace(buildSupabaseOrigin, apiOrigin)});
+      return route.fulfill({response});
     }
     return route.abort();
   });
@@ -78,7 +79,8 @@ try {
     const url = new URL(route.request().url());
     if (url.origin === appOrigin || url.origin === apiOrigin) return route.continue();
     if (url.origin === buildSupabaseOrigin) {
-      return route.continue({url: route.request().url().replace(buildSupabaseOrigin, apiOrigin)});
+      const response = await route.fetch({url: route.request().url().replace(buildSupabaseOrigin, apiOrigin)});
+      return route.fulfill({response});
     }
     return route.abort();
   });
