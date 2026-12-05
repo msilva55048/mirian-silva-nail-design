@@ -6,9 +6,10 @@ try { raw = await readFile(file, "utf8"); } catch {
   console.log(JSON.stringify({edgeLogPresent: false}));
   process.exit(0);
 }
-const text = raw.toLowerCase();
-const lines = text.split(/\r?\n/);
-const errorLines = lines.filter((line) => /error|exception|failed|failure|panic/.test(line));
+const lines = raw.split(/\r?\n/);
+const errorLines = lines
+  .map((line) => line.toLowerCase())
+  .filter((line) => /error|exception|failed|failure|panic/.test(line));
 const recent = errorLines.slice(-80).join("\n");
 const safeProviderDiagnostics = lines
   .filter((line) => line.includes("MIRIAN_AI_PROVIDER_FAILURE "))
