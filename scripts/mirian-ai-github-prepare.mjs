@@ -21,7 +21,13 @@ const syntheticAdminId = "11111111-1111-4111-8111-111111111111";
 const syntheticAdminEmail = "mirian-ai-admin@homolog.invalid";
 const ids = [syntheticAdminId];
 const adminUpdate = await fetch(`${apiUrl}/auth/v1/admin/users/${syntheticAdminId}`, {method: "PUT", headers: {apikey: serviceKey, authorization: `Bearer ${serviceKey}`, "content-type": "application/json"}, body: JSON.stringify({password, email_confirm: true})});
-if (!adminUpdate.ok) throw new Error(`Fictitious local admin password setup failed (${adminUpdate.status}); response body withheld.`);
+if (!adminUpdate.ok) {
+  const failure = await adminUpdate.json().catch(() => null);
+  const safeCode = typeof failure?.code === "string" && /^[A-Za-z0-9_-]{1,80}$/.test(failure.code)
+    ? failure.code
+    : "unavailable";
+  throw new Error(`Fictitious local admin password setup failed (${adminUpdate.status}, code ${safeCode}); response details withheld.`);
+}
 for (const email of emails) {
   const response = await fetch(`${apiUrl}/auth/v1/admin/users`, {method: "POST", headers: {apikey: serviceKey, authorization: `Bearer ${serviceKey}`, "content-type": "application/json"}, body: JSON.stringify({email, password, email_confirm: true})});
   if (!response.ok) throw new Error(`Fictitious local Auth user creation failed (${response.status}); response body withheld.`);
