@@ -8,6 +8,12 @@ on:
       - "docs/**"
       - ".codex-checkpoints/**"
   workflow_dispatch:
+    inputs:
+      preflight_only:
+        description: "Run only read-only Cloudflare model and quota checks."
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: read
@@ -17,8 +23,26 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  cloudflare-cost-preflight:
+    if: ${{ github.ref == 'refs/heads/homolog/mirian-ai-functional' && ((github.event_name == 'push' && contains(github.event.head_commit.message, '[preflight-only]')) || (github.event_name == 'workflow_dispatch' && inputs.preflight_only == true)) }}
+    environment:
+      name: mirian-ai-functional
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Read-only Cloudflare model and usage preflight
+        env:
+          MIRIAN_AI_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.MIRIAN_AI_CLOUDFLARE_ACCOUNT_ID }}
+          MIRIAN_AI_CLOUDFLARE_API_TOKEN: ${{ secrets.MIRIAN_AI_CLOUDFLARE_API_TOKEN }}
+          MIRIAN_AI_CLOUDFLARE_ANALYTICS_TOKEN: ${{ secrets.MIRIAN_AI_CLOUDFLARE_ANALYTICS_TOKEN }}
+        run: node scripts/cloudflare-workers-ai-preflight.mjs
+
   functional-homologation:
-    if: ${{ github.ref == 'refs/heads/homolog/mirian-ai-functional' }}
+    if: ${{ github.ref == 'refs/heads/homolog/mirian-ai-functional' && !(github.event_name == 'push' && contains(github.event.head_commit.message, '[preflight-only]')) && (github.event_name != 'workflow_dispatch' || inputs.preflight_only != true) }}
     environment:
       name: mirian-ai-functional
     runs-on: ubuntu-latest
