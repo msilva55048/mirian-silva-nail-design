@@ -12,10 +12,11 @@ const loginResponse = await fetch(`${apiUrl}/auth/v1/token?grant_type=password`,
 if (!loginResponse.ok) throw new Error(`Fictitious admin authentication failed (${loginResponse.status}); response withheld.`);
 const session = await loginResponse.json();
 if (!session.access_token || !session.user?.id) throw new Error("Local Auth returned no admin session.");
-const client = createClient(apiUrl, publishableKey, {auth: {persistSession: false, autoRefreshToken: false}});
-const storageKey = client.auth.storageKey;
+const buildSupabaseUrl = process.env.VITE_SUPABASE_URL ?? "";
+const storageClient = createClient(buildSupabaseUrl, publishableKey, {auth: {persistSession: false, autoRefreshToken: false}});
+const storageKey = storageClient.auth.storageKey;
 const apiOrigin = new URL(apiUrl).origin;
-const buildSupabaseOrigin = new URL(process.env.VITE_SUPABASE_URL ?? "").origin;
+const buildSupabaseOrigin = new URL(buildSupabaseUrl).origin;
 if (buildSupabaseOrigin !== "https://homolog.invalid") throw new Error("The isolated app must use the reserved homologation origin.");
 const appOrigin = "http://127.0.0.1:4173";
 const browser = await chromium.launch({headless: true, args: ["--no-sandbox", "--disable-dev-shm-usage"]});
