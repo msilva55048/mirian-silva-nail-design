@@ -35,10 +35,14 @@ try {
   });
   const page = await context.newPage();
   page.setDefaultTimeout(30000);
+  let chatHttpStatus = null;
   page.on("request", (request) => {
     const requestUrl = new URL(request.url());
     if (![apiOrigin, buildSupabaseOrigin].includes(requestUrl.origin) || requestUrl.pathname !== "/functions/v1/mirian-ai") return;
     try { const body = request.postDataJSON(); if (body.mode === "chat") commandId = body.command_id; } catch { /* no request contents are logged */ }
+  });
+  page.on("response", (response) => {
+    try { if (new URL(response.url()).pathname === "/functions/v1/mirian-ai") chatHttpStatus = response.status(); } catch { /* ignore non-URL responses */ }
   });
   await page.goto(`${appOrigin}/admin`);
   await page.getByRole("button", {name: "Abrir Mirian AI"}).waitFor();
@@ -46,7 +50,25 @@ try {
   await page.getByRole("textbox", {name: "Comando para Mirian AI"}).fill("Quais são os agendamentos de amanhã?");
   await page.getByRole("button", {name: "Enviar"}).click();
   const answer = page.locator(".mirian-ai-message--assistant").last();
-  await answer.waitFor({timeout: 60000});
+  const chatOutcome = await Promise.race([
+    answer.waitFor({timeout: 60000}).then(() => "reply"),
+    page.getByRole("alert").waitFor({timeout: 60000}).then(() => "error"),
+  ]).catch(() => "timeout");
+  if (chatOutcome !== "reply") {
+    let audit = null;
+    if (commandId) {
+      const diagnosticResponse = await fetch(`${apiUrl}/rest/v1/mirian_ai_command_runs?command_id=eq.${commandId}&select=is_admin,status,llm_calls,tool_executions,actual_neurons,embedding_calls,rag_queries,retries&limit=1`, {headers: {apikey: serviceKey, authorization: `Bearer ${serviceKey}`}, signal: AbortSignal.timeout(15000)});
+      if (diagnosticResponse.ok) {
+        const diagnosticRows = await diagnosticResponse.json();
+        if (diagnosticRows.length === 1) {
+          const {is_admin, status, llm_calls, tool_executions, actual_neurons, embedding_calls, rag_queries, retries} = diagnosticRows[0];
+          audit = {is_admin, status, llm_calls, tool_executions, actual_neurons, embedding_calls, rag_queries, retries};
+        }
+      }
+    }
+    console.log(JSON.stringify({liveQuery: chatOutcome, chatRequestSubmitted: Boolean(commandId), chatHttpStatus, alertPresented: await page.getByRole("alert").count() > 0, audit}));
+    throw new Error("Live end-to-end chat did not return an assistant reply; safe status diagnostics were recorded.");
+  }
   const reply = await answer.innerText();
   assert.match(reply, /10:00/, "assistant response must include the seeded appointment time");
   assert.match(reply, /Servico Ficticio de Homologacao/i, "assistant response must identify the isolated fixture service");
