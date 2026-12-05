@@ -28,7 +28,7 @@ try {
     const url = new URL(route.request().url());
     if (url.origin === appOrigin || url.origin === apiOrigin) return route.continue();
     if (url.origin === buildSupabaseOrigin) {
-      const response = await route.fetch({url: route.request().url().replace(buildSupabaseOrigin, apiOrigin)});
+      const response = await route.fetch({url: route.request().url().replace(buildSupabaseOrigin, apiOrigin), headers: {...route.request().headers(), host: new URL(apiOrigin).host}});
       return route.fulfill({response});
     }
     return route.abort();
@@ -52,7 +52,7 @@ try {
       chatResponseType = response.headers()["content-type"] ?? null;
       if (chatResponseMethod === "POST" && chatHttpStatus >= 400) {
         const payload = await response.json().catch(() => null);
-        const error = typeof payload?.error === "string" ? payload.error.toLowerCase() : "";
+        const error = [payload?.error, payload?.message, payload?.msg].find((value) => typeof value === "string")?.toLowerCase() ?? "";
         chatErrorClass = /ledger/.test(error) ? "execution_ledger" : /circuito/.test(error) ? "provider_circuit" : /limite|quota|neurons/.test(error) ? "quota_guard" : /permiss/.test(error) ? "permission_check" : /sess[aã]o|conta/.test(error) ? "authentication" : /concluir a solicita/.test(error) ? "generic_ai_handler" : /gateway|upstream/.test(error) ? "gateway" : error ? "other_json_error" : "no_json_error";
       }
     } catch { /* ignore non-URL or unreadable responses */ }
@@ -117,7 +117,7 @@ try {
     const url = new URL(route.request().url());
     if (url.origin === appOrigin || url.origin === apiOrigin) return route.continue();
     if (url.origin === buildSupabaseOrigin) {
-      const response = await route.fetch({url: route.request().url().replace(buildSupabaseOrigin, apiOrigin)});
+      const response = await route.fetch({url: route.request().url().replace(buildSupabaseOrigin, apiOrigin), headers: {...route.request().headers(), host: new URL(apiOrigin).host}});
       return route.fulfill({response});
     }
     return route.abort();
