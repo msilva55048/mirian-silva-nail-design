@@ -118,10 +118,10 @@ jobs:
       - name: Serve production bundle on the hosted runner
         shell: bash
         run: |
-          npm run preview -- --host 127.0.0.1 --port 4173 --strictPort > "$RUNNER_TEMP/vite-preview.log" 2>&1 &
+          npm run preview -- --host 127.0.0.1 --port 5173 --strictPort > "$RUNNER_TEMP/vite-preview.log" 2>&1 &
           echo $! > "$RUNNER_TEMP/vite-preview.pid"
           for attempt in $(seq 1 40); do
-            if curl --silent --fail http://127.0.0.1:4173/admin >/dev/null; then exit 0; fi
+            if curl --silent --fail http://127.0.0.1:5173/admin >/dev/null; then exit 0; fi
             sleep 1
           done
           echo "Vite preview did not become ready."
