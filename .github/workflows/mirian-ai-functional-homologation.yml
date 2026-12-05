@@ -150,12 +150,12 @@ jobs:
           echo $! > "$RUNNER_TEMP/mirian-ai-edge.pid"
           ready=0
           for attempt in $(seq 1 60); do
-            code=$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 2 -X OPTIONS -H 'Origin: http://localhost' -H 'Access-Control-Request-Method: POST' http://127.0.0.1:54321/functions/v1/mirian-ai || true)
-            if [ "$code" = "200" ]; then ready=1; break; fi
+            code=$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 3 -X POST -H 'content-type: application/json' --data '{"mode":"chat"}' http://127.0.0.1:54321/functions/v1/mirian-ai || true)
+            if [ "$code" = "401" ]; then ready=1; break; fi
             sleep 1
           done
-          if [ "$ready" -ne 1 ]; then echo "Mirian AI Edge Function did not become ready."; exit 1; fi
-          echo "Local Mirian AI Edge Function is ready."
+          if [ "$ready" -ne 1 ]; then echo "Mirian AI authenticated Edge runtime failed its no-credential readiness probe; live inference was not attempted."; exit 1; fi
+          echo "Authenticated Edge runtime is serving and rejecting anonymous requests."
       - name: First real end-to-end query
         if: ${{ steps.cloudflare.outputs.ready == 'true' }}
         run: node tests/mirian-ai-live-e2e.mjs
