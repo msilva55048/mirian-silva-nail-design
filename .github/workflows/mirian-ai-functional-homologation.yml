@@ -18,6 +18,9 @@ concurrency:
 
 jobs:
   functional-homologation:
+    if: ${{ github.ref == 'refs/heads/homolog/mirian-ai-functional' }}
+    environment:
+      name: mirian-ai-functional
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
