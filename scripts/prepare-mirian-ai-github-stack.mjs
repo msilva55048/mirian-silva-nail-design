@@ -93,6 +93,8 @@ create table if not exists public.appointments (
   client_name text not null,
   client_phone text not null default '',
   client_email text not null default '',
+  musical_taste text,
+  client_hidden boolean not null default false,
   service_name text not null,
   appointment_date date not null,
   start_time time not null,
