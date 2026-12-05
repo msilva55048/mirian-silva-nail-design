@@ -41,27 +41,28 @@ const client = await login(clientEmail);
 assert.equal(await rpcAdmin(admin.access_token), true, "the authenticated fixture user must be an admin");
 assert.equal(await rpcAdmin(client.access_token), false, "the fictional client must not be an admin");
 
-const serviceRowsResponse = await fetch(`${apiUrl}/rest/v1/appointments?select=id&limit=1`, {
+const notificationResponse = await fetch(`${apiUrl}/rest/v1/client_notifications?select=id&limit=1`, {
   headers: {apikey: serviceKey, authorization: `Bearer ${serviceKey}`},
   signal: AbortSignal.timeout(15000),
 });
-if (!serviceRowsResponse.ok) throw new Error("Service role could not inspect isolated appointment fixture.");
-const serviceRows = await serviceRowsResponse.json();
-assert.equal(serviceRows.length, 1, "the isolated fixture must contain a synthetic appointment");
-const appointmentId = serviceRows[0].id;
+if (!notificationResponse.ok) throw new Error("Service role could not inspect the isolated notification fixture.");
+const notifications = await notificationResponse.json();
+assert.equal(notifications.length, 1, "the isolated fixture must contain one synthetic client notification");
+const notificationId = notifications[0].id;
 
-async function readAppointment(token) {
-  const url = new URL(`${apiUrl}/rest/v1/appointments`);
+async function readNotification(token) {
+  const url = new URL(`${apiUrl}/rest/v1/client_notifications`);
   url.searchParams.set("select", "id");
-  url.searchParams.set("id", `eq.${appointmentId}`);
+  url.searchParams.set("id", `eq.${notificationId}`);
   const response = await fetch(url, {
     headers: {apikey: anonKey, authorization: `Bearer ${token}`},
     signal: AbortSignal.timeout(15000),
   });
-  if (!response.ok) throw new Error(`Appointment RLS query failed (${response.status}).`);
+  if (!response.ok) throw new Error(`Client notification RLS query failed (${response.status}).`);
   return response.json();
 }
 
-assert.equal((await readAppointment(admin.access_token)).length, 1, "admin must read the isolated appointment");
-assert.equal((await readAppointment(client.access_token)).length, 0, "non-owner client must not read another client's appointment");
-console.log(JSON.stringify({adminAuth: true, adminRpc: true, nonAdminDenied: true, adminRlsRead: true, nonOwnerRlsDenied: true, fictionalDataOnly: true, productionWrites: false}));
+const owner = await login(process.env.MIRIAN_AI_TEST_CLIENT_EMAIL);
+assert.equal((await readNotification(owner.access_token)).length, 1, "notification owner must read the isolated notification");
+assert.equal((await readNotification(client.access_token)).length, 0, "another authenticated client must not read this notification");
+console.log(JSON.stringify({adminAuth: true, adminRpc: true, nonAdminDenied: true, notificationOwnerRlsRead: true, nonOwnerRlsDenied: true, fictionalDataOnly: true, productionWrites: false}));
