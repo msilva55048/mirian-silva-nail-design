@@ -160,6 +160,9 @@ jobs:
         if: ${{ steps.cloudflare.outputs.ready == 'true' }}
         run: node tests/mirian-ai-live-e2e.mjs
         working-directory: frontend
+      - name: Classify isolated Edge runtime diagnostics
+        if: failure() && steps.cloudflare.outputs.ready == 'true'
+        run: node scripts/summarize-mirian-ai-edge-log.mjs "$RUNNER_TEMP/mirian-ai-edge.log"
       - name: Stop isolated Supabase services
         if: always()
         shell: bash
