@@ -7,9 +7,9 @@ try { raw = await readFile(file, "utf8"); } catch {
   process.exit(0);
 }
 const text = raw.toLowerCase();
-const lines = text.split(/\\r?\\n/);
+const lines = text.split(/\r?\n/);
 const errorLines = lines.filter((line) => /error|exception|failed|failure|panic/.test(line));
-const recent = errorLines.slice(-80).join("\\n");
+const recent = errorLines.slice(-80).join("\n");
 const safeProviderDiagnostics = lines
   .filter((line) => line.includes("MIRIAN_AI_PROVIDER_FAILURE "))
   .map((line) => {
@@ -27,9 +27,40 @@ const safeProviderDiagnostics = lines
       return null;
     }
   }).filter((item) => item && Object.keys(item).length > 0);
+const safeRequestFailure = lines
+  .filter((line) => line.includes("MIRIAN_AI_REQUEST_FAILURE "))
+  .map((line) => {
+    const marker = line.indexOf("MIRIAN_AI_REQUEST_FAILURE ") + "MIRIAN_AI_REQUEST_FAILURE ".length;
+    try {
+      const parsed = JSON.parse(line.slice(marker));
+      const safe = {};
+      if (Number.isInteger(parsed.httpStatus)) safe.httpStatus = parsed.httpStatus;
+      if (Number.isInteger(parsed.cloudflareErrorCode)) safe.cloudflareErrorCode = parsed.cloudflareErrorCode;
+      if (["daily_quota", "capacity", "rate_limit", "authentication", "upstream", "request", "communication"].includes(parsed.failureKind)) safe.failureKind = parsed.failureKind;
+      if (["Error", "TypeError", "ReferenceError", "SyntaxError", "RangeError", "DOMException", "AbortError", "TimeoutError", "NonError"].includes(parsed.errorName)) safe.errorName = parsed.errorName;
+      if (typeof parsed.executionLimitCode === "string" && /^[a-z0-9_-]{1,48}$/i.test(parsed.executionLimitCode)) safe.executionLimitCode = parsed.executionLimitCode;
+      return safe;
+    } catch {
+      return null;
+    }
+  }).filter((item) => item && Object.keys(item).length > 0);
+const safeLedgerFailures = lines
+  .filter((line) => line.includes("MIRIAN_AI_PROVIDER_FAILURE_RECORD "))
+  .map((line) => {
+    const marker = line.indexOf("MIRIAN_AI_PROVIDER_FAILURE_RECORD ") + "MIRIAN_AI_PROVIDER_FAILURE_RECORD ".length;
+    try {
+      const parsed = JSON.parse(line.slice(marker));
+      const safe = {persisted: parsed.persisted === true};
+      if (Number.isInteger(parsed.httpStatus)) safe.httpStatus = parsed.httpStatus;
+      if (typeof parsed.databaseCode === "string" && /^[A-Z0-9_]{1,24}$/i.test(parsed.databaseCode)) safe.databaseCode = parsed.databaseCode;
+      return safe;
+    } catch {
+      return null;
+    }
+  }).filter((item) => item && Object.keys(item).length > 0);
 const exceptionLine = errorLines.find((line) => /uncaught|exception|panic|worker boot error/i.test(line)) ?? "";
-const errorName = exceptionLine.match(/\\b(TypeError|ReferenceError|SyntaxError|RangeError|DOMException|Error):/i)?.[1] ?? null;
-const frame = exceptionLine.match(/(?:index|aiProvider|toolSelection|executionGuard)\\.ts:(\\d+):(\\d+)/);
+const errorName = exceptionLine.match(/\b(TypeError|ReferenceError|SyntaxError|RangeError|DOMException|Error):/i)?.[1] ?? null;
+const frame = exceptionLine.match(/(?:index|aiProvider|toolSelection|executionGuard)\.ts:(\d+):(\d+)/);
 const classify = {
   denoException: Boolean(exceptionLine),
   errorName,
@@ -46,4 +77,11 @@ const classify = {
   timeout: /timed out|timeout|deadline/.test(recent),
   malformedInput: /invalid json|unexpected end|json parse/.test(recent),
 };
-console.log(JSON.stringify({edgeLogPresent: true, errorLineCount: errorLines.length, signals: classify, providerFailure: safeProviderDiagnostics.at(-1) ?? null}));
+console.log(JSON.stringify({
+  edgeLogPresent: true,
+  errorLineCount: errorLines.length,
+  signals: classify,
+  providerFailure: safeProviderDiagnostics.at(-1) ?? null,
+  requestFailure: safeRequestFailure.at(-1) ?? null,
+  providerFailureLedger: safeLedgerFailures.at(-1) ?? null,
+}));

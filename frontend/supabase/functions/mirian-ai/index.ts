@@ -857,8 +857,37 @@ async function recordProviderFailure(client: SupabaseClient, error: unknown) {
         p_failure_class: failureClass,
       },
     );
-    return !ledgerError;
-  } catch {
+    if (ledgerError) {
+      const safe = ledgerError && typeof ledgerError === "object"
+        ? ledgerError as { status?: unknown; code?: unknown }
+        : {};
+      const status = typeof safe.status === "number" ? safe.status : null;
+      const code = typeof safe.code === "string" &&
+          /^[A-Z0-9_]{1,24}$/i.test(safe.code)
+        ? safe.code
+        : null;
+      console.error("MIRIAN_AI_PROVIDER_FAILURE_RECORD " + JSON.stringify({
+        persisted: false,
+        httpStatus: status,
+        databaseCode: code,
+      }));
+      return false;
+    }
+    return true;
+  } catch (failure) {
+    const safe = failure && typeof failure === "object"
+      ? failure as { status?: unknown; code?: unknown }
+      : {};
+    const status = typeof safe.status === "number" ? safe.status : null;
+    const code = typeof safe.code === "string" &&
+        /^[A-Z0-9_]{1,24}$/i.test(safe.code)
+      ? safe.code
+      : null;
+    console.error("MIRIAN_AI_PROVIDER_FAILURE_RECORD " + JSON.stringify({
+      persisted: false,
+      httpStatus: status,
+      databaseCode: code,
+    }));
     return false;
   }
 }
@@ -3368,6 +3397,29 @@ Deno.serve(async (request) => {
       commandStatus = "completed";
       return responseJson(response);
     } catch (error) {
+      const item = error && typeof error === "object"
+        ? error as {
+          name?: unknown;
+          status?: unknown;
+          cloudflareErrorCode?: unknown;
+          cloudflareFailureKind?: unknown;
+        }
+        : {};
+      const errorName = ["Error", "TypeError", "ReferenceError", "SyntaxError", "RangeError", "DOMException", "AbortError", "TimeoutError"]
+        .includes(String(item.name))
+        ? String(item.name)
+        : "NonError";
+      const failureKind = ["daily_quota", "capacity", "rate_limit", "authentication", "upstream", "request", "communication"]
+        .includes(String(item.cloudflareFailureKind))
+        ? String(item.cloudflareFailureKind)
+        : null;
+      console.error("MIRIAN_AI_REQUEST_FAILURE " + JSON.stringify({
+        errorName,
+        httpStatus: typeof item.status === "number" ? item.status : null,
+        cloudflareErrorCode: typeof item.cloudflareErrorCode === "number" ? item.cloudflareErrorCode : null,
+        failureKind,
+        executionLimitCode: error instanceof MirianAiExecutionLimitError ? error.code : null,
+      }));
       const safeProviderMessage = temporaryProviderError(error);
       const message = error instanceof MirianAiExecutionLimitError
         ? error.message
@@ -3395,16 +3447,28 @@ Deno.serve(async (request) => {
       );
     }
   } finally {
-    guard.close();
+    try {
+      guard.close();
+    } catch {
+      console.error("MIRIAN_AI_CLEANUP_FAILURE " + JSON.stringify({
+        stage: "execution_guard_close",
+      }));
+    }
     if (commandStarted && commandClient) {
-      const { error } = await commandClient.rpc("finish_mirian_ai_command", {
-        p_command_id: requestId,
-        p_status: commandStatus,
-      });
-      if (error) {
-        console.error(
-          "Mirian AI: o fechamento do ledger do comando falhou; o lease expira automaticamente.",
-        );
+      try {
+        const { error } = await commandClient.rpc("finish_mirian_ai_command", {
+          p_command_id: requestId,
+          p_status: commandStatus,
+        });
+        if (error) {
+          console.error("MIRIAN_AI_CLEANUP_FAILURE " + JSON.stringify({
+            stage: "finish_command_rpc",
+          }));
+        }
+      } catch {
+        console.error("MIRIAN_AI_CLEANUP_FAILURE " + JSON.stringify({
+          stage: "finish_command_rpc",
+        }));
       }
     }
   }
