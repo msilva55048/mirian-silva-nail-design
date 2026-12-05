@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import {selectToolNames} from "../supabase/functions/_shared/toolSelection.ts";
 import {createPrivacyContext} from "../supabase/functions/_shared/privacy.ts";
-import {createMirianAiProvider} from "../supabase/functions/_shared/aiProvider.ts";
+import {classifyCloudflareFailure, createMirianAiProvider, parseCloudflareErrorCode} from "../supabase/functions/_shared/aiProvider.ts";
 
 const providerSource = await readFile(new URL("../supabase/functions/_shared/aiProvider.ts", import.meta.url), "utf8");
 const endpointSource = await readFile(new URL("../supabase/functions/mirian-ai/index.ts", import.meta.url), "utf8");
@@ -54,6 +54,46 @@ test("Cloudflare adapter sends only one request to the fixed chat and embedding 
     assert.match(requests[0].url, /\/ai\/v1\/chat\/completions$/);
     assert.match(requests[1].url, /\/ai\/v1\/embeddings$/);
     assert.equal(requests[0].init.headers.Authorization, "Bearer x");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("Cloudflare errors retain only safe status/code and classify quota separately from capacity", async () => {
+  assert.equal(parseCloudflareErrorCode(JSON.stringify({errors: [{code: 3036, message: "private detail"}]})), 3036);
+  assert.equal(parseCloudflareErrorCode(JSON.stringify({errors: [{code: "3040"}]})), 3040);
+  assert.equal(parseCloudflareErrorCode("not-json"), null);
+  assert.equal(classifyCloudflareFailure(429, 3036), "daily_quota");
+  assert.equal(classifyCloudflareFailure(429, 3040), "capacity");
+  assert.equal(classifyCloudflareFailure(429, null), "rate_limit");
+  assert.equal(classifyCloudflareFailure(503, null), "upstream");
+
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response(JSON.stringify({
+    success: false,
+    errors: [{code: 3040, message: "Capacity temporarily exceeded", detail: "private response body"}],
+  }), {status: 429});
+  try {
+    const provider = createMirianAiProvider({
+      get: (name) => ({
+        MIRIAN_AI_PROVIDER: "cloudflare-workers-ai",
+        CLOUDFLARE_ACCOUNT_ID: "1234567890abcdef1234567890abcdef",
+        CLOUDFLARE_API_TOKEN: "local-test-token",
+      })[name],
+    });
+    await assert.rejects(
+      provider.client.chat.completions.create({
+        model: provider.model,
+        messages: [{role: "user", content: "synthetic"}],
+      }),
+      (error) => {
+        assert.equal(error.status, 429);
+        assert.equal(error.cloudflareErrorCode, 3040);
+        assert.equal(error.cloudflareFailureKind, "capacity");
+        assert.doesNotMatch(error.message, /Capacity temporarily exceeded|private response body/);
+        return true;
+      },
+    );
   } finally {
     globalThis.fetch = originalFetch;
   }

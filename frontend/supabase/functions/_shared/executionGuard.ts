@@ -272,14 +272,20 @@ export function isRetryableProviderError(error: unknown) {
     name?: unknown;
     message?: unknown;
     code?: unknown;
+    cloudflareErrorCode?: unknown;
+    cloudflareFailureKind?: unknown;
   };
   if (candidate.name === "AbortError" || candidate.name === "TimeoutError") {
     return false;
   }
   if (
-    candidate.status === 401 || candidate.status === 403 ||
-    candidate.status === 429
+    candidate.status === 401 || candidate.status === 403
   ) return false;
+  if (candidate.status === 429) {
+    return candidate.cloudflareErrorCode === 3040 &&
+      candidate.cloudflareFailureKind === "capacity";
+  }
+  if (candidate.cloudflareFailureKind === "communication") return true;
   if (
     /quota|neurons|free allocation|authentication|unauthorized|forbidden|billing/i
       .test(String(candidate.message ?? ""))

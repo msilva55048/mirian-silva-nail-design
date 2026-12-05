@@ -10,6 +10,23 @@ const text = raw.toLowerCase();
 const lines = text.split(/\\r?\\n/);
 const errorLines = lines.filter((line) => /error|exception|failed|failure|panic/.test(line));
 const recent = errorLines.slice(-80).join("\\n");
+const safeProviderDiagnostics = lines
+  .filter((line) => line.includes("MIRIAN_AI_PROVIDER_FAILURE "))
+  .map((line) => {
+    const marker = line.indexOf("MIRIAN_AI_PROVIDER_FAILURE ") + "MIRIAN_AI_PROVIDER_FAILURE ".length;
+    try {
+      const parsed = JSON.parse(line.slice(marker));
+      const safe = {};
+      if (Number.isInteger(parsed.httpStatus)) safe.httpStatus = parsed.httpStatus;
+      if (Number.isInteger(parsed.cloudflareErrorCode)) safe.cloudflareErrorCode = parsed.cloudflareErrorCode;
+      if (["daily_quota", "capacity", "rate_limit", "authentication", "upstream", "request", "communication"].includes(parsed.failureKind)) safe.failureKind = parsed.failureKind;
+      if (["TypeError", "Error", "DOMException"].includes(parsed.errorName)) safe.errorName = parsed.errorName;
+      if (["ECONNRESET", "ECONNREFUSED", "EPIPE", "ETIMEDOUT", "UND_ERR_CONNECT_TIMEOUT"].includes(parsed.networkCode)) safe.networkCode = parsed.networkCode;
+      return safe;
+    } catch {
+      return null;
+    }
+  }).filter((item) => item && Object.keys(item).length > 0);
 const exceptionLine = errorLines.find((line) => /uncaught|exception|panic|worker boot error/i.test(line)) ?? "";
 const errorName = exceptionLine.match(/\\b(TypeError|ReferenceError|SyntaxError|RangeError|DOMException|Error):/i)?.[1] ?? null;
 const frame = exceptionLine.match(/(?:index|aiProvider|toolSelection|executionGuard)\\.ts:(\\d+):(\\d+)/);
@@ -29,4 +46,4 @@ const classify = {
   timeout: /timed out|timeout|deadline/.test(recent),
   malformedInput: /invalid json|unexpected end|json parse/.test(recent),
 };
-console.log(JSON.stringify({edgeLogPresent: true, errorLineCount: errorLines.length, signals: classify}));
+console.log(JSON.stringify({edgeLogPresent: true, errorLineCount: errorLines.length, signals: classify, providerFailure: safeProviderDiagnostics.at(-1) ?? null}));

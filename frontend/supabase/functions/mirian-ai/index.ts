@@ -790,17 +790,52 @@ async function settleNeuronBudget(
 
 function isFreeQuotaError(error: unknown) {
   if (!error || typeof error !== "object") return false;
-  const item = error as { status?: unknown; message?: unknown };
-  return item.status === 429 ||
+  const item = error as {
+    status?: unknown;
+    message?: unknown;
+    cloudflareErrorCode?: unknown;
+    cloudflareFailureKind?: unknown;
+  };
+  if (
+    item.cloudflareErrorCode === 3040 &&
+    item.cloudflareFailureKind === "capacity"
+  ) return false;
+  return item.cloudflareErrorCode === 3036 || item.status === 429 ||
     /quota|neurons|free allocation|rate limit|limite gratuito/i.test(
       String(item.message ?? ""),
     );
 }
 
-function freeQuotaError() {
+function freeQuotaError(error?: unknown) {
+  const code = error && typeof error === "object"
+    ? (error as { cloudflareErrorCode?: unknown }).cloudflareErrorCode
+    : null;
   return new Error(
-    "O limite gratuito diário da Mirian AI foi atingido ou está temporariamente indisponível. Nenhum provedor pago será utilizado. Tente novamente após a renovação da franquia.",
+    code === 3036
+      ? "A franquia gratuita diária da Mirian AI foi atingida. Nenhum provedor pago será utilizado."
+      : "O limite gratuito da Mirian AI está temporariamente indisponível. Nenhum provedor pago será utilizado; aguarde a liberação da franquia.",
   );
+}
+
+function temporaryProviderError(error: unknown) {
+  if (!error || typeof error !== "object") return null;
+  const item = error as {
+    cloudflareFailureKind?: unknown;
+    cloudflareErrorCode?: unknown;
+  };
+  switch (item.cloudflareFailureKind) {
+    case "capacity":
+      return "A Cloudflare Workers AI está temporariamente sem capacidade. A Mirian AI tentou no máximo uma repetição controlada, dentro do orçamento, sem usar provedor pago.";
+    case "rate_limit":
+      return "A Cloudflare Workers AI aplicou um limite temporário. Nenhum provedor pago será utilizado; aguarde antes de tentar novamente.";
+    case "upstream":
+    case "communication":
+      return "Houve uma falha temporária de comunicação com a Cloudflare Workers AI. Nenhum provedor pago será utilizado.";
+    case "daily_quota":
+      return freeQuotaError(error).message;
+    default:
+      return null;
+  }
 }
 
 async function recordProviderFailure(client: SupabaseClient, error: unknown) {
@@ -873,7 +908,7 @@ async function callEmbedding(
       onFailure: (error) => recordProviderFailure(client, error),
     });
   } catch (error) {
-    if (isFreeQuotaError(error)) throw freeQuotaError();
+    if (isFreeQuotaError(error)) throw freeQuotaError(error);
     throw error;
   }
 }
@@ -3333,11 +3368,13 @@ Deno.serve(async (request) => {
       commandStatus = "completed";
       return responseJson(response);
     } catch (error) {
+      const safeProviderMessage = temporaryProviderError(error);
       const message = error instanceof MirianAiExecutionLimitError
         ? error.message
         : isFreeQuotaError(error)
-        ? freeQuotaError().message
-        : "Não foi possível concluir a solicitação. Nenhuma nova tentativa automática foi iniciada.";
+        ? freeQuotaError(error).message
+        : safeProviderMessage ??
+          "Não foi possível concluir a solicitação. Nenhuma nova tentativa automática foi iniciada.";
       if (error instanceof MirianAiExecutionLimitError) {
         commandStatus = error.code === "command-timeout"
           ? "timed_out"
@@ -3350,9 +3387,10 @@ Deno.serve(async (request) => {
         error instanceof MirianAiExecutionLimitError &&
           error.code === "command-timeout"
           ? 504
-          : /limite temporário|limite gratuito|limite preventivo|atingiu o limite/i
-              .test(message)
+          : isFreeQuotaError(error)
           ? 429
+          : isRetryableProviderError(error)
+          ? 503
           : 400,
       );
     }

@@ -71,6 +71,50 @@ export type MirianAiProvider = {
 
 type Environment = { get(name: string): string | undefined };
 
+export type CloudflareFailureKind =
+  | "daily_quota"
+  | "capacity"
+  | "rate_limit"
+  | "authentication"
+  | "upstream"
+  | "request";
+
+export function parseCloudflareErrorCode(detail: string): number | null {
+  try {
+    const body = JSON.parse(detail) as {
+      code?: unknown;
+      errors?: Array<{ code?: unknown }>;
+    };
+    const candidates = [
+      ...(Array.isArray(body.errors) ? body.errors.map((error) => error?.code) : []),
+      body.code,
+    ];
+    for (const value of candidates) {
+      const code = typeof value === "number"
+        ? value
+        : typeof value === "string" && /^\d+$/.test(value)
+        ? Number(value)
+        : null;
+      if (code !== null && Number.isSafeInteger(code)) return code;
+    }
+  } catch {
+    // Non-JSON provider error bodies are intentionally not retained or logged.
+  }
+  return null;
+}
+
+export function classifyCloudflareFailure(
+  status: number,
+  cloudflareErrorCode: number | null,
+): CloudflareFailureKind {
+  if (cloudflareErrorCode === 3036) return "daily_quota";
+  if (cloudflareErrorCode === 3040) return "capacity";
+  if (status === 429) return "rate_limit";
+  if (status === 401 || status === 403) return "authentication";
+  if (status >= 500) return "upstream";
+  return "request";
+}
+
 /** Cloudflare-only adapter. Unsupported provider/model values fail closed; no billing fallback exists. */
 export function createMirianAiProvider(env: Environment): MirianAiProvider {
   const provider = env.get("MIRIAN_AI_PROVIDER") || AI_PROVIDER_NAME;
@@ -127,24 +171,62 @@ function createCloudflareClient(
     const signal = commandSignal
       ? AbortSignal.any([commandSignal, timeoutSignal])
       : timeoutSignal;
-    const response = await fetch(`${baseUrl}/${path}`, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${apiToken}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(body),
-      signal,
-    });
+    let response: Response;
+    try {
+      response = await fetch(`${baseUrl}/${path}`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${apiToken}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(body),
+        signal,
+      });
+    } catch (error) {
+      const candidate = error && typeof error === "object"
+        ? error as { name?: unknown; code?: unknown }
+        : {};
+      if (candidate.name === "AbortError" || candidate.name === "TimeoutError") {
+        throw error;
+      }
+      const knownNetworkCodes = new Set([
+        "ECONNRESET", "ECONNREFUSED", "EPIPE", "ETIMEDOUT",
+        "UND_ERR_CONNECT_TIMEOUT",
+      ]);
+      const networkCode = knownNetworkCodes.has(String(candidate.code ?? ""))
+        ? String(candidate.code)
+        : null;
+      const errorName = ["TypeError", "Error", "DOMException"].includes(
+        String(candidate.name),
+      )
+        ? String(candidate.name)
+        : "Error";
+      console.error("MIRIAN_AI_PROVIDER_FAILURE " + JSON.stringify({
+        failureKind: "communication",
+        errorName,
+        networkCode,
+      }));
+      throw Object.assign(new Error("Cloudflare Workers AI communication failure."), {
+        cloudflareFailureKind: "communication",
+        code: networkCode,
+      });
+    }
     if (!response.ok) {
       const detail = await response.text().catch(() => "");
+      const cloudflareErrorCode = parseCloudflareErrorCode(detail);
+      const failureKind = classifyCloudflareFailure(response.status, cloudflareErrorCode);
+      console.error("MIRIAN_AI_PROVIDER_FAILURE " + JSON.stringify({
+        httpStatus: response.status,
+        cloudflareErrorCode,
+        failureKind,
+      }));
       throw Object.assign(
-        new Error(
-          `Cloudflare Workers AI respondeu HTTP ${response.status}${
-            detail ? `: ${detail}` : ""
-          }`,
-        ),
-        { status: response.status },
+        new Error(`Cloudflare Workers AI ${failureKind} (HTTP ${response.status}${cloudflareErrorCode === null ? "" : `, code ${cloudflareErrorCode}`}).`),
+        {
+          status: response.status,
+          cloudflareErrorCode,
+          cloudflareFailureKind: failureKind,
+        },
       );
     }
     return await response.json() as T;
