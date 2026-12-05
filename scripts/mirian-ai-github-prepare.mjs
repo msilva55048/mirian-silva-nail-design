@@ -40,7 +40,27 @@ for (const email of emails) {
 let seed = readFileSync("scripts/fixtures/mirian-ai-homologation-seed.sql", "utf8");
 seed = seed.replaceAll("__ADMIN_AUTH_ID__", ids[0]).replaceAll("__CLIENT_A_AUTH_ID__", ids[1]).replaceAll("__CLIENT_B_AUTH_ID__", ids[2]);
 const psql = spawnSync("psql", [dbUrl, "--set", "ON_ERROR_STOP=1"], {input: seed, encoding: "utf8", timeout: 120000, maxBuffer: 16 * 1024 * 1024});
-if (psql.status !== 0) throw new Error(`Fictitious SQL seed failed (${psql.status ?? psql.error?.code ?? "unknown"}); SQL output withheld.`);
+if (psql.status !== 0) {
+  const stderr = psql.stderr ?? "";
+  const sqlState = stderr.match(/SQL state: ([0-9A-Z]{5})/i)?.[1] ?? "unknown";
+  const errorLine = stderr.split(/\r?\n/).find((line) => /ERROR:/i.test(line)) ?? "";
+  const safePatterns = [
+    [/column "([a-z0-9_]+)" of relation "([a-z0-9_]+)" does not exist/i, (_m, column, relation) => `missing-column:${relation}.${column}`],
+    [/column "([a-z0-9_]+)" does not exist/i, (_m, column) => `missing-column:${column}`],
+    [/relation "([a-z0-9_]+)" does not exist/i, (_m, relation) => `missing-relation:${relation}`],
+    [/violates foreign key constraint "([a-z0-9_]+)"/i, (_m, constraint) => `foreign-key:${constraint}`],
+    [/violates check constraint "([a-z0-9_]+)"/i, (_m, constraint) => `check-constraint:${constraint}`],
+    [/violates not-null constraint/i, () => "not-null-constraint"],
+    [/violates unique constraint "([a-z0-9_]+)"/i, (_m, constraint) => `unique-constraint:${constraint}`],
+    [/function ([a-z0-9_.]+)\(/i, (_m, fn) => `function-error:${fn}`],
+  ];
+  const match = safePatterns.map(([pattern, format]) => {
+    const found = errorLine.match(pattern);
+    return found ? format(...found) : null;
+  }).find(Boolean) ?? "unclassified-sql-error";
+  const safeSqlState = /^[0-9A-Z]{5}$/.test(sqlState) ? sqlState : "unknown";
+  throw new Error(`Fictitious SQL seed failed (${psql.status ?? psql.error?.code ?? "unknown"}, SQLSTATE ${safeSqlState}, ${match}); SQL output withheld.`);
+}
 const githubEnv = process.env.GITHUB_ENV;
 if (!githubEnv) throw new Error("GitHub Actions environment output is unavailable.");
 const outputs = {SUPABASE_URL: apiUrl, SUPABASE_DB_URL: dbUrl, SUPABASE_PUBLISHABLE_KEY: anonKey, SUPABASE_SERVICE_ROLE_KEY: serviceKey, MIRIAN_AI_TEST_ADMIN_EMAIL: syntheticAdminEmail, MIRIAN_AI_TEST_CLIENT_EMAIL: emails[0], MIRIAN_AI_TEST_ADMIN_PASSWORD: password, MIRIAN_AI_TEST_ADMIN_ID: ids[0], VITE_SUPABASE_URL: apiUrl, VITE_SUPABASE_PUBLISHABLE_KEY: anonKey, VITE_WEB_PUSH_VAPID_PUBLIC_KEY: "BGsX0fLhLEJH-Lzm5WOkQPJ3A32BLeszoPShOUXYmMKWT-NC4v4af5uO5-tKfA-eFivOM1drMV7Oy7ZAaDe_UfU", VITE_MAINTENANCE_MODE: "false"};
