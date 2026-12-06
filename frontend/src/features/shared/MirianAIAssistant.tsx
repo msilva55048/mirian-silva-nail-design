@@ -7,14 +7,20 @@ type Message = {role: "user" | "assistant"; content: string};
 type Proposal = {id: string; tool_name: string; summary: string; expires_at: string; attachment_ids?: string[]};
 type Link = {label: string; url: string};
 type AssistantResponse = {reply?: string; error?: string; proposals?: Proposal[]; links?: Link[]};
+type SupabaseFunctionError = {name?: string; message?: string; context?: unknown};
 const MAX_CONTEXT_MESSAGES = 12;
-type SpeechRecognitionEventLike = {results: ArrayLike<ArrayLike<{transcript: string}>>};
+type SpeechRecognitionEventLike = {resultIndex?: number; results: ArrayLike<ArrayLike<{transcript: string; isFinal?: boolean}>>};
+type SpeechRecognitionErrorEventLike = {error?: string};
 type SpeechRecognitionLike = {
   lang: string;
   interimResults: boolean;
   maxAlternatives: number;
+  continuous?: boolean;
   onresult: ((event: SpeechRecognitionEventLike) => void) | null;
-  onerror: (() => void) | null;
+  onerror: ((event: SpeechRecognitionErrorEventLike) => void) | null;
+  onstart: (() => void) | null;
+  onaudiostart: (() => void) | null;
+  onspeechstart: (() => void) | null;
   onend: (() => void) | null;
   start(): void;
   stop(): void;
@@ -31,6 +37,8 @@ export default function MirianAIAssistant({initiallyVisible = false}: {initially
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [listening, setListening] = useState(false);
+  const [voicePhase, setVoicePhase] = useState<"idle" | "checking" | "starting" | "listening" | "speech">("idle");
+  const [voiceTranscript, setVoiceTranscript] = useState("");
   const scrollRef = useRef<HTMLDivElement>(null);
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const userIdRef = useRef<string | null>(null);
@@ -38,6 +46,8 @@ export default function MirianAIAssistant({initiallyVisible = false}: {initially
   const attachmentsRef = useRef<AssistantImage[]>([]);
   const commandAbortRef = useRef<AbortController | null>(null);
   const commandIdRef = useRef<string | null>(null);
+  const voiceResultRef = useRef(false);
+  const voiceDiagnosticsRef = useRef({audioStarted: false, speechStarted: false, errorCode: "", partialTranscript: ""});
 
   useEffect(() => { attachmentsRef.current = attachments; }, [attachments]);
 
@@ -82,7 +92,25 @@ export default function MirianAIAssistant({initiallyVisible = false}: {initially
     const {data, error: invokeError} = await supabase.functions.invoke("mirian-ai", {body, signal, timeout: 50_000});
     if (invokeError) {
       const detail = (data as AssistantResponse | null)?.error;
-      throw new Error(detail || invokeError.message || "Não foi possível falar com o assistente.");
+      const functionError = invokeError as SupabaseFunctionError;
+      const response = functionError.context instanceof Response ? functionError.context : null;
+      const status = response?.status;
+      const statusMessage = status === 401
+        ? "Sua sessao administrativa expirou. Entre novamente e tente de novo."
+        : status === 403
+        ? "Sua conta nao tem autorizacao para usar a Mirian AI."
+        : status === 429
+        ? "O limite de uso da Mirian AI foi atingido ou ja existe um comando em andamento. Aguarde antes de tentar novamente."
+        : status === 408 || status === 504
+        ? "A consulta excedeu o tempo limite. Confira o resultado antes de repetir o comando."
+        : typeof status === "number" && status >= 500
+        ? "A Mirian AI esta temporariamente indisponivel por uma falha interna. Nenhuma resposta foi confirmada."
+        : functionError.name === "FunctionsFetchError"
+        ? "Falha de conexao com a Mirian AI. O navegador nao recebeu uma resposta valida da funcao; confira a rede e o acesso CORS."
+        : functionError.name === "FunctionsRelayError"
+        ? "O servico de funcoes do Supabase esta temporariamente indisponivel. Tente novamente mais tarde."
+        : null;
+      throw new Error(detail || statusMessage || "Nao foi possivel concluir a solicitacao. Nenhuma resposta funcional foi recebida.");
     }
     const response = data as AssistantResponse;
     if (response.error) throw new Error(response.error);
@@ -211,7 +239,7 @@ export default function MirianAIAssistant({initiallyVisible = false}: {initially
     setAttachments((current) => current.filter((item) => item.id !== id));
   }
 
-  function startVoiceInput() {
+  async function startVoiceInput() {
     const speechWindow = window as Window & {
       SpeechRecognition?: new () => SpeechRecognitionLike;
       webkitSpeechRecognition?: new () => SpeechRecognitionLike;
@@ -221,25 +249,123 @@ export default function MirianAIAssistant({initiallyVisible = false}: {initially
       setError("O reconhecimento de voz não está disponível neste navegador. Você pode digitar o comando.");
       return;
     }
+    if (!window.isSecureContext) {
+      setError("O Chrome bloqueou o microfone porque esta página não está em um contexto seguro. Abra localhost ou HTTPS.");
+      return;
+    }
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setError("Este navegador não disponibilizou o microfone para a página. Abra em localhost ou HTTPS e confira as permissões do Chrome.");
+      return;
+    }
+    setError("");
+    setVoicePhase("checking");
+    setListening(false);
+    setVoiceTranscript("");
+    voiceResultRef.current = false;
+    voiceDiagnosticsRef.current = {audioStarted: false, speechStarted: false, errorCode: "", partialTranscript: ""};
+
+    let stream: MediaStream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({audio: true});
+      const inputTrack = stream.getAudioTracks()[0];
+      if (!inputTrack || inputTrack.readyState !== "live") {
+        throw new Error("no-live-audio-track");
+      }
+    } catch (caught) {
+      setVoicePhase("idle");
+      const name = caught instanceof DOMException ? caught.name : "";
+      const messages: Record<string, string> = {
+        NotAllowedError: "O Chrome ou o Windows bloqueou o microfone. Confira a permissão de Microfone para este site e para aplicativos da Área de Trabalho.",
+        NotFoundError: "O Windows não apresentou um microfone disponível. Confira a entrada selecionada nas configurações de Som.",
+        NotReadableError: "O microfone está ocupado ou indisponível no Windows. Feche outros aplicativos que estejam usando a entrada e tente de novo.",
+        SecurityError: "O Chrome bloqueou o microfone. Abra a página em localhost ou HTTPS e confira as permissões.",
+      };
+      setError(messages[name] ?? "Não consegui abrir a entrada de áudio do Windows. Confira o microfone padrão e tente novamente.");
+      return;
+    }
+    stream.getTracks().forEach((track) => track.stop());
+
     const recognition = new SpeechRecognition();
     recognition.lang = "pt-BR";
-    recognition.interimResults = false;
+    recognition.interimResults = true;
     recognition.maxAlternatives = 1;
+    recognition.continuous = false;
+    recognition.onstart = () => setVoicePhase("starting");
+    recognition.onaudiostart = () => {
+      voiceDiagnosticsRef.current.audioStarted = true;
+      setVoicePhase("listening");
+      setListening(true);
+    };
+    recognition.onspeechstart = () => {
+      voiceDiagnosticsRef.current.speechStarted = true;
+      setVoicePhase("speech");
+    };
     recognition.onresult = (event: SpeechRecognitionEventLike) => {
-      const transcript = event.results?.[0]?.[0]?.transcript;
-      if (transcript?.trim()) {
-        setDraft("");
-        void submitContent(transcript);
+      let interim = "";
+      let finalText = "";
+      for (let index = event.resultIndex ?? 0; index < event.results.length; index += 1) {
+        const result = event.results[index];
+        const text = result?.[0]?.transcript?.trim() ?? "";
+        if (result?.[0]?.isFinal) finalText += `${text} `;
+        else interim += `${text} `;
+      }
+      const transcript = (finalText || interim).trim();
+      if (transcript) {
+        setVoiceTranscript(transcript);
+        voiceDiagnosticsRef.current.partialTranscript = transcript;
+      }
+      if (finalText.trim() && !voiceResultRef.current) {
+        voiceResultRef.current = true;
+        setDraft(finalText.trim());
+        setVoicePhase("idle");
+        setListening(false);
+        setError("Revise a transcrição e toque em Enviar para continuar.");
       }
     };
-    recognition.onerror = () => setError("Não consegui reconhecer a fala. Tente novamente ou digite o comando.");
-    recognition.onend = () => setListening(false);
+    recognition.onerror = (event: SpeechRecognitionErrorEventLike) => {
+      const code = event.error ?? "unknown";
+      voiceDiagnosticsRef.current.errorCode = code;
+      setVoicePhase("idle");
+      const messages: Record<string, string> = {
+        "not-allowed": "O microfone está bloqueado. Permita o acesso ao microfone para este site nas configurações do Chrome.",
+        "service-not-allowed": "O navegador não permitiu o serviço de reconhecimento de voz.",
+        "no-speech": "Não detectei fala. Toque em Falar e diga o comando em português.",
+        "audio-capture": "Não encontrei um microfone disponível. Confira o microfone selecionado no Windows.",
+        network: "O reconhecimento de voz falhou por um problema de rede. Tente novamente ou digite o comando.",
+        aborted: "A captura de voz foi interrompida antes da transcrição. Toque em Falar e tente novamente.",
+      };
+      setError(messages[code] ?? `O reconhecimento de voz falhou (${code}). Tente novamente ou digite o comando.`);
+      setListening(false);
+    };
+    recognition.onend = () => {
+      if (recognitionRef.current === recognition) recognitionRef.current = null;
+      setListening(false);
+      setVoicePhase("idle");
+      const diagnostics = voiceDiagnosticsRef.current;
+      if (voiceResultRef.current || diagnostics.errorCode) return;
+      if (diagnostics.partialTranscript) {
+        setDraft(diagnostics.partialTranscript);
+        setError("Recebi apenas uma transcrição parcial. Confira o texto e toque em Enviar para consultar a Mirian AI.");
+      } else if (!diagnostics.audioStarted) {
+        setError("O reconhecimento encerrou sem confirmar a captura do microfone. Verifique a entrada selecionada e a permissão do Chrome/Windows.");
+      } else if (!diagnostics.speechStarted) {
+        setError("O microfone foi aberto, mas o Chrome não detectou fala. Fale após aparecer “Ouvindo” e confira se a entrada não está muda.");
+      } else {
+        setError("O Chrome detectou fala, mas não concluiu a transcrição. Confira a conexão e tente novamente; o texto não foi enviado.");
+      }
+    };
     recognitionRef.current = recognition;
-    setError("");
-    setListening(true);
-    recognition.start();
+    try {
+      recognition.start();
+    } catch (caught) {
+      setVoicePhase("idle");
+      setListening(false);
+      const name = caught instanceof DOMException ? caught.name : "";
+      setError(name === "NotAllowedError" || name === "SecurityError"
+        ? "O Chrome bloqueou o acesso ao microfone. Libere a permissão do site e tente novamente."
+        : "Não consegui iniciar a captura de voz. Feche outra gravação ativa e tente novamente.");
+    }
   }
-
   if (!authenticated) return null;
 
   return (
@@ -275,10 +401,11 @@ export default function MirianAIAssistant({initiallyVisible = false}: {initially
           <input ref={imageInputRef} className="mirian-ai-file-input" type="file" accept="image/jpeg,image/png,image/webp" multiple disabled={busy} onChange={(event) => void addImages(event.currentTarget.files)} aria-label="Anexar imagens" />
             <button type="button" className="mirian-ai-secondary" onClick={() => imageInputRef.current?.click()} disabled={busy || attachments.length >= MAX_ASSISTANT_IMAGES}>Anexar foto</button>
           <div className="mirian-ai-controls">
-            <button type="button" className="mirian-ai-secondary" onClick={startVoiceInput} disabled={busy || listening} aria-label="Falar comando">{listening ? "Ouvindo…" : "🎙 Falar"}</button>
-            {listening && <button type="button" className="mirian-ai-secondary" onClick={() => recognitionRef.current?.stop()}>Parar</button>}
+            <button type="button" className="mirian-ai-secondary" onClick={() => void startVoiceInput()} disabled={busy || voicePhase !== "idle"} aria-label="Falar comando">{listening ? "Ouvindo…" : "🎙 Falar"}</button>
+            {voicePhase !== "idle" && voicePhase !== "checking" && <button type="button" className="mirian-ai-secondary" onClick={() => recognitionRef.current?.stop()}>Parar</button>}
             <button type="submit" disabled={busy || !draft.trim()}>{busy ? "Aguarde…" : "Enviar"}</button>
           </div>
+          <p className="mirian-ai-status" aria-live="polite">{voicePhase === "checking" ? "Verificando se o microfone do Windows está disponível…" : voicePhase === "starting" ? "Reconhecimento iniciado. Aguarde “Ouvindo” para falar." : voicePhase === "speech" ? `Fala detectada em português (Brasil). ${voiceTranscript || ""}` : voicePhase === "listening" ? `Ouvindo em português (Brasil). ${voiceTranscript || "Fale agora."}` : null}</p>
         </form>
       </section>}
       <button type="button" className="mirian-ai-launcher" onClick={() => setVisible((current) => !current)} aria-expanded={visible} aria-label={visible ? "Fechar Mirian AI" : "Abrir Mirian AI"}>

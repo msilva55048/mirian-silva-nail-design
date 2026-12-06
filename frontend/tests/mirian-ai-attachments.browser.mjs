@@ -8,8 +8,8 @@ import {buildBrowserBundle, fulfillBrowserBundle} from "./browserBundle.mjs";
 const bundle = await buildBrowserBundle({entry: "tests/fixtures/mirian-ai.html"});
 const apiOrigin = new URL(bundle.apiUrl).origin;
 const storageKey = "sb-mirian-ai-test-auth-token";
-const user = {id: "11111111-1111-4111-8111-111111111111", email: "teste@example.invalid", role: "authenticated", aud: "authenticated"};
-const token = `eyJhbGciOiJIUzI1NiJ9.${Buffer.from(JSON.stringify({sub: user.id, exp: 2200000000, role: "authenticated"})).toString("base64url")}.test`;
+const user = {id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", email: "teste@example.invalid", role: "authenticated", aud: "authenticated"};
+const token = `eyJhbGciOiJIUzI1NiJ9.${Buffer.from(JSON.stringify({sub: user.id, exp: Math.floor(Date.now()/1000)+3600, role: "authenticated"})).toString("base64url")}.test`;
 
 function crc32(buffer) {
     let crc = 0xffffffff;
@@ -33,7 +33,7 @@ const png = Buffer.concat([
     pngChunk("IEND", Buffer.alloc(0)),
 ]);
 
-const browser = await chromium.launch({headless: true, args: ["--no-sandbox", "--disable-crash-reporter", "--disable-breakpad", "--no-proxy-server"]});
+const browser = await chromium.launch({channel: "chrome", headless: true, args: ["--no-sandbox", "--disable-crash-reporter", "--disable-breakpad", "--no-proxy-server", "--use-fake-device-for-media-stream"]});
 const scenarios = [
     {viewport: {width: 1440, height: 900}, mobile: false, voice: false},
     {viewport: {width: 390, height: 844}, mobile: true, voice: true},
@@ -43,10 +43,17 @@ const origin = "http://localhost";
 try {
     for (const scenario of scenarios) {
         const context = await browser.newContext({viewport: scenario.viewport, isMobile: scenario.mobile, hasTouch: scenario.mobile, serviceWorkers: "block"});
+        await context.grantPermissions(["microphone"], {origin});
         await context.addInitScript(({storageKey, token, user, useVoice}) => {
-            localStorage.setItem(storageKey, JSON.stringify({access_token: token, refresh_token: "test-only", expires_at: 2200000000, expires_in: 3600, token_type: "bearer", user}));
+            localStorage.setItem(storageKey, JSON.stringify({access_token: token, refresh_token: "test-only", expires_at: Math.floor(Date.now()/1000)+3600, expires_in: 3600, token_type: "bearer", user}));
             if (useVoice) window.SpeechRecognition = class {
-                start() { this.onresult?.({results: [[{transcript: "substitua a foto do meu perfil usando a imagem anexada"}]]}); }
+                start() {
+                    this.onstart?.();
+                    this.onaudiostart?.();
+                    this.onspeechstart?.();
+                    this.onresult?.({results: [[{transcript: "substitua a foto do meu perfil usando a imagem anexada", isFinal: true}]]});
+                    this.onend?.();
+                }
                 stop() { this.onend?.(); }
             };
         }, {storageKey, token, user, useVoice: scenario.voice});
@@ -81,11 +88,21 @@ try {
         catch (error) { console.error(JSON.stringify({body: await page.locator("body").innerText(), pageErrors, files: await page.locator('input[type="file"]').evaluate((input) => [...input.files].map((file) => ({name: file.name, type: file.type, size: file.size})))})); throw error; }
         if (scenario.voice) {
             await page.getByRole("button", {name: "Falar comando"}).click();
+            await page.getByRole("textbox", {name: "Comando para Mirian AI"}).waitFor({state: "visible"});
+            await page.getByRole("textbox", {name: "Comando para Mirian AI"}).waitFor({state: "attached"});
+            await page.waitForFunction(() => document.querySelector('textarea[aria-label="Comando para Mirian AI"]')?.value === "substitua a foto do meu perfil usando a imagem anexada");
+            assert.equal(calls.length, 0, "a final transcript is reviewable and is not sent automatically");
+            await page.getByRole("button", {name: "Enviar"}).click();
         } else {
             await page.getByRole("textbox", {name: "Comando para Mirian AI"}).fill("Substitua a foto do meu perfil pela imagem anexada.");
             await page.getByRole("button", {name: "Enviar"}).click();
         }
-        await page.getByText("Substituir foto de teste", {exact: true}).waitFor();
+        try {
+            await page.getByText("Substituir foto de teste", {exact: true}).waitFor();
+        } catch (error) {
+            console.error(JSON.stringify({calls: calls.map(({mode, body}) => ({mode, messageCount: body.messages?.length, attachmentCount: body.attachments?.length})), pageErrors, body: await page.locator("body").innerText()}));
+            throw error;
+        }
         assert.equal(calls[0]?.mode, "chat");
         assert.equal(calls[0].body.attachments.length, 1);
         assert.equal(calls[0].body.attachments[0].mime_type, "image/jpeg");
@@ -106,4 +123,3 @@ try {
 }
 assert.equal(results.length, 2);
 console.log(JSON.stringify({browserScenarios: results.length, passed: true, liveLLM: false, productionWrites: false}));
-

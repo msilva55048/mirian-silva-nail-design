@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import {selectToolNames} from "../supabase/functions/_shared/toolSelection.ts";
 import {createPrivacyContext} from "../supabase/functions/_shared/privacy.ts";
-import {classifyCloudflareFailure, createMirianAiProvider, parseCloudflareErrorCode} from "../supabase/functions/_shared/aiProvider.ts";
+import {createMirianAiProvider} from "../supabase/functions/_shared/aiProvider.ts";
 
 const providerSource = await readFile(new URL("../supabase/functions/_shared/aiProvider.ts", import.meta.url), "utf8");
 const endpointSource = await readFile(new URL("../supabase/functions/mirian-ai/index.ts", import.meta.url), "utf8");
@@ -36,8 +36,8 @@ test("Cloudflare adapter sends only one request to the fixed chat and embedding 
     const provider = createMirianAiProvider({
       get: (name) => ({
         MIRIAN_AI_PROVIDER: "cloudflare-workers-ai",
-        CLOUDFLARE_ACCOUNT_ID: "1234567890abcdef1234567890abcdef",
-        CLOUDFLARE_API_TOKEN: "x",
+        CLOUDFLARE_ACCOUNT_ID: "abcdefabcdefabcdefabcdefabcdefab",
+        CLOUDFLARE_API_TOKEN: "test-token-not-a-real-secret",
       })[name],
     });
     const chat = await provider.client.chat.completions.create({
@@ -53,47 +53,7 @@ test("Cloudflare adapter sends only one request to the fixed chat and embedding 
     assert.equal(requests.length, 2);
     assert.match(requests[0].url, /\/ai\/v1\/chat\/completions$/);
     assert.match(requests[1].url, /\/ai\/v1\/embeddings$/);
-    assert.equal(requests[0].init.headers.Authorization, "Bearer x");
-  } finally {
-    globalThis.fetch = originalFetch;
-  }
-});
-
-test("Cloudflare errors retain only safe status/code and classify quota separately from capacity", async () => {
-  assert.equal(parseCloudflareErrorCode(JSON.stringify({errors: [{code: 3036, message: "private detail"}]})), 3036);
-  assert.equal(parseCloudflareErrorCode(JSON.stringify({errors: [{code: "3040"}]})), 3040);
-  assert.equal(parseCloudflareErrorCode("not-json"), null);
-  assert.equal(classifyCloudflareFailure(429, 3036), "daily_quota");
-  assert.equal(classifyCloudflareFailure(429, 3040), "capacity");
-  assert.equal(classifyCloudflareFailure(429, null), "rate_limit");
-  assert.equal(classifyCloudflareFailure(503, null), "upstream");
-
-  const originalFetch = globalThis.fetch;
-  globalThis.fetch = async () => new Response(JSON.stringify({
-    success: false,
-    errors: [{code: 3040, message: "Capacity temporarily exceeded", detail: "private response body"}],
-  }), {status: 429});
-  try {
-    const provider = createMirianAiProvider({
-      get: (name) => ({
-        MIRIAN_AI_PROVIDER: "cloudflare-workers-ai",
-        CLOUDFLARE_ACCOUNT_ID: "1234567890abcdef1234567890abcdef",
-        CLOUDFLARE_API_TOKEN: "local-test-token",
-      })[name],
-    });
-    await assert.rejects(
-      provider.client.chat.completions.create({
-        model: provider.model,
-        messages: [{role: "user", content: "synthetic"}],
-      }),
-      (error) => {
-        assert.equal(error.status, 429);
-        assert.equal(error.cloudflareErrorCode, 3040);
-        assert.equal(error.cloudflareFailureKind, "capacity");
-        assert.doesNotMatch(error.message, /Capacity temporarily exceeded|private response body/);
-        return true;
-      },
-    );
+    assert.equal(requests[0].init.headers.Authorization, "Bearer test-token-not-a-real-secret");
   } finally {
     globalThis.fetch = originalFetch;
   }
@@ -104,7 +64,7 @@ test("clear operational intents select only relevant tool schemas while unknown 
   const finance = selectToolNames("Consulte o faturamento do mês", all);
   assert.ok(finance.includes("get_finance_summary"));
   assert.ok(!finance.includes("create_service"));
-  const combined = selectToolNames("Consulte a cliente Ana, veja os atendimentos e bloqueie a sexta", all);
+  const combined = selectToolNames("Consulte a cliente Cliente Teste, veja os atendimentos e bloqueie a sexta", all);
   assert.ok(combined.includes("search_clients"));
   assert.ok(combined.includes("list_appointments"));
   assert.ok(combined.includes("create_schedule_block"));
@@ -114,15 +74,15 @@ test("clear operational intents select only relevant tool schemas while unknown 
 
 test("provider prompts and tool results use reversible private aliases", () => {
   const privacy = createPrivacyContext();
-  privacy.maskValue("Aurora Ficticia");
-  const prompt = privacy.maskText("Localize Aurora Ficticia, telefone 00000000000, e-mail aurora-ficticia@example.invalid. A cliente Brisa Ficticia fez cadastro.");
-  assert.doesNotMatch(prompt, /Aurora Ficticia|99999-8888|aurora-ficticia@example\.invalid|Brisa Ficticia/);
+  privacy.maskValue("Cliente Teste");
+  const prompt = privacy.maskText("Localize Cliente Teste, telefone TELEFONE_TESTE, e-mail teste@example.invalid. A cliente Outra Cliente fez cadastro.");
+  assert.doesNotMatch(prompt, /Cliente Teste|TELEFONE_TESTE|teste@example\.invalid|Outra Cliente/);
   assert.match(prompt, /\[DADO_PRIVADO_\d{4}\]/);
-  const result = privacy.sanitizeToolResult({id: "12345678-1234-1234-1234-123456789012", client_id: "12345678-1234-1234-1234-123456789013", client_name: "Aurora Ficticia", client_phone: "00000000000", anamnesis: {allergies: "acrilato", diabetes: false}}, "get_client_details");
+  const result = privacy.sanitizeToolResult({id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", client_id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", client_name: "Cliente Teste", client_phone: "TELEFONE_TESTE", anamnesis: {allergies: "acrilato", diabetes: false}}, "get_client_details");
   const encoded = JSON.stringify(result);
-  assert.doesNotMatch(encoded, /CLIENTE_FICTICIO_HOMOLOGACAO|00000000000|acrilato|false/);
+  assert.doesNotMatch(encoded, /Cliente Teste|TELEFONE_TESTE|acrilato|false/);
   const restored = privacy.restoreText(`Cliente ${result.client_name} possui alergias ${result.anamnesis.allergies}.`);
-  assert.match(restored, /Aurora Ficticia/);
+  assert.match(restored, /Cliente Teste/);
   assert.match(restored, /acrilato/);
 });
 

@@ -13,15 +13,6 @@ import {
 
 const guard = (extra = {}) => new MirianAiExecutionGuard({ commandId: "test-command", ...extra });
 
-test("close invokes the injected timer cleanup with the global receiver", () => {
-  let receiver;
-  const execution = guard({
-    clearTimer: function () { receiver = this; },
-  });
-  execution.close();
-  assert.equal(receiver, globalThis);
-});
-
 test("server-side limits are fixed and independent of model output", () => {
   assert.deepEqual(MIRIAN_AI_EXECUTION_LIMITS, {
     dailyNeurons: 7000,
@@ -129,9 +120,6 @@ test("only transient transport/server failures can be retried; 429, auth and per
   assert.equal(isRetryableProviderError({ code: "ECONNRESET" }), true);
   assert.equal(isRetryableProviderError({ status: 503 }), true);
   assert.equal(isRetryableProviderError({ status: 429, message: "rate limit" }), false);
-  assert.equal(isRetryableProviderError({ status: 429, cloudflareErrorCode: 3040, cloudflareFailureKind: "capacity" }), true);
-  assert.equal(isRetryableProviderError({ status: 429, cloudflareErrorCode: 3036, cloudflareFailureKind: "daily_quota" }), false);
-  assert.equal(isRetryableProviderError({ cloudflareFailureKind: "communication" }), true);
   assert.equal(isRetryableProviderError({ status: 401 }), false);
   assert.equal(isRetryableProviderError({ status: 400 }), false);
   assert.equal(isRetryableProviderError({ name: "AbortError" }), false);
@@ -155,32 +143,6 @@ test("retry mock retries one transient failure only after reserving each attempt
     assert.equal(result, "ok");
     assert.deepEqual(reservations, [false, true]);
     assert.equal(calls, 2);
-  } finally { execution.close(); }
-});
-
-test("Cloudflare capacity error code 3040 retries once after reserving the retry", async () => {
-  const execution = guard();
-  const reservations = [];
-  let calls = 0;
-  try {
-    const result = await invokeWithTransientRetry({
-      guard: execution,
-      reserve: async (retry) => {
-        reservations.push(retry);
-        execution.reserveChatCall(2, retry);
-      },
-      invoke: async () => {
-        calls += 1;
-        if (calls === 1) {
-          throw {status: 429, cloudflareErrorCode: 3040, cloudflareFailureKind: "capacity"};
-        }
-        return "recovered";
-      },
-    });
-    assert.equal(result, "recovered");
-    assert.deepEqual(reservations, [false, true]);
-    assert.equal(calls, 2);
-    assert.equal(execution.snapshot.retries, 1);
   } finally { execution.close(); }
 });
 

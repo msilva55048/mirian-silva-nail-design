@@ -1,0 +1,102 @@
+import {
+  activeClarificationRequest,
+  hasOperationalIntent,
+  isExplicitMutationRequest,
+  selectToolNames,
+} from "../_shared/toolSelection.ts";
+
+const denoTest = (globalThis as typeof globalThis & {
+  Deno: { test(name: string, test: () => void): void };
+}).Deno;
+
+denoTest.test("a service answer retains the pending appointment request", () => {
+  const request = activeClarificationRequest([
+    { role: "user", content: "Agende Cliente Teste dia 18 de fevereiro às 11h." },
+    { role: "assistant", content: "Qual serviço deseja agendar para Cliente Teste?" },
+    { role: "user", content: "Esmaltação em gel." },
+  ]);
+  const allowed = [
+    "search_clients",
+    "get_services",
+    "get_available_times",
+    "create_appointment",
+  ];
+  const selected = selectToolNames(request, allowed);
+  if (!hasOperationalIntent(request) || !isExplicitMutationRequest(request)) {
+    throw new Error(
+      "The clarification answer lost the original action intent.",
+    );
+  }
+  for (
+    const expected of [
+      "search_clients",
+      "get_services",
+      "get_available_times",
+      "create_appointment",
+    ]
+  ) {
+    if (!selected.includes(expected)) {
+      throw new Error(`Pending appointment flow omitted ${expected}.`);
+    }
+  }
+});
+
+denoTest.test("a clarification answer does not revive a completed request", () => {
+  const request = activeClarificationRequest([
+    { role: "user", content: "Agende Cliente Teste dia 18 de fevereiro às 11h." },
+    { role: "assistant", content: "Agendamento proposto para confirmação." },
+    { role: "user", content: "Esmaltação em gel." },
+  ]);
+  if (request !== "Esmaltação em gel.") {
+    throw new Error("A completed request was incorrectly carried forward.");
+  }
+});
+
+denoTest.test("client history questions retain appointment and nail history reads", () => {
+  const allowed = [
+    "search_clients",
+    "get_client_details",
+    "get_client_nail_history",
+    "list_appointments",
+    "get_services",
+  ];
+  const appointmentHistory = selectToolNames(
+    "Consulte o histórico de atendimentos da cliente Cliente Teste.",
+    allowed,
+  );
+  const nailHistory = selectToolNames(
+    "Mostre as fotos do histórico de unhas da cliente Cliente Teste.",
+    allowed,
+  );
+  const contextualHistory = selectToolNames(
+    "Quais procedimentos a Cliente Teste já realizou?",
+    allowed,
+  );
+  if (!hasOperationalIntent("Quais procedimentos a Cliente Teste já realizou?")) {
+    throw new Error("Contextual client history was not marked operational.");
+  }
+  if (
+    !appointmentHistory.includes("get_client_details") ||
+    !appointmentHistory.includes("list_appointments")
+  ) {
+    throw new Error(
+      "Appointment history reads were pruned from client history.",
+    );
+  }
+  if (!nailHistory.includes("get_client_nail_history")) {
+    throw new Error(
+      "Nail history read was pruned from the client history intent.",
+    );
+  }
+  for (
+    const required of [
+      "search_clients",
+      "get_client_details",
+      "list_appointments",
+    ]
+  ) {
+    if (!contextualHistory.includes(required)) {
+      throw new Error(`Contextual client history omitted ${required}.`);
+    }
+  }
+});

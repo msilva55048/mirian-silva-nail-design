@@ -1,4 +1,5 @@
 export const MIRIAN_AI_KNOWLEDGE_REVISION = "2026-11-29.1";
+export const MIN_KNOWLEDGE_SIMILARITY = 0.45;
 
 export type KnowledgeSource = {
   audience: "public" | "client" | "admin";
@@ -10,25 +11,60 @@ export type KnowledgeSource = {
 export function knowledgeQueryForRequest(message: string): string | null {
   const normalized = message.normalize("NFD").replace(/[\u0300-\u036f]/g, "")
     .toLocaleLowerCase("pt-BR");
-  if (/\b(lista de espera|encaixe|fila de espera)\b/.test(normalized)) {
-    return "regras de lista de espera e encaixes";
+  const asksForScheduleRule =
+    /\b(segunda|terca|quarta|quinta|sexta|sabado|domingo)\b/.test(normalized) &&
+    /\b(horari\w*|expediente|abre|fech\w*|comec\w*|ainda|sete|oito|nove)\b/
+      .test(normalized);
+  const asksForDocumentedGuidance = asksForScheduleRule ||
+    /\b(regra\w*|politic\w*|procediment\w*|base de conhecimento|document\w*|orientac\w*|funciona\w*|explique\w*|explica\w*|descreva\w*|criter\w*|como cuidar|como fazer|como devo|o que fazer|quando devo|quando fazer|qual criterio|quais criterios)\b/
+      .test(normalized);
+  if (!asksForDocumentedGuidance) return null;
+  if (/\b(manuten\w*|cuidad\w*|unha\w*)\b/.test(normalized)) {
+    return "informações documentadas sobre cuidados estéticos e manutenção das unhas";
+  }
+  if (/\b(espera|fila|encaix\w*|oportunidade\w*)\b/.test(normalized)) {
+    return "regras documentadas de lista de espera e oportunidades de horário";
+  }
+  if (/\b(indicacao|recompensa|desconto|beneficio)\b/.test(normalized)) {
+    return "regras documentadas de indicações e recompensas";
   }
   if (
-    /\b(indicacao|indicacoes|recompensa|desconto|beneficio)\b/.test(normalized)
-  ) return "regras de indicacao e recompensas";
-  if (/\b(servico|servicos|preco|precos|valor|duracao)\b/.test(normalized)) {
-    return "catalogo de servicos, precos e duracoes";
-  }
-  if (
-    /\b(horario|horarios|atendimento|aberto|abre|fecha|feriado)\b/.test(
+    /\b(whatsapp|mensag\w*|lembret\w*|push|confirm\w*|notific\w*)\b/.test(
       normalized,
     )
-  ) return "regras de funcionamento, horarios e feriados";
+  ) {
+    return "regras documentadas de mensagens, WhatsApp e notificações";
+  }
   if (
-    /\b(regra|regras|politica|politicas|procedimento|procedimentos|funcionamento)\b/
+    /\b(financeir\w*|fatur\w*|anamnese|cadast\w*|dado pessoal)\b/.test(
+      normalized,
+    )
+  ) {
+    return "regras documentadas de financeiro, cadastros e privacidade";
+  }
+  if (asksForScheduleRule) {
+    return "regras documentadas da grade semanal, hor�rios e expediente";
+  }
+  if (
+    /\b(agenda|agend\w*|atendiment\w*|horari\w*|disponibil\w*|bloque\w*|feriad\w*|remarc\w*|conflit\w*)\b/
       .test(normalized)
-  ) return "regras e funcionamento geral do site";
-  return null;
+  ) {
+    return "regras documentadas de agenda, horários, duração, conflitos, bloqueios, feriados, criação e remarcação";
+  }
+  if (/\b(servic\w*|pre[cç]o\w*|valor\w*|durac\w*)\b/.test(normalized)) {
+    return "regras documentadas sobre serviços, preços e durações";
+  }
+  return "informações e regras documentadas sobre o funcionamento do site Mirian Silva Nail Design";
+}
+
+export function filterKnowledgeMatches<T extends { similarity: number }>(
+  items: T[],
+  minimumSimilarity = MIN_KNOWLEDGE_SIMILARITY,
+) {
+  return items.filter((item) =>
+    Number.isFinite(item.similarity) &&
+    item.similarity >= minimumSimilarity
+  );
 }
 
 // Keep this curated, non-customer-specific knowledge aligned with the UI and

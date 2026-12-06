@@ -113,8 +113,11 @@ export class MirianAiExecutionGuard {
       commandId,
       signal,
       now = Date.now,
-      setTimer = setTimeout,
-      clearTimer = clearTimeout,
+      // Deno's timer functions validate their receiver. Calling these later
+      // as instance methods would otherwise bind `this` to the guard and throw
+      // `TypeError: Illegal invocation` while finalizing every request.
+      setTimer = globalThis.setTimeout.bind(globalThis),
+      clearTimer = globalThis.clearTimeout.bind(globalThis),
     }: ExecutionGuardOptions,
   ) {
     this.commandId = commandId;
@@ -136,7 +139,11 @@ export class MirianAiExecutionGuard {
   }
 
   close() {
-    this.clearTimer.call(globalThis, this.timer);
+    try {
+      this.clearTimer(this.timer);
+    } catch {
+      // Timer cleanup must never replace the original response or error.
+    }
   }
 
   get remainingMs() {
@@ -272,20 +279,14 @@ export function isRetryableProviderError(error: unknown) {
     name?: unknown;
     message?: unknown;
     code?: unknown;
-    cloudflareErrorCode?: unknown;
-    cloudflareFailureKind?: unknown;
   };
   if (candidate.name === "AbortError" || candidate.name === "TimeoutError") {
     return false;
   }
   if (
-    candidate.status === 401 || candidate.status === 403
+    candidate.status === 401 || candidate.status === 403 ||
+    candidate.status === 429
   ) return false;
-  if (candidate.status === 429) {
-    return candidate.cloudflareErrorCode === 3040 &&
-      candidate.cloudflareFailureKind === "capacity";
-  }
-  if (candidate.cloudflareFailureKind === "communication") return true;
   if (
     /quota|neurons|free allocation|authentication|unauthorized|forbidden|billing/i
       .test(String(candidate.message ?? ""))

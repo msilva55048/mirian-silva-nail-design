@@ -75,7 +75,15 @@ jobs:
         working-directory: frontend
       - name: Deno tests and type check
         run: |
-          deno test --allow-env --allow-read --allow-net mirian-ai/knowledge_test.ts
+          deno test --allow-env --allow-read --allow-net \
+            mirian-ai/knowledge_test.ts \
+            mirian-ai/appointment_clarification_test.ts \
+            mirian-ai/availability_range_test.ts \
+            mirian-ai/client_segments_test.ts \
+            mirian-ai/conversation_context_test.ts \
+            mirian-ai/execution_guard_test.ts \
+            mirian-ai/response_formatter_test.ts \
+            mirian-ai/time_period_test.ts
           deno check mirian-ai/index.ts
         working-directory: frontend/supabase/functions
       - name: Install headless browser
@@ -85,6 +93,7 @@ jobs:
         run: |
           node tests/mirian-ai-lazy-entry.browser.mjs
           node tests/mirian-ai-attachments.browser.mjs
+          node tests/mirian-ai-conversation.browser.mjs
         working-directory: frontend
       - name: Prepare isolated Supabase migration stack
         run: node scripts/prepare-mirian-ai-github-stack.mjs "$RUNNER_TEMP/mirian-ai-supabase"

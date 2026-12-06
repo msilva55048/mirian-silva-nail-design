@@ -6,13 +6,37 @@ const denoTest = (globalThis as typeof globalThis & {
 
 denoTest.test("retrieval query omits names and phone numbers from an operational command", () => {
   const query = knowledgeQueryForRequest(
-    "Localize CLIENTE_FICTICIO_HOMOLOGACAO, telefone 00000000000, e consulte seus horários disponíveis",
+    "Quais regras documentadas determinam horários disponíveis para Cliente Teste, telefone TELEFONE_TESTE?",
   );
-  if (query !== "regras de funcionamento, horarios e feriados") {
+  if (!query?.includes("agenda")) {
     throw new Error(`Unexpected fixed RAG query: ${query}`);
   }
-  if (query.includes("CLIENTE_FICTICIO_HOMOLOGACAO") || query.includes("00000000000")) {
+  if (query.includes("Cliente Teste") || query.includes("TELEFONE_TESTE")) {
     throw new Error("User identifiers must not be sent to embeddings.");
+  }
+});
+
+denoTest.test("irrelevant semantic matches are excluded and documented care can be explicitly unknown", async () => {
+  const { filterKnowledgeMatches, knowledgeQueryForRequest } = await import(
+    "../_shared/knowledge.ts"
+  );
+  if (
+    !knowledgeQueryForRequest(
+      "Quais regras documentadas existem sobre manutenção das unhas?",
+    )
+  ) {
+    throw new Error(
+      "A documentation request should perform semantic retrieval.",
+    );
+  }
+  const matches = filterKnowledgeMatches([
+    { id: "near", similarity: 0.72 },
+    { id: "irrelevant", similarity: 0.21 },
+  ]);
+  if (matches.length !== 1 || matches[0].id !== "near") {
+    throw new Error(
+      "Irrelevant top-k documents must not be treated as evidence.",
+    );
   }
 });
 
