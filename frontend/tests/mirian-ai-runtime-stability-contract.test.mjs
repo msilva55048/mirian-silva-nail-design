@@ -22,15 +22,19 @@ test("stability E2E performs ten sequential authenticated reads without retrying
   assert.match(source, /check\("AVAILABILITY-NAMED-MONTH"/);
   assert.match(source, /check\("BLOCKS-THIS-WEEK"/);
   assert.match(source, /type: "mirian-ai-e2e-summary", total: requests\.length/);
+  assert.match(source, /12-chat-commands-per-minute/);
+  assert.match(source, /61_000/);
   assert.match(source, /type:"mirian-ai-reference-query-failure"/);
   assert.match(source, /queryFailureClass/);
   assert.doesNotMatch(source, /console\.(?:log|error)\([^\n]*(?:query\.stderr|diagnostics)/);
   assert.match(source, /assert\.equal\(failures\.length, 0/);
 });
 
-test("stability diagnostic restarts the isolated Edge process three times and requires ten reads each", async () => {
+test("stability diagnostic restarts three Edge processes and runs one rate-safe ten-read E2E battery", async () => {
   const source = await readFile(diagnosticPath, "utf8");
   assert.match(source, /for\s*\(let initialization = 1; initialization <= 3; initialization \+= 1\)/);
+  assert.match(source, /if \(initialization === 1\)/);
+  assert.match(source, /not-run-to-preserve-chat-rate-limit/);
   assert.match(source, /result\?\.requests\?\.filter\(\(item\) => item\.scenarioId === "APPT-NEXT-CONSECUTIVE"\)\.length/);
   assert.match(source, /assert\.equal\(initializationResults\.length, 3/);
   assert.match(source, /await stop\(child\);\s*processes\.delete\(child\)/);

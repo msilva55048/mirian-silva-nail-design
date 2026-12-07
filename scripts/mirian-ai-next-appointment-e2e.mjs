@@ -155,6 +155,7 @@ const {access_token: token} = await auth.json();
 assert.equal(typeof token, "string");
 
 const requests = [];
+const chatWindowStartedAt = Date.now();
 async function check(scenarioId, command, expectedReply, independentSource, messages = [{role: "user", content: command}], sequence = null) {
     const record = {
         scenarioId,
@@ -183,6 +184,11 @@ async function check(scenarioId, command, expectedReply, independentSource, mess
         const text = new TextDecoder("utf-8", {fatal: true}).decode(bytes);
         const body = JSON.parse(text);
         record.obtained = typeof body?.reply === "string" ? body.reply : null;
+        if (typeof body?.error === "string") {
+            record.errorClass = /limite tempor.rio/i.test(body.error) ? "command-rate-limit" :
+                /limite gratuito|limite preventivo/i.test(body.error) ? "usage-limit" :
+                /n.o foi poss.vel concluir/i.test(body.error) ? "handler-failure" : "request-rejected";
+        }
         const matches = record.httpStatus === 200 &&
             /^application\/json;\s*charset=utf-8$/i.test(record.contentType ?? "") &&
             record.obtained === expectedReply;
@@ -228,6 +234,12 @@ await check("AVAILABILITY-NAMED-MONTH", monthCommand,
 await check("BLOCKS-THIS-WEEK", "Tenho algum horário bloqueado esta semana?",
     expected.hasBlockedThisWeek ? "Sim, há horários bloqueados nesse período." : "Não há horários bloqueados nesse período.",
     "PostgreSQL isolado: existência de schedule_blocks, overrides indisponíveis, closures ou feriados administrativos entre segunda e domingo locais.");
+
+const remainingWindowMs = Math.max(0, 61_000 - (Date.now() - chatWindowStartedAt));
+if (remainingWindowMs > 0) {
+    console.log(JSON.stringify({type:"mirian-ai-e2e-rate-window", waitMs:remainingWindowMs, reason:"Respect the existing 12-chat-commands-per-minute limit."}));
+    await new Promise((resolve) => setTimeout(resolve, remainingWindowMs));
+}
 
 for (let sequence = 1; sequence <= 10; sequence += 1) {
     await check("APPT-NEXT-CONSECUTIVE", "Qual minha próxima cliente?", expected.next,
