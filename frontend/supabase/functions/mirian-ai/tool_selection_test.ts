@@ -1,5 +1,7 @@
 import {
+  contextualClientCountArgs,
   dateScopedReadTools,
+  deterministicAdminReadPlan,
   hasOperationalIntent,
   isExplicitMutationRequest,
   needsAvailabilityDateClarification,
@@ -157,5 +159,37 @@ denoTest.test("context-dependent fragments preserve context or ask for a date", 
   }
   if (needsScheduleDateClarification("Quem vem amanhã antes das sete?")) {
     throw new Error("A schedule request with a date should proceed to lookup.");
+  }
+});
+
+
+denoTest.test("required simple admin reads use deterministic database plans", () => {
+  const cases = [
+    ["Quem é minha primeira cliente de amanhã?", "list_appointments", "first"],
+    ["Quantas clientes tenho hoje?", "list_appointments", "client_count"],
+    ["Quantas clientes tenho cadastradas?", "query_clients", "count"],
+    ["Quantos horários disponíveis tenho neste mês?", "get_available_times", "count"],
+    ["Tenho horários bloqueados nesta semana?", "get_schedule", "has_blocks"],
+  ] as const;
+  for (const [question, name, focus] of cases) {
+    const plan = deterministicAdminReadPlan([{ role: "user", content: question }]);
+    if (plan?.name !== name || plan.args.response_focus !== focus) {
+      throw new Error("Deterministic read plan failed.");
+    }
+  }
+});
+
+denoTest.test("contextual no-future count reuses a prior registered-client cohort", () => {
+  const messages = [
+    { role: "user", content: "Quantas clientes tenho cadastradas?" },
+    { role: "assistant", content: "Você tem clientes cadastradas." },
+    { role: "user", content: "Entre elas, quantas estão sem agendamento?" },
+  ];
+  const args = contextualClientCountArgs(messages);
+  if (args?.segment !== "without_future_appointments" || args.response_focus !== "count") {
+    throw new Error("Contextual follow-up lost its registered-client cohort.");
+  }
+  if ("registered_period" in args) {
+    throw new Error("An unscoped registered-client count gained an invented date filter.");
   }
 });

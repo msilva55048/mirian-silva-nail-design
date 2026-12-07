@@ -167,6 +167,7 @@ export function formatConciseVerifiedReadReply(
       ? data.appointment as Record<string, unknown>
       : null;
     if (focus === "upcoming") return formatNextAppointment(appointment);
+    if (focus === "first" && appointment) return formatNextAppointment(appointment);
     if (focus === "first" || focus === "last") {
       if (!appointment) {
         return "Não há atendimentos nesse período.";

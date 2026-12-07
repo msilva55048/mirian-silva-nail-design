@@ -1,4 +1,4 @@
-import { hasNamedCalendarMonth, inferNamedCalendarMonth } from "./timePeriod.ts";
+import { hasNamedCalendarMonth, inferBusinessPeriod, inferNamedCalendarMonth, resolveBusinessPeriod } from "./timePeriod.ts";
 
 const NORMALIZE = (value: string) =>
   value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase(
@@ -88,16 +88,46 @@ export function contextualClientCountArgs(
   const prior = messages[priorIndex];
   if (!prior || !/\b(client\w*|cadast\w*)\b/.test(NORMALIZE(prior.content))) return null;
   const cohort = NORMALIZE(prior.content);
-  if (!/\bnov\w*\b/.test(cohort)) return null;
-  const period = inferNamedCalendarMonth(prior.content, now);
-  if (!period) return null;
+  const isNewClientCohort = /\bnov\w*\b/.test(cohort);
+  const namedPeriod = inferNamedCalendarMonth(prior.content, now);
+  const relativePeriodName = inferBusinessPeriod(prior.content);
+  const period = namedPeriod ?? (relativePeriodName ? resolveBusinessPeriod(relativePeriodName, now) : null);
+  const isRegisteredCohort = /\b(cadastrad\w*|registrad\w*|total de clientes|quantas clientes tenho)\b/.test(cohort);
+  if (isNewClientCohort && !period) return null;
+  if (!isNewClientCohort && !isRegisteredCohort) return null;
   return {
     response_focus: "count",
     segment: "without_future_appointments",
-    registered_period: "custom",
-    registered_from: period.from,
-    registered_to: period.to,
+    ...(period ? {
+      registered_period: "custom",
+      registered_from: period.from,
+      registered_to: period.to,
+    } : {}),
   };
+}
+
+export function deterministicAdminReadPlan(
+  messages: Array<{ role: string; content: string }>,
+) {
+  const last = [...messages].reverse().find((item) => item.role === "user");
+  if (!last) return null;
+  const text = NORMALIZE(last.content);
+  if (/\b(primeir\w*)\b.{0,48}\b(cliente|atendimento|agendamento)\b.{0,24}\b(amanh\w*|dia seguinte)\b/.test(text)) {
+    return { name: "list_appointments", args: { response_focus: "first", period: "tomorrow" } };
+  }
+  if (/\bquantas?\s+clientes?\b.{0,48}\b(tenho|estao|temos)\b.{0,24}\b(hoje|hj)\b/.test(text)) {
+    return { name: "list_appointments", args: { response_focus: "client_count", period: "today" } };
+  }
+  if (/\bquantas?\s+clientes?\b.{0,48}\b(cadastrad\w*|registrad\w*)\b/.test(text)) {
+    return { name: "query_clients", args: { response_focus: "count", segment: "all" } };
+  }
+  if (/\bquantos?\s+horarios?\b.{0,48}\b(disponiv\w*|livres?)\b.{0,32}\b(mes|mensal)\b/.test(text)) {
+    return { name: "get_available_times", args: { response_focus: "count", period: "this_month" } };
+  }
+  if (/\bhorarios?\b.{0,32}\bbloquead\w*\b.{0,36}\b(semana|semanal)\b/.test(text)) {
+    return { name: "get_schedule", args: { response_focus: "has_blocks", period: "this_week" } };
+  }
+  return null;
 }
 
 export function isExplicitMutationRequest(message: string) {

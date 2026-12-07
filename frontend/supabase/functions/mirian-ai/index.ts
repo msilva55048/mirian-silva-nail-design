@@ -44,6 +44,7 @@ import {
 import {
   activeClarificationRequest,
   contextualClientCountArgs,
+  deterministicAdminReadPlan,
   dateScopedReadTools,
   hasOperationalIntent,
   isExplicitMutationRequest,
@@ -4002,7 +4003,7 @@ async function handleChat(
   }
 
   const contextualClientArgs = isAdmin
-    ? contextualClientCountArgs(messages)
+    ? contextualClientCountArgs(rawMessages)
     : null;
   if (contextualClientArgs) {
     const args = contextualClientArgs as ToolArgs;
@@ -4022,6 +4023,29 @@ async function handleChat(
     } catch (error) {
       guard.assertActive();
       await writeAudit(client, requestId, userId, "tool", "query_clients", "failed");
+      throw error;
+    }
+  }
+
+  const deterministicRead = isAdmin
+    ? deterministicAdminReadPlan(rawMessages)
+    : null;
+  if (deterministicRead) {
+    const { name, args } = deterministicRead;
+    console.log("MIRIAN_AI_CHAT_DIRECT_READ " + name);
+    guard.reserveTool(name, args);
+    try {
+      await reserveExecutionBudget(client, guard, "tool", 0);
+      const result = await runReadTool(name, args, client, isAdmin, userId, guard.signal);
+      guard.assertActive();
+      await writeAudit(client, requestId, userId, "tool", name, "succeeded");
+      await writeAudit(client, requestId, userId, "chat", null, "succeeded");
+      const reply = formatConciseVerifiedReadReply(name, args, result.result) ??
+        "Não consegui confirmar essa consulta.";
+      return { reply: privacy.restoreText(reply), proposals, links: result.links ?? [] };
+    } catch (error) {
+      guard.assertActive();
+      await writeAudit(client, requestId, userId, "tool", name, "failed");
       throw error;
     }
   }
