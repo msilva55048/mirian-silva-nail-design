@@ -12,12 +12,13 @@ denoTest.test("simple agenda, count and price answers contain only requested fac
     appointment: {
       client_name: "Cliente Teste",
       service_name: "Esmaltação em Gel com Blindagem",
+      appointment_date: "2026-12-08",
       start_time: "10:00:00",
     },
   });
   if (
     next !==
-      "Cliente Teste\nServiço: Esmaltação em Gel com Blindagem\nHorário: 10:00"
+      "Cliente Teste — Esmaltação em Gel com Blindagem — 08/12/2026 às 10:00"
   ) {
     throw new Error(`Unexpected next appointment format: ${next}`);
   }

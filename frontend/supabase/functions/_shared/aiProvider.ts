@@ -1,3 +1,5 @@
+import { readUtf8Json, UTF8_JSON } from "./responseEncoding.ts";
+
 export const AI_PROVIDER_NAME = "cloudflare-workers-ai" as const;
 export const AI_CHAT_MODEL = "@cf/zai-org/glm-4.7-flash";
 export const AI_EMBEDDING_MODEL = "@cf/baai/bge-m3";
@@ -131,7 +133,8 @@ function createCloudflareClient(
       method: "POST",
       headers: {
         Authorization: `Bearer ${apiToken}`,
-        "Content-Type": "application/json",
+        "Content-Type": UTF8_JSON,
+        Accept: "application/json",
       },
       body: JSON.stringify(body),
       signal,
@@ -147,7 +150,7 @@ function createCloudflareClient(
         { status: response.status },
       );
     }
-    return await response.json() as T;
+    return await readUtf8Json(response) as T;
   }
 
   return {

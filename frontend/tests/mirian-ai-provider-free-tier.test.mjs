@@ -29,7 +29,7 @@ test("Cloudflare adapter sends only one request to the fixed chat and embedding 
     requests.push({url: String(url), init});
     const body = String(url).endsWith("/embeddings")
       ? {data: [{embedding: [0.1, 0.2]}]}
-      : {choices: [{message: {role: "assistant", content: "Oi"}}], usage: {prompt_tokens: 10, completion_tokens: 2}};
+      : {choices: [{message: {role: "assistant", content: "Há horários para Esmaltação."}}], usage: {prompt_tokens: 10, completion_tokens: 2}};
     return new Response(JSON.stringify(body), {status: 200, headers: {"Content-Type": "application/json"}});
   };
   try {
@@ -42,18 +42,21 @@ test("Cloudflare adapter sends only one request to the fixed chat and embedding 
     });
     const chat = await provider.client.chat.completions.create({
       model: provider.model,
-      messages: [{role: "user", content: "Oi"}],
+      messages: [{role: "user", content: "Quais são os horários?"}],
     });
     const embedding = await provider.client.embeddings.create({
       model: provider.embeddingModel,
       input: "horários e serviços",
     });
-    assert.equal(chat.choices[0].message.content, "Oi");
+    assert.equal(chat.choices[0].message.content, "Há horários para Esmaltação.");
     assert.deepEqual(embedding.data[0].embedding, [0.1, 0.2]);
     assert.equal(requests.length, 2);
     assert.match(requests[0].url, /\/ai\/v1\/chat\/completions$/);
     assert.match(requests[1].url, /\/ai\/v1\/embeddings$/);
     assert.equal(requests[0].init.headers.Authorization, "Bearer test-token-not-a-real-secret");
+    assert.equal(requests[0].init.headers["Content-Type"], "application/json; charset=utf-8");
+    assert.equal(JSON.parse(requests[0].init.body).messages[0].content, "Quais são os horários?");
+    assert.equal(JSON.parse(requests[1].init.body).input, "horários e serviços");
   } finally {
     globalThis.fetch = originalFetch;
   }

@@ -52,6 +52,40 @@ denoTest.test("a clarification answer does not revive a completed request", () =
   }
 });
 
+denoTest.test("contextual client count retains its cohort and selects the missing-future-booking filter", () => {
+  const request = activeClarificationRequest([
+    { role: "user", content: "Liste as clientes novas cadastradas em novembro." },
+    { role: "assistant", content: "Ana e Bia." },
+    { role: "user", content: "Entre elas, quantas estão sem agendamento?" },
+  ]);
+  if (
+    !request.includes("cadastradas em novembro") ||
+    !request.includes("response_focus=count") ||
+    !request.includes("segment=without_future_appointments") ||
+    !request.includes("preservando os filtros anteriores")
+  ) {
+    throw new Error("A consulta contextual perdeu o grupo ou os filtros anteriores.");
+  }
+  const allowed = ["query_clients", "count_clients", "list_appointments"];
+  const selected = selectToolNames(request, allowed);
+  if (!selected.includes("query_clients") || selected.includes("list_appointments")) {
+    throw new Error("A consulta contextual não foi direcionada à consulta de clientes.");
+  }
+});
+
+denoTest.test("contextual client cohort is not carried across a change of subject", () => {
+  const request = activeClarificationRequest([
+    { role: "user", content: "Liste as clientes novas cadastradas em novembro." },
+    { role: "assistant", content: "Ana e Bia." },
+    { role: "user", content: "Quais serviços estão ativos?" },
+    { role: "assistant", content: "Esmaltação e manutenção." },
+    { role: "user", content: "Entre elas, quantas estão sem agendamento?" },
+  ]);
+  if (request.includes("cadastradas em novembro")) {
+    throw new Error("Uma mudança de assunto reutilizou um grupo antigo indevidamente.");
+  }
+});
+
 denoTest.test("client history questions retain appointment and nail history reads", () => {
   const allowed = [
     "search_clients",

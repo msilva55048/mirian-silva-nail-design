@@ -75,15 +75,7 @@ jobs:
         working-directory: frontend
       - name: Deno tests and type check
         run: |
-          deno test --allow-env --allow-read --allow-net \
-            mirian-ai/knowledge_test.ts \
-            mirian-ai/appointment_clarification_test.ts \
-            mirian-ai/availability_range_test.ts \
-            mirian-ai/client_segments_test.ts \
-            mirian-ai/conversation_context_test.ts \
-            mirian-ai/execution_guard_test.ts \
-            mirian-ai/response_formatter_test.ts \
-            mirian-ai/time_period_test.ts
+          deno test --allow-env --allow-read --allow-net mirian-ai
           deno check mirian-ai/index.ts
         working-directory: frontend/supabase/functions
       - name: Install headless browser
@@ -138,6 +130,8 @@ jobs:
           if [ "$ready" -ne 1 ]; then echo "Mirian AI Edge Function smoke runtime did not become ready."; exit 1; fi
       - name: Verify Edge Function rejects anonymous requests
         run: node scripts/mirian-ai-edge-auth-smoke.mjs
+      - name: Verify next appointment and UTF-8 against isolated Supabase
+        run: node scripts/mirian-ai-next-appointment-e2e.mjs
       - name: Stop isolated Edge smoke runtime
         if: always()
         shell: bash

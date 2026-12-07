@@ -14,6 +14,19 @@ try {
     const context = await browser.newContext({viewport: {width: 1280, height: 800}, serviceWorkers: "block"});
     await context.addInitScript(({storageKey, token, user}) => {
         localStorage.setItem(storageKey, JSON.stringify({access_token: token, refresh_token: "test-only", expires_at: Math.floor(Date.now()/1000)+3600, expires_in: 3600, token_type: "bearer", user}));
+        const voice = {name: "Maria local", lang: "pt-BR", voiceURI: "local-pt", localService: true};
+        window.__spoken = [];
+        window.__speechCancels = 0;
+        Object.defineProperty(window, "SpeechSynthesisUtterance", {configurable: true, value: class {
+            constructor(text) { this.text = text; }
+        }});
+        Object.defineProperty(window, "speechSynthesis", {configurable: true, value: {
+            getVoices: () => [voice, {name: "Voz remota", lang: "pt-BR", voiceURI: "remote", localService: false}],
+            addEventListener() {},
+            removeEventListener() {},
+            cancel() { window.__speechCancels++; },
+            speak(utterance) { window.__spoken.push({text: utterance.text, voice: utterance.voice?.voiceURI}); },
+        }});
         Object.defineProperty(navigator, "mediaDevices", {configurable: true, value: {getUserMedia: async () => ({getAudioTracks: () => [{readyState: "live"}], getTracks: () => [{stop() {}}]})}});
         class FakeSpeechRecognition {
             lang = "";
@@ -53,11 +66,14 @@ try {
         if (url.pathname.endsWith("/functions/v1/mirian-ai")) {
             const body = request.postDataJSON();
             calls.push(body);
+            if (body.mode === "chat" && body.messages.at(-1).content === "Qual minha próxima cliente?") {
+                return route.fulfill({status: 200, contentType: "application/json; charset=utf-8", headers: {"Access-Control-Allow-Origin": origin}, body: JSON.stringify({reply: "Conceição Gonçalves — Esmaltação em gel — 18/02/2027 às 11:00", proposals: [], links: []})});
+            }
             if (body.mode === "chat" && body.messages.length === 1) {
-                return route.fulfill({status: 200, contentType: "application/json", headers: {"Access-Control-Allow-Origin": origin}, body: JSON.stringify({reply: "Qual servi�o deseja agendar para Cliente Teste?", proposals: [], links: []})});
+                return route.fulfill({status: 200, contentType: "application/json", headers: {"Access-Control-Allow-Origin": origin}, body: JSON.stringify({reply: "Qual serviço deseja agendar para Cliente Teste?", proposals: [], links: []})});
             }
             if (body.mode === "chat" && body.messages.length === 3) {
-                return route.fulfill({status: 200, contentType: "application/json", headers: {"Access-Control-Allow-Origin": origin}, body: JSON.stringify({reply: "Confira a proposta.", proposals: [{id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", tool_name: "create_appointment", summary: "Cliente Teste - Esmalta��o em gel - 18/02/2027 �s 11:00", expires_at: "2099-01-01T00:00:00Z"}], links: []})});
+                return route.fulfill({status: 200, contentType: "application/json", headers: {"Access-Control-Allow-Origin": origin}, body: JSON.stringify({reply: "Confira a proposta.", proposals: [{id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", tool_name: "create_appointment", summary: "Cliente Teste — Esmaltação em gel — 18/02/2027 às 11:00", expires_at: "2099-01-01T00:00:00Z"}], links: []})});
             }
             throw new Error(`Unexpected Mirian AI request: ${body.mode}/${body.messages?.length}`);
         }
@@ -70,20 +86,29 @@ try {
     await page.goto(`${origin}${bundle.entryPath}`);
     await page.getByRole("button", {name: "Abrir Mirian AI"}).click();
     const input = page.getByRole("textbox", {name: "Comando para Mirian AI"});
-    await input.fill("Agende Cliente Teste dia 18 de fevereiro de 2027 �s 11h.");
+    await input.fill("Agende Cliente Teste dia 18 de fevereiro de 2027 às 11h.");
     await page.getByRole("button", {name: "Enviar"}).click();
-    await page.getByText("Qual servi�o deseja agendar para Cliente Teste?", {exact: true}).waitFor();
+    await page.getByText("Qual serviço deseja agendar para Cliente Teste?").waitFor();
+    assert.equal(await page.getByRole("checkbox", {name: "Respostas por voz"}).isChecked(), false);
+    await page.getByRole("button", {name: "Ouvir resposta"}).click();
+    assert.deepEqual(await page.evaluate(() => window.__spoken), [{text: "Qual serviço deseja agendar para Cliente Teste?", voice: "local-pt"}]);
+    await page.getByRole("button", {name: "Interromper resposta"}).click();
+    await page.getByRole("button", {name: "Ouvir resposta"}).click();
+    assert.equal((await page.evaluate(() => window.__spoken)).length, 2);
+    await page.getByRole("checkbox", {name: "Respostas por voz"}).check();
 
-    await input.fill("Esmalta��o em gel.");
+    await input.fill("Esmaltação em gel.");
     await page.getByRole("button", {name: "Enviar"}).click();
-    await page.getByText("Confira a proposta.", {exact: true}).waitFor();
-    await page.getByText("Cliente Teste - Esmalta��o em gel - 18/02/2027 �s 11:00", {exact: true}).waitFor();
+    await page.getByText("Confira a proposta.").waitFor();
+    assert.deepEqual((await page.evaluate(() => window.__spoken)).at(-1), {text: "Confira a proposta.", voice: "local-pt"});
+    assert.equal(await page.evaluate(() => localStorage.getItem("mirian-ai-auto-speech")), "true");
+    await page.getByText("Cliente Teste — Esmaltação em gel — 18/02/2027 às 11:00", {exact: true}).waitFor();
 
     assert.equal(calls.length, 2);
     assert.deepEqual(calls[1].messages.map(({role, content}) => ({role, content})), [
-        {role: "user", content: "Agende Cliente Teste dia 18 de fevereiro de 2027 �s 11h."},
-        {role: "assistant", content: "Qual servi�o deseja agendar para Cliente Teste?"},
-        {role: "user", content: "Esmalta��o em gel."},
+        {role: "user", content: "Agende Cliente Teste dia 18 de fevereiro de 2027 às 11h."},
+        {role: "assistant", content: "Qual serviço deseja agendar para Cliente Teste?"},
+        {role: "user", content: "Esmaltação em gel."},
     ]);
     assert.equal(calls.some((body) => body.mode === "confirm"), false, "proposal stays unexecuted until an explicit confirmation");
     await page.getByRole("button", {name: "Falar comando"}).click();
@@ -91,9 +116,12 @@ try {
     const voiceConfig = await page.evaluate(() => window.__voiceConfig);
     assert.deepEqual(voiceConfig, {lang: "pt-BR", continuous: true, interimResults: true});
     assert.equal(calls.length, 2, "recognized speech stays editable and is never sent automatically");
-    console.log(JSON.stringify({conversationTurns: calls.length, contextPreserved: true, clarificationAsked: true, proposalNotExecuted: true, voiceSegmentsCombined: true, voiceReviewRequired: true, liveLLM: false, productionWrites: false}));
+    await input.fill("Qual minha próxima cliente?");
+    await page.getByRole("button", {name: "Enviar"}).click();
+    await page.getByText("Conceição Gonçalves — Esmaltação em gel — 18/02/2027 às 11:00").waitFor();
+    assert.equal(calls.at(-1).messages.at(-1).content, "Qual minha próxima cliente?");
+    console.log(JSON.stringify({conversationTurns: calls.length, contextPreserved: true, clarificationAsked: true, proposalNotExecuted: true, voiceSegmentsCombined: true, voiceReviewRequired: true, utf8ReplyPreserved: true, liveLLM: false, productionWrites: false}));
     await context.close();
 } finally {
     await browser.close();
 }
-

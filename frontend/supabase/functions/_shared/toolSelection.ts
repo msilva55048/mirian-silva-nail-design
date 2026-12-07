@@ -12,7 +12,12 @@ const SUPPLEMENTAL_OPERATIONAL_ROOTS =
 const RELATIVE_DATE_ROOTS =
   /\b(hoje|hj|amanh\w*|ontem|semana\w*|mes\w*|prox\w*|primeir\w*|ultim\w*|segu\w*|anterior\w*|passad\w*)\b/;
 const CONTEXTUAL_OPERATIONAL_ROOTS =
-  /\b(?:na verdade|em vez disso|quer dizer|tem alguem.{0,24}\b(?:antes|depois|as|a)\b|qual [a-z]{2,}.{0,60}\b(?:duas?|ambas?|nome)\b|temos duas com esse nome)\b/;
+  /\b(?:na verdade|em vez disso|quer dizer|entre (?:elas|eles|essas|esses)|tem alguem.{0,24}\b(?:antes|depois|as|a)\b|qual [a-z]{2,}.{0,60}\b(?:duas?|ambas?|nome)\b|temos duas com esse nome)\b/;
+
+const CONTEXTUAL_CLIENT_COUNT =
+  /\bentre (?:elas|essas clientes)\b.{0,60}\bquantas?\b.{0,40}\bsem agendament\w*\b/;
+const CLIENT_COHORT =
+  /\b(client\w*|cadast\w*|novas? clientes|recorrentes?|inativas?|sem atendimento|sem foto|sem anamnese)\b/;
 
 const MUTATION_VERB_ROOTS =
   /\b(agendar|agende|agendo|crie|criar|cria|cadastre|cadastrar|adicionar|adicione|inclua|incluir|marcar|marque|marca|mudar|mude|muda|remarcar|remarque|remarca|alterar|altere|atualizar|atualize|editar|edite|cancelar|cancele|cancela|excluir|exclua|exclui|remover|remova|apagar|apague|bloquear|bloqueie|bloqueia|liberar|libere|libera|trocar|troque|troca|restaurar|restaure|registrar|registre|salvar|salve|enviar|envie|confirmar|confirme)\b|\b(quero|preciso|pode|por favor)\b.{0,36}\b(agendar|agende|agendo|marcar|remarcar|alterar|atualizar|editar|cancelar|excluir|remover|bloquear|liberar|trocar|restaurar|registrar|salvar|enviar|confirmar)\b/;
@@ -42,14 +47,26 @@ export function activeClarificationRequest(
     assistantIndex -= 1;
   }
   if (assistantIndex < 0) return last.content;
-  const assistantText = messages[assistantIndex].content.trim();
-  if (!assistantText.endsWith("?")) return last.content;
 
+  // Carry an immediately preceding client cohort into the common follow-up
+  // "Entre elas, quantas estão sem agendamento?" even when the assistant did
+  // not ask a clarification question. The explicit interpretation keeps the
+  // original cohort filters while making the new segment/count deterministic.
   let priorUserIndex = assistantIndex - 1;
   while (priorUserIndex >= 0 && messages[priorUserIndex].role !== "user") {
     priorUserIndex -= 1;
   }
   const priorUser = messages[priorUserIndex];
+  if (
+    priorUser && CONTEXTUAL_CLIENT_COUNT.test(NORMALIZE(last.content)) &&
+    CLIENT_COHORT.test(NORMALIZE(priorUser.content))
+  ) {
+    return `${priorUser.content}\nSolicitação contextual: ${last.content}\nInterpretação: conte somente as clientes do grupo e dos filtros da solicitação anterior que não têm agendamento futuro; use query_clients com response_focus=count e segment=without_future_appointments, preservando os filtros anteriores.`;
+  }
+
+  const assistantText = messages[assistantIndex].content.trim();
+  if (!assistantText.endsWith("?")) return last.content;
+
   if (!priorUser || !hasOperationalIntent(priorUser.content)) {
     return last.content;
   }
@@ -94,7 +111,7 @@ export function needsAvailabilityDateClarification(message: string) {
 /** A time-only agenda question must ask which date before querying. */
 export function needsScheduleDateClarification(message: string) {
   const normalized = NORMALIZE(message);
-  return /\btem alguem.{0,28}\b(?:antes|depois|as|a)\s+(?:das?\s+)?\d{1,2}\b/
+  return /\btem alguem.{0,28}\b(?:antes|depois|as|a)\s+(?:das?\s+)?(?:\d{1,2}|uma|duas|tres|quatro|cinco|seis|sete|oito|nove|dez|onze|doze)\b/
     .test(
       normalized,
     ) &&
@@ -291,6 +308,12 @@ const INTENTS: Array<{ group: keyof typeof TOOL_GROUPS; pattern: RegExp }> = [
 /** Prunes unrelated schemas for clear intents; ambiguous and composite requests retain the full tool allowlist. */
 export function selectToolNames(message: string, allowedNames: string[]) {
   const normalized = NORMALIZE(message);
+  if (
+    CONTEXTUAL_CLIENT_COUNT.test(normalized) ||
+    /\bsegment=without_future_appointments\b/.test(normalized)
+  ) {
+    return allowedNames.filter((name) => name === "query_clients");
+  }
   const selectedGroups = INTENTS.filter((intent) =>
     intent.pattern.test(normalized)
   ).map((intent) => intent.group);

@@ -18,6 +18,21 @@ function money(cents: unknown) {
     .format(Number(cents ?? 0) / 100).replace(/[\u00a0\u202f]/g, " ");
 }
 
+export function formatNextAppointment(appointment: Record<string, unknown> | null) {
+  if (!appointment) return "Não há próximas clientes.";
+  const name = appointment.client_name;
+  const service = appointment.service_name;
+  const date = appointment.appointment_date;
+  const time = appointment.start_time;
+  if (
+    typeof name !== "string" || !name.trim() ||
+    typeof service !== "string" || !service.trim() ||
+    typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
+    typeof time !== "string" || !/^\d{2}:\d{2}/.test(time)
+  ) return "Não consegui confirmar os dados da próxima cliente.";
+  return `${name} — ${service} — ${formatDate(date)} às ${time.slice(0, 5)}`;
+}
+
 function periodLabel(period: unknown) {
   const labels: Record<string, string> = {
     today: "hoje",
@@ -151,11 +166,10 @@ export function formatConciseVerifiedReadReply(
     const appointment = data.appointment && typeof data.appointment === "object"
       ? data.appointment as Record<string, unknown>
       : null;
-    if (["upcoming", "first", "last"].includes(String(focus))) {
+    if (focus === "upcoming") return formatNextAppointment(appointment);
+    if (focus === "first" || focus === "last") {
       if (!appointment) {
-        return focus === "upcoming"
-          ? "Não há próximas clientes."
-          : "Não há atendimentos nesse período.";
+        return "Não há atendimentos nesse período.";
       }
       return `${
         String(appointment.client_name ?? "Cliente não identificada")
