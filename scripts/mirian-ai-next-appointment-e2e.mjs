@@ -71,4 +71,17 @@ const failureDetails = {
 assert.equal(result.status, 200, `A consulta direta à agenda isolada falhou: ${JSON.stringify(failureDetails)}`);
 assert.match(result.headers.get("content-type") ?? "", /^application\/json;\s*charset=utf-8$/i);
 assert.deepEqual(response, {reply: expected.reply, proposals: [], links: []});
-console.log("A Edge Function encontrou a próxima cliente da agenda isolada e retornou JSON UTF-8.");
+for (let attempt = 2; attempt <= 3; attempt += 1) {
+    const repeated = await fetch(SUPABASE_URL + "/functions/v1/mirian-ai", {
+        method: "POST",
+        headers: {...headers, Authorization: "Bearer " + token},
+        signal: AbortSignal.timeout(30000),
+        body: JSON.stringify({mode: "chat", messages: [{role: "user", content: "Qual minha próxima cliente?"}]}),
+    });
+    const repeatedBytes = await repeated.arrayBuffer();
+    const repeatedText = new TextDecoder("utf-8", {fatal: true}).decode(repeatedBytes);
+    assert.equal(repeated.status, 200, "Consulta autenticada consecutiva falhou na tentativa " + attempt + ".");
+    assert.match(repeated.headers.get("content-type") ?? "", /^application\/json;\s*charset=utf-8$/i);
+    assert.deepEqual(JSON.parse(repeatedText), {reply: expected.reply, proposals: [], links: []});
+}
+console.log("A Edge Function passou três consultas autenticadas consecutivas com JSON UTF-8.");
