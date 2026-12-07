@@ -234,6 +234,29 @@ async function diagnostic() {
     })
     .filter((line) => line.length > 0)
     .slice(-12))];
+  const directReadFailures = combinedText.split(/\r?\n/).flatMap((line) => {
+    const marker = "MIRIAN_AI_CHAT_DIRECT_READ_FAILURE ";
+    const markerIndex = line.indexOf(marker);
+    if (markerIndex < 0) return [];
+    try {
+      const item = JSON.parse(line.slice(markerIndex + marker.length));
+      const safeTool = typeof item.tool === "string" && /^[a-z_]{1,64}$/.test(item.tool)
+        ? item.tool
+        : "unknown";
+      const safeClass = ["command-limit", "database-permission", "database-schema", "read-tool-failure"].includes(item.errorClass)
+        ? item.errorClass
+        : "unknown";
+      const safeCode = typeof item.errorCode === "string" && /^[A-Z0-9_-]{3,12}$/i.test(item.errorCode)
+        ? item.errorCode
+        : null;
+      const safeName = ["Error", "TypeError", "ReferenceError", "RangeError", "SyntaxError", "UnknownError"].includes(item.errorName)
+        ? item.errorName
+        : "UnknownError";
+      return [{tool: safeTool, errorClass: safeClass, errorCode: safeCode, errorName: safeName}];
+    } catch {
+      return [{tool: "unknown", errorClass: "unparseable-safe-marker", errorCode: null, errorName: "UnknownError"}];
+    }
+  });
   const summaryScript = path.join(repoRoot, "scripts/summarize-mirian-ai-edge-log.mjs");
   const summary = spawnSync(process.execPath, [summaryScript, combined], {encoding: "utf8", timeout: 10_000});
   if (summary.status !== 0) throw new Error("Runtime diagnostic summarizer failed.");
@@ -251,6 +274,7 @@ async function diagnostic() {
     readiness,
     runtimeContainers: containers,
     safeRuntimeSamples,
+    directReadFailures,
     safeRuntimeSummary: JSON.parse(summary.stdout),
     rawLogsWrittenUnderRunnerTemp: true,
     inferenceAttempted: false,

@@ -172,6 +172,7 @@ denoTest.test("required simple admin reads use deterministic database plans", ()
     ["Quantos horários tenho disponíveis em dezembro de 2026?", "get_available_times", "count"],
     ["Quantos horarios disponiveis tenho em dezembro de 2026?", "get_available_times", "count"],
     ["Tenho horários bloqueados nesta semana?", "get_schedule", "has_blocks"],
+    ["Tenho algum horário bloqueado esta semana?", "get_schedule", "has_blocks"],
   ] as const;
   for (const [question, name, focus] of cases) {
     const plan = deterministicAdminReadPlan([{ role: "user", content: question }]);

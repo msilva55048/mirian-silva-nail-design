@@ -39,6 +39,8 @@ test("stability diagnostic restarts three Edge processes and runs one rate-safe 
   assert.match(source, /assert\.equal\(initializationResults\.length, 3/);
   assert.match(source, /await stop\(child\);\s*processes\.delete\(child\)/);
   assert.match(source, /failedRequestClasses/);
+  assert.match(source, /directReadFailures/);
+  assert.match(source, /MIRIAN_AI_CHAT_DIRECT_READ_FAILURE/);
   assert.match(source, /referenceQueryFailure/);
   assert.match(source, /initializationResults\.push\(record\)/);
   assert.match(source, /initializationResults,/);
