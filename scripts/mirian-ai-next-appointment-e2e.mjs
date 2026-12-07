@@ -71,7 +71,8 @@ const failureDetails = {
 assert.equal(result.status, 200, `A consulta direta à agenda isolada falhou: ${JSON.stringify(failureDetails)}`);
 assert.match(result.headers.get("content-type") ?? "", /^application\/json;\s*charset=utf-8$/i);
 assert.deepEqual(response, {reply: expected.reply, proposals: [], links: []});
-for (let attempt = 2; attempt <= 3; attempt += 1) {
+for (let attempt = 2; attempt <= 10; attempt += 1) {
+    const requestStarted = performance.now();
     const repeated = await fetch(SUPABASE_URL + "/functions/v1/mirian-ai", {
         method: "POST",
         headers: {...headers, Authorization: "Bearer " + token},
@@ -83,5 +84,6 @@ for (let attempt = 2; attempt <= 3; attempt += 1) {
     assert.equal(repeated.status, 200, "Consulta autenticada consecutiva falhou na tentativa " + attempt + ".");
     assert.match(repeated.headers.get("content-type") ?? "", /^application\/json;\s*charset=utf-8$/i);
     assert.deepEqual(JSON.parse(repeatedText), {reply: expected.reply, proposals: [], links: []});
+    console.log(JSON.stringify({scenarioId: "APPT-NEXT-001", request: attempt, testType: "real-isolated-integration", command: "Qual minha próxima cliente?", expected: expected.reply, obtained: JSON.parse(repeatedText).reply, independentSource: "PostgreSQL 17 SQL over fictitious fixture", httpStatus: repeated.status, latencyMs: Math.round(performance.now() - requestStarted), comparison: "exact-match"}));
 }
-console.log("A Edge Function passou três consultas autenticadas consecutivas com JSON UTF-8.");
+console.log("A Edge Function passou dez consultas autenticadas consecutivas com JSON UTF-8.");
