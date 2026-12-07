@@ -106,8 +106,18 @@ const classify = {
   timeout: /timed out|timeout|deadline/.test(recent),
   malformedInput: /invalid json|unexpected end|json parse/.test(recent),
 };
+const safeEdgeStages = [
+  "MIRIAN_AI_HANDLER_START",
+  "MIRIAN_AI_ADMIN_AUTHORIZED",
+  "MIRIAN_AI_CHAT_START",
+  "MIRIAN_AI_CHAT_PREFLIGHT_COMPLETE",
+  "MIRIAN_AI_NEXT_APPOINTMENT_START",
+  "MIRIAN_AI_NEXT_APPOINTMENT_QUERY_SUCCEEDED",
+  "MIRIAN_AI_NEXT_APPOINTMENT_QUERY_FAILED",
+];
 console.log(JSON.stringify({
   edgeLogPresent: true,
+  edgeStages: safeEdgeStages.filter((stage) => lines.some((line) => line.includes(stage))),
   nextAppointment: {
     started: lines.some((line) => line.includes("MIRIAN_AI_NEXT_APPOINTMENT_START")),
     querySucceeded: lines.some((line) => line.includes("MIRIAN_AI_NEXT_APPOINTMENT_QUERY_SUCCEEDED")),

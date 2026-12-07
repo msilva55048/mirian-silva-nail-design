@@ -3936,9 +3936,11 @@ async function handleChat(
   guard: MirianAiExecutionGuard,
   userEmail?: string | null,
 ) {
+  console.log("MIRIAN_AI_CHAT_START");
   await checkRateLimit(client, userId);
   const privacy = createPrivacyContext();
   await addKnownPrivateValues(privacy, client, isAdmin, userEmail);
+  console.log("MIRIAN_AI_CHAT_PREFLIGHT_COMPLETE");
   const incoming = body.messages;
   const attachments = readAttachmentMetadata(body.attachments);
   if (
@@ -4611,6 +4613,7 @@ Deno.serve(async (request) => {
     | "timed_out" = "failed";
   let diagnosticStage = "handler_start";
   try {
+    console.log("MIRIAN_AI_HANDLER_START");
     const authorization = request.headers.get("Authorization") ?? "";
     const token = authorization.replace(/^Bearer\s+/i, "").trim();
     const supabaseUrl = Deno.env.get("SUPABASE_URL");
@@ -4653,6 +4656,7 @@ Deno.serve(async (request) => {
       );
     }
     const isAdmin = adminData === true;
+    console.log("MIRIAN_AI_ADMIN_AUTHORIZED");
 
     commandClient = client;
     if (body.mode === "cancel") {
