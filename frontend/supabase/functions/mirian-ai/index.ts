@@ -3962,6 +3962,7 @@ async function handleChat(
   });
   const lastUser = [...messages].reverse().find((item) => item.role === "user");
   if (!lastUser) throw new Error("Envie um comando para começar.");
+  console.log("MIRIAN_AI_CHAT_MESSAGES_VALIDATED");
   const requestMessage = activeClarificationRequest(messages);
   const proposals: Array<
     {
@@ -3974,7 +3975,9 @@ async function handleChat(
   > = [];
   const links: Array<{ label: string; url: string }> = [];
 
-  if (isAdmin && asksNextAppointment(lastUser.content)) {
+  const isNextAppointmentQuery = isAdmin && asksNextAppointment(lastUser.content);
+  console.log(isNextAppointmentQuery ? "MIRIAN_AI_NEXT_APPOINTMENT_MATCH" : "MIRIAN_AI_NEXT_APPOINTMENT_NO_MATCH");
+  if (isNextAppointmentQuery) {
     console.log("MIRIAN_AI_NEXT_APPOINTMENT_START");
     guard.reserveTool("list_appointments", { response_focus: "upcoming" });
     let appointment: Awaited<ReturnType<typeof queryNextAppointment>>;
@@ -4747,6 +4750,7 @@ Deno.serve(async (request) => {
       commandStatus = "completed";
       return responseJson(response);
     } catch (error) {
+      console.error("MIRIAN_AI_CHAT_PIPELINE_FAILURE " + JSON.stringify({errorName: error instanceof Error ? error.name : "UnknownError", ...(error instanceof MirianAiExecutionLimitError ? {errorCode: error.code} : {})}));
       const message = error instanceof MirianAiExecutionLimitError
         ? error.message
         : isFreeQuotaError(error)
