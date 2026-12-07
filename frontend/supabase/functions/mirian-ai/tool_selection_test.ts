@@ -169,12 +169,17 @@ denoTest.test("required simple admin reads use deterministic database plans", ()
     ["Quantas clientes tenho hoje?", "list_appointments", "client_count"],
     ["Quantas clientes tenho cadastradas?", "query_clients", "count"],
     ["Quantos horários disponíveis tenho neste mês?", "get_available_times", "count"],
+    ["Quantos horários tenho disponíveis em dezembro de 2026?", "get_available_times", "count"],
+    ["Quantos horarios disponiveis tenho em dezembro de 2026?", "get_available_times", "count"],
     ["Tenho horários bloqueados nesta semana?", "get_schedule", "has_blocks"],
   ] as const;
   for (const [question, name, focus] of cases) {
     const plan = deterministicAdminReadPlan([{ role: "user", content: question }]);
     if (plan?.name !== name || plan.args.response_focus !== focus) {
       throw new Error("Deterministic read plan failed.");
+    }
+    if (question.includes("dezembro de 2026") && (plan.args.date_from !== "2026-12-01" || plan.args.date_to !== "2026-12-31")) {
+      throw new Error("Named-month availability lost its independent calendar boundaries.");
     }
   }
 });
