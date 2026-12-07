@@ -94,6 +94,8 @@ async function diagnostic() {
   let miniStatus = "failed";
   let functionStatus = "not-run";
   let anonymousStatus = 0;
+  let independentAdminCheck = null;
+  let integrationFailure = null;
   let containers = [];
   let failureClass = null;
   let readiness = null;
@@ -113,6 +115,22 @@ async function diagnostic() {
     });
     anonymousStatus = anonymous.status;
     assert.equal(anonymousStatus, 401, "Unauthenticated request must remain rejected.");
+    const login = await fetch(`${apiUrl}/auth/v1/token?grant_type=password`, {
+      method: "POST",
+      headers: {apikey: process.env.SUPABASE_PUBLISHABLE_KEY, "content-type": "application/json; charset=utf-8"},
+      body: JSON.stringify({email: process.env.MIRIAN_AI_TEST_ADMIN_EMAIL, password: process.env.MIRIAN_AI_TEST_ADMIN_PASSWORD}),
+      signal: AbortSignal.timeout(10_000),
+    });
+    assert.equal(login.status, 200, "Fictitious administrator login failed.");
+    const {access_token: adminToken} = await login.json();
+    const adminCheck = await fetch(`${apiUrl}/rest/v1/rpc/is_admin`, {
+      method: "POST",
+      headers: {apikey: process.env.SUPABASE_PUBLISHABLE_KEY, Authorization: `Bearer ${adminToken}`, "content-type": "application/json"},
+      body: "{}",
+      signal: AbortSignal.timeout(10_000),
+    });
+    assert.equal(adminCheck.status, 200, "Independent admin permission query failed.");
+    independentAdminCheck = await adminCheck.json();
     const integration = spawnSync(process.execPath, [path.join(repoRoot, "scripts/mirian-ai-next-appointment-e2e.mjs")], {
       cwd: repoRoot,
       env: process.env,
@@ -122,6 +140,11 @@ async function diagnostic() {
     });
     appendFileSync(runtimeLog, `\n# authenticated_e2e_exit=${integration.status ?? integration.error?.code ?? "unknown"}\n${integration.stdout ?? ""}\n${integration.stderr ?? ""}`);
     functionStatus = integration.status === 0 ? "passed" : "failed";
+    if (integration.status !== 0) {
+      const assertion = `${integration.stdout ?? ""}\n${integration.stderr ?? ""}`.split(/\r?\n/).find((line) => line.includes("AssertionError [ERR_ASSERTION]")) ?? "";
+      const details = assertion.match(/falhou:\s*(\{.*\})/)?.[1];
+      try { integrationFailure = details ? JSON.parse(details) : {assertionPresent: Boolean(assertion)}; } catch { integrationFailure = {assertionPresent: Boolean(assertion)}; }
+    }
     if (functionStatus !== "passed") failureClass = integration.status === null ? "e2e_process_error" : "authenticated_function_request_failed";
     containers = collectRuntimeLogs();
   } catch (error) {
@@ -142,7 +165,7 @@ async function diagnostic() {
     .map((key) => process.env[key])
     .filter((value) => typeof value === "string" && value.length >= 6);
   safeRuntimeSamples = [...new Set(combinedText.split(/\r?\n/)
-    .filter((line) => /error|failed|exception|panic|boot/i.test(line))
+    .filter((line) => /BOOT_ERROR|worker.*(error|boot)|Uncaught|AssertionError|MIRIAN_AI_(?:HANDLER|ADMIN|CHAT|NEXT)|failed to bootstrap/i.test(line))
     .map((line) => {
       let safe = line.replace(/\u001b\[[0-9;]*m/g, "").replace(/^\S+\s+/, "").trim();
       for (const secret of secrets) safe = safe.replaceAll(secret, "[credential]");
@@ -166,6 +189,8 @@ async function diagnostic() {
     minimalRuntime: miniStatus,
     authenticatedFunction: functionStatus,
     anonymousRequestStatus: anonymousStatus,
+    independentAdminCheck,
+    integrationFailure,
     failureClass,
     readiness,
     runtimeContainers: containers,

@@ -4656,7 +4656,7 @@ Deno.serve(async (request) => {
       );
     }
     const isAdmin = adminData === true;
-    console.log("MIRIAN_AI_ADMIN_AUTHORIZED");
+    console.log(isAdmin ? "MIRIAN_AI_ADMIN_AUTHORIZED" : "MIRIAN_AI_ADMIN_NOT_AUTHORIZED");
 
     commandClient = client;
     if (body.mode === "cancel") {
