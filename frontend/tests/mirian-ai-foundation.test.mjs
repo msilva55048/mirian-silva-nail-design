@@ -30,13 +30,13 @@ function nextDateMatching(predicate, startOffset = 1, endOffset = 14) {
   throw new Error("Could not find a future date for this schedule test.");
 }
 
-const nextRegularWeekday = () => nextDateMatching((day, date) => day >= 1 && day <= 5 && !(date >= "2027-01-01" && day === 2));
+const nextRegularWeekday = () => nextDateMatching((day) => day >= 1 && day <= 5 && day !== 2);
 const nextSaturday = () => nextDateMatching((day) => day === 6);
 const nextSunday = () => nextDateMatching((day) => day === 0);
 const next2027Tuesday = () => nextDateMatching((day, date) => day === 2 && date >= "2027-01-01", 1, 3_700);
 const pastSaoPauloDate = () => saoPauloDate(-7);
 
-test("schedule regression fixtures stay ahead of São Paulo time and avoid the Tuesday override", () => {
+test("schedule regression fixtures stay ahead of S�o Paulo time and avoid the Tuesday override", () => {
   const today = saoPauloDate();
   const weekday = nextRegularWeekday();
   const saturday = nextSaturday();
@@ -70,7 +70,7 @@ async function createDatabase() {
   return db;
 }
 
-async function starts(db, date, service = "Esmaltação em gel", duration = 60, excluded = null) {
+async function starts(db, date, service = "Esmalta��o em gel", duration = 60, excluded = null) {
   const result = await db.query(`
     select to_char(start_time, 'HH24:MI') as start_time
     from public.list_admin_available_starts($1::date, $2::text, $3::integer, $4::uuid)
@@ -100,7 +100,7 @@ test("Mirian AI admin schedule RPC respects the Tuesday 2027 schedule through 21
   const db = await createDatabase();
   try {
     const date = next2027Tuesday();
-    const tuesday = await starts(db, date, "Esmaltação em gel", 30);
+    const tuesday = await starts(db, date, "Esmalta��o em gel", 30);
     assert.ok(tuesday.includes("08:30"));
     assert.ok(tuesday.includes("10:30"));
     assert.ok(tuesday.includes("13:30"));
@@ -133,7 +133,7 @@ test("Mirian AI admin schedule RPC respects overrides, appointments and blocks",
     assert.ok(available.includes("14:30"));
     assert.ok(!available.includes("17:00"));
     assert.ok(!available.includes("17:30"));
-    const excludingCurrent = await starts(db, date, "Esmaltação em gel", 60, "22222222-2222-2222-2222-222222222222");
+    const excludingCurrent = await starts(db, date, "Esmalta��o em gel", 60, "22222222-2222-2222-2222-222222222222");
     assert.ok(excludingCurrent.includes("07:00"));
   } finally {
     await db.close();
@@ -168,3 +168,4 @@ test("Mirian AI admin schedule RPC denies non-admin users and past dates", async
     await db.close();
   }
 });
+

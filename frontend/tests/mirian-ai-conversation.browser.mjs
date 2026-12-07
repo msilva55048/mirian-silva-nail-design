@@ -14,6 +14,34 @@ try {
     const context = await browser.newContext({viewport: {width: 1280, height: 800}, serviceWorkers: "block"});
     await context.addInitScript(({storageKey, token, user}) => {
         localStorage.setItem(storageKey, JSON.stringify({access_token: token, refresh_token: "test-only", expires_at: Math.floor(Date.now()/1000)+3600, expires_in: 3600, token_type: "bearer", user}));
+        Object.defineProperty(navigator, "mediaDevices", {configurable: true, value: {getUserMedia: async () => ({getAudioTracks: () => [{readyState: "live"}], getTracks: () => [{stop() {}}]})}});
+        class FakeSpeechRecognition {
+            lang = "";
+            interimResults = false;
+            maxAlternatives = 0;
+            continuous = false;
+            onresult = null;
+            onerror = null;
+            onstart = null;
+            onaudiostart = null;
+            onspeechstart = null;
+            onend = null;
+            start() {
+                window.__voiceConfig = {lang: this.lang, continuous: this.continuous, interimResults: this.interimResults};
+                setTimeout(() => {
+                    this.onstart?.();
+                    this.onaudiostart?.();
+                    this.onspeechstart?.();
+                    this.onresult?.({resultIndex: 0, results: [[{transcript: "Agende Cliente", isFinal: false}]]});
+                    setTimeout(() => {
+                        this.onresult?.({resultIndex: 0, results: [[{transcript: "Agende Cliente Teste", isFinal: true}], [{transcript: "amanha as 11h", isFinal: false}]]});
+                        this.onend?.();
+                    }, 10);
+                }, 0);
+            }
+            stop() { this.onend?.(); }
+        }
+        Object.defineProperty(window, "SpeechRecognition", {configurable: true, value: FakeSpeechRecognition});
     }, {storageKey, token, user});
     const calls = [];
     await context.route("**/*", async (route) => {
@@ -26,10 +54,10 @@ try {
             const body = request.postDataJSON();
             calls.push(body);
             if (body.mode === "chat" && body.messages.length === 1) {
-                return route.fulfill({status: 200, contentType: "application/json", headers: {"Access-Control-Allow-Origin": origin}, body: JSON.stringify({reply: "Qual serviço deseja agendar para Cliente Teste?", proposals: [], links: []})});
+                return route.fulfill({status: 200, contentType: "application/json", headers: {"Access-Control-Allow-Origin": origin}, body: JSON.stringify({reply: "Qual servi�o deseja agendar para Cliente Teste?", proposals: [], links: []})});
             }
             if (body.mode === "chat" && body.messages.length === 3) {
-                return route.fulfill({status: 200, contentType: "application/json", headers: {"Access-Control-Allow-Origin": origin}, body: JSON.stringify({reply: "Confira a proposta.", proposals: [{id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", tool_name: "create_appointment", summary: "Cliente Teste — Esmaltação em gel — 18/02/2027 às 11:00", expires_at: "2099-01-01T00:00:00Z"}], links: []})});
+                return route.fulfill({status: 200, contentType: "application/json", headers: {"Access-Control-Allow-Origin": origin}, body: JSON.stringify({reply: "Confira a proposta.", proposals: [{id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", tool_name: "create_appointment", summary: "Cliente Teste - Esmalta��o em gel - 18/02/2027 �s 11:00", expires_at: "2099-01-01T00:00:00Z"}], links: []})});
             }
             throw new Error(`Unexpected Mirian AI request: ${body.mode}/${body.messages?.length}`);
         }
@@ -42,24 +70,30 @@ try {
     await page.goto(`${origin}${bundle.entryPath}`);
     await page.getByRole("button", {name: "Abrir Mirian AI"}).click();
     const input = page.getByRole("textbox", {name: "Comando para Mirian AI"});
-    await input.fill("Agende Cliente Teste dia 18 de fevereiro de 2027 às 11h.");
+    await input.fill("Agende Cliente Teste dia 18 de fevereiro de 2027 �s 11h.");
     await page.getByRole("button", {name: "Enviar"}).click();
-    await page.getByText("Qual serviço deseja agendar para Cliente Teste?", {exact: true}).waitFor();
+    await page.getByText("Qual servi�o deseja agendar para Cliente Teste?", {exact: true}).waitFor();
 
-    await input.fill("Esmaltação em gel.");
+    await input.fill("Esmalta��o em gel.");
     await page.getByRole("button", {name: "Enviar"}).click();
     await page.getByText("Confira a proposta.", {exact: true}).waitFor();
-    await page.getByText("Cliente Teste — Esmaltação em gel — 18/02/2027 às 11:00", {exact: true}).waitFor();
+    await page.getByText("Cliente Teste - Esmalta��o em gel - 18/02/2027 �s 11:00", {exact: true}).waitFor();
 
     assert.equal(calls.length, 2);
     assert.deepEqual(calls[1].messages.map(({role, content}) => ({role, content})), [
-        {role: "user", content: "Agende Cliente Teste dia 18 de fevereiro de 2027 às 11h."},
-        {role: "assistant", content: "Qual serviço deseja agendar para Cliente Teste?"},
-        {role: "user", content: "Esmaltação em gel."},
+        {role: "user", content: "Agende Cliente Teste dia 18 de fevereiro de 2027 �s 11h."},
+        {role: "assistant", content: "Qual servi�o deseja agendar para Cliente Teste?"},
+        {role: "user", content: "Esmalta��o em gel."},
     ]);
     assert.equal(calls.some((body) => body.mode === "confirm"), false, "proposal stays unexecuted until an explicit confirmation");
-    console.log(JSON.stringify({conversationTurns: calls.length, contextPreserved: true, clarificationAsked: true, proposalNotExecuted: true, liveLLM: false, productionWrites: false}));
+    await page.getByRole("button", {name: "Falar comando"}).click();
+    await page.waitForFunction(() => document.querySelector('[aria-label="Comando para Mirian AI"]')?.value === "Agende Cliente Teste amanha as 11h");
+    const voiceConfig = await page.evaluate(() => window.__voiceConfig);
+    assert.deepEqual(voiceConfig, {lang: "pt-BR", continuous: true, interimResults: true});
+    assert.equal(calls.length, 2, "recognized speech stays editable and is never sent automatically");
+    console.log(JSON.stringify({conversationTurns: calls.length, contextPreserved: true, clarificationAsked: true, proposalNotExecuted: true, voiceSegmentsCombined: true, voiceReviewRequired: true, liveLLM: false, productionWrites: false}));
     await context.close();
 } finally {
     await browser.close();
 }
+

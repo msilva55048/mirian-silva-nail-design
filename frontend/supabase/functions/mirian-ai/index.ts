@@ -4602,6 +4602,7 @@ Deno.serve(async (request) => {
     | "failed"
     | "limited"
     | "timed_out" = "failed";
+  let diagnosticStage = "handler_start";
   try {
     const authorization = request.headers.get("Authorization") ?? "";
     const token = authorization.replace(/^Bearer\s+/i, "").trim();
@@ -4625,6 +4626,7 @@ Deno.serve(async (request) => {
         },
       },
     });
+    diagnosticStage = "supabase_user_authentication";
     const { data: userData, error: authError } = await client.auth.getUser(
       token,
     );
@@ -4635,6 +4637,7 @@ Deno.serve(async (request) => {
       );
     }
     const userId = userData.user.id;
+    diagnosticStage = "admin_authorization";
     const { data: adminData, error: adminError } = await client.rpc("is_admin");
     if (adminError) {
       return responseJson(
@@ -4668,6 +4671,7 @@ Deno.serve(async (request) => {
           : "O comando já havia terminado ou não estava mais ativo.",
       });
     }
+    diagnosticStage = "execution_ledger_reservation";
     const { data: started, error: startError } = await client.rpc(
       "start_mirian_ai_command",
       { p_command_id: requestId },
@@ -4713,7 +4717,9 @@ Deno.serve(async (request) => {
       if (body.mode !== "chat") {
         return responseJson({ error: "Modo de solicitação inválido." }, 400);
       }
+      diagnosticStage = "provider_initialization";
       const provider = createMirianAiProvider(Deno.env);
+      diagnosticStage = "chat_pipeline";
       const response = await handleChat(
         client,
         provider,
@@ -4750,6 +4756,26 @@ Deno.serve(async (request) => {
           : 400,
       );
     }
+  } catch (error) {
+    const rawName = error instanceof Error ? error.name : "";
+    const safeNames = new Set([
+      "Error", "TypeError", "ReferenceError", "RangeError", "SyntaxError",
+      "AggregateError", "DOMException", "AbortError", "TimeoutError",
+      "MirianAiExecutionLimitError",
+    ]);
+    const errorName = safeNames.has(rawName) ? rawName : "UnknownError";
+    const errorCode = error instanceof MirianAiExecutionLimitError
+      ? error.code
+      : undefined;
+    console.error("MIRIAN_AI_HANDLER_FAILURE " + JSON.stringify({
+      stage: diagnosticStage,
+      errorName,
+      ...(errorCode ? { errorCode } : {}),
+    }));
+    return responseJson(
+      { error: "Não foi possível concluir a solicitação. Nenhuma nova tentativa automática foi iniciada." },
+      500,
+    );
   } finally {
     try {
       guard.close();

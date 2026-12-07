@@ -16,6 +16,7 @@ const safeProviderDiagnostics = lines
     try {
       const parsed = JSON.parse(line.slice(marker));
       const safe = {};
+      if (["handler_start", "supabase_user_authentication", "admin_authorization", "execution_ledger_reservation", "provider_initialization", "chat_pipeline"].includes(parsed.stage)) safe.stage = parsed.stage;
       if (Number.isInteger(parsed.httpStatus)) safe.httpStatus = parsed.httpStatus;
       if (Number.isInteger(parsed.cloudflareErrorCode)) safe.cloudflareErrorCode = parsed.cloudflareErrorCode;
       if (["daily_quota", "capacity", "rate_limit", "authentication", "upstream", "request", "communication"].includes(parsed.failureKind)) safe.failureKind = parsed.failureKind;
@@ -36,7 +37,7 @@ const safeRequestFailure = lines
       if (Number.isInteger(parsed.httpStatus)) safe.httpStatus = parsed.httpStatus;
       if (Number.isInteger(parsed.cloudflareErrorCode)) safe.cloudflareErrorCode = parsed.cloudflareErrorCode;
       if (["daily_quota", "capacity", "rate_limit", "authentication", "upstream", "request", "communication"].includes(parsed.failureKind)) safe.failureKind = parsed.failureKind;
-      if (["Error", "TypeError", "ReferenceError", "SyntaxError", "RangeError", "DOMException", "AbortError", "TimeoutError", "NonError"].includes(parsed.errorName)) safe.errorName = parsed.errorName;
+      if (["Error", "TypeError", "ReferenceError", "SyntaxError", "RangeError", "DOMException", "AbortError", "TimeoutError", "NonError", "UnknownError", "AggregateError", "MirianAiExecutionLimitError"].includes(parsed.errorName)) safe.errorName = parsed.errorName;
       if (typeof parsed.executionLimitCode === "string" && /^[a-z0-9_-]{1,48}$/i.test(parsed.executionLimitCode)) safe.executionLimitCode = parsed.executionLimitCode;
       return safe;
     } catch {
