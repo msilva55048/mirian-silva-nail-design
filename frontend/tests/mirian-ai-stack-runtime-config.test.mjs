@@ -31,6 +31,9 @@ test("isolated Supabase stack preserves Edge Runtime Deno import map and lock", 
     }
     const denoConfig = JSON.parse(await readFile(path.join(isolatedRoot, "deno.json"), "utf8"));
     assert.equal(denoConfig.imports["@supabase/supabase-js"], "npm:@supabase/supabase-js@2.110.8");
+    const prerequisite = await readFile(path.join(stackRoot, "supabase/migrations/00000000000001_homolog_admin_prerequisite.sql"), "utf8");
+    assert.match(prerequisite, /admin_hidden_at\s+timestamptz/,
+      "The isolated client_profiles baseline must match the production field used by client visibility queries.");
   } finally {
     await rm(runnerTemp, {recursive: true, force: true});
   }

@@ -64,6 +64,7 @@ create table if not exists public.client_profiles (
   phone_digits text not null default '',
   whatsapp_opt_in boolean not null default false,
   profile_photo_path text,
+  admin_hidden_at timestamptz,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
