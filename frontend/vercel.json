@@ -46,5 +46,5 @@
       "destination": "/index.html"
     }
   ],
-  "ignoreCommand": "test \"$VERCEL_GIT_COMMIT_REF\" = \"homolog/personal-schedule-blocks\""
+  "ignoreCommand": "case \"$VERCEL_GIT_COMMIT_REF\" in homolog/personal-schedule-blocks|homolog/mirian-ai-functional) exit 0;; *) exit 1;; esac"
 }
