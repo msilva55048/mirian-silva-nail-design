@@ -8,14 +8,27 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const reportPath = path.join(root, ".codex-checkpoints", "mirian-ai-priority-matrix.json");
 const phraseForms = [
   (text) => text,
-  (text) => text.endsWith("?") ? `Você pode me dizer ${lowerFirst(text.slice(0, -1))}?` : `Por favor, ${lowerFirst(text)}`,
-  (text) => `Me informe ${lowerFirst(text.replace(/[?!.]$/, ""))}.`,
-  (text) => `Quero saber: ${lowerFirst(text)}`,
+  (text) => text.endsWith("?")
+    ? `Você pode me dizer ${lowerFirst(text.slice(0, -1))}?`
+    : `Você pode ${toInfinitive(text)}?`,
+  (text) => text.endsWith("?")
+    ? `Me informe ${lowerFirst(text.slice(0, -1))}.`
+    : `Por favor, ${lowerFirst(text)}`,
+  (text) => text.endsWith("?")
+    ? `Quero saber ${lowerFirst(text.slice(0, -1))}.`
+    : `Poderia ${toInfinitive(text)}?`,
   (text) => removeAccents(text),
 ];
 
 function lowerFirst(text) { return text ? text[0].toLocaleLowerCase("pt-BR") + text.slice(1) : text; }
 function removeAccents(text) { return text.normalize("NFD").replace(/[\u0300-\u036f]/g, ""); }
+function toInfinitive(text) {
+  const verbs = {Agende:"agendar", Altere:"alterar", Atualize:"atualizar", Cancele:"cancelar", Confira:"conferir", Consulte:"consultar", Exclua:"excluir", Liste:"listar", Mostre:"mostrar", Prepare:"preparar", Pesquise:"pesquisar", Remarque:"remarcar", Remova:"remover", Restaure:"restaurar", Verifique:"verificar"};
+  const match = text.match(/^([\p{L}]+)(\b.*)$/u);
+  if (!match) return lowerFirst(text);
+  const verb = verbs[match[1]];
+  return verb ? verb + match[2] : lowerFirst(text);
+}
 
 const areas = [
   {key:"appointments", id:"APPT", name:"Agendamentos", count:65, operations:[
@@ -100,16 +113,16 @@ const areas = [
   ], variants:["sem notificar clientes", "sem criar agendamento automaticamente", "somente consulta", "em formulação informal", "sem acentos"]},
   {key:"whatsapp", id:"WHATS", name:"WhatsApp", count:20, operations:[
     ["Mensagens pendentes", "Há mensagens de confirmação pendentes?", "get_pending_messages", {}, "Fila/status independente do painel", "mirian-ai-foundation.test.mjs"],
-    ["Preparar confirmação", "Prepare a mensagem de confirmação da cliente fictícia Aurora.", "prepare_whatsapp_message", {kind:"confirmation"}, "Modelo do site e destino fictício; não enviar", "whatsapp.ts"],
-    ["Preparar lembrete", "Prepare o lembrete do atendimento fictício.", "prepare_whatsapp_message", {kind:"reminder"}, "Modelo existente e dados isolados; não enviar", "whatsapp.ts"],
-    ["Destinatário e confirmação", "Confira telefone e mensagem de reagendamento sem enviar.", "prepare_whatsapp_message", {kind:"reschedule"}, "Formato de telefone e UI wa.me; confirmação preservada", "whatsapp.ts"],
+    ["Preparar confirmação", "Prepare a mensagem de confirmação da cliente fictícia Aurora.", "prepare_whatsapp_message", {kind:"confirmation"}, "Modelo do site e destino fictício; não enviar", "whatsapp-message-format.test.mjs"],
+    ["Preparar lembrete", "Prepare o lembrete do atendimento fictício.", "prepare_whatsapp_message", {kind:"reminder"}, "Modelo existente e dados isolados; não enviar", "whatsapp-message-format.test.mjs"],
+    ["Destinatário e confirmação", "Confira telefone e mensagem de reagendamento sem enviar.", "prepare_whatsapp_message", {kind:"reschedule"}, "Formato de telefone e UI wa.me; confirmação preservada", "whatsapp-message-format.test.mjs"],
   ], variants:["não envie a mensagem", "somente prepare para revisão", "com número do fixture", "com confirmação manual posterior", "sem acentos"]},
   {key:"push", id:"PUSH", name:"Web Push", count:25, operations:[
-    ["Configuração e inscrições", "Qual é o estado das inscrições de Web Push?", "get_admin_push_status", {}, "Banco de inscrições e permissões atuais", "notifications-stage2.test.mjs"],
-    ["Notificações pendentes", "Há notificações Web Push pendentes?", "get_admin_push_status", {focus:"pending"}, "Fila de dispatch no banco isolado", "notifications-stage2.test.mjs"],
-    ["Lembretes", "Verifique lembretes de atendimentos sem disparar notificações.", "get_admin_push_status", {focus:"reminders"}, "Fila, janela de envio e deduplicação", "notifications-stage2.test.mjs"],
-    ["Oportunidades", "Quais oportunidades de agendamento estão na fila?", "get_admin_push_status", {focus:"opportunities"}, "Estado persistido de oportunidades fictícias", "notifications-stage2.test.mjs"],
-    ["Falhas e retentativas", "Verifique duplicações e falhas sem reenviar pushes.", "get_admin_push_status", {focus:"delivery_status"}, "Chaves de dedupe, retentativas e erros controlados", "notifications-stage2.test.mjs"],
+    ["Configuração e inscrições", "Qual é o estado das inscrições de Web Push?", "get_admin_push_status", {}, "Banco de inscrições e permissões atuais", "notifications-frontend-stage2.test.mjs"],
+    ["Notificações pendentes", "Há notificações Web Push pendentes?", "get_admin_push_status", {focus:"pending"}, "Fila de dispatch no banco isolado", "notifications-frontend-stage2.test.mjs"],
+    ["Lembretes", "Verifique lembretes de atendimentos sem disparar notificações.", "get_admin_push_status", {focus:"reminders"}, "Fila, janela de envio e deduplicação", "notifications-frontend-stage2.test.mjs"],
+    ["Oportunidades", "Quais oportunidades de agendamento estão na fila?", "get_admin_push_status", {focus:"opportunities"}, "Estado persistido de oportunidades fictícias", "notifications-frontend-stage2.test.mjs"],
+    ["Falhas e retentativas", "Verifique duplicações e falhas sem reenviar pushes.", "get_admin_push_status", {focus:"delivery_status"}, "Chaves de dedupe, retentativas e erros controlados", "notifications-frontend-stage2.test.mjs"],
   ], variants:["sem disparo real", "somente leitura", "considerando deduplicação", "com dispositivo de teste", "sem acentos"]},
   {key:"anamnesis", id:"ANAM", name:"Anamnese", count:20, operations:[
     ["Consultar ficha", "Consulte a anamnese da cliente fictícia Aurora.", "get_client_details", {include_anamnesis:true}, "RLS e autorização admin no fixture", "mirian-ai-knowledge-privacy.test.mjs"],
@@ -226,7 +239,11 @@ export function validateMatrix(matrix) {
   for (const item of matrix) {
     assert.ok(item.command.trim().length > 0, `${item.id}: comando ausente.`);
     assert.ok(item.expected.operation && item.expected.oracle && item.independentReference, `${item.id}: oráculo ausente.`);
-    assert.equal(item.result.status, "pending", `${item.id}: nenhum caso pode ser aprovado sem execução funcional atual.`);
+    assert.ok(["pending", "approved", "failed"].includes(item.result.status), `${item.id}: status de resultado inválido.`);
+    if (item.result.status !== "pending") {
+      assert.ok(item.result.evidence && item.result.comparison, `${item.id}: resultado sem evidência comparável.`);
+    }
+    if (item.result.status === "approved") assert.equal(item.result.comparison, "match", `${item.id}: aprovação exige comparação exata.`);
   }
   return counts;
 }
@@ -261,8 +278,30 @@ async function ingest(matrix, filename) {
 
 async function main() {
   const matrix = buildMatrix();
+  const reset = process.argv.includes("--reset");
+  if (!reset) {
+    try {
+      const previous = JSON.parse(await readFile(reportPath, "utf8"));
+      const previousById = new Map(previous.scenarios.map((item) => [item.id, item]));
+      const stableDefinition = (item) => JSON.stringify({
+        feature:item.feature, operation:item.operation, command:item.command,
+        conversation:item.conversation, expected:item.expected,
+        independentReference:item.independentReference, testType:item.testType,
+        supportingTests:item.supportingTests,
+      });
+      for (const scenario of matrix) {
+        const prior = previousById.get(scenario.id);
+        if (prior && prior.result?.status !== "pending" && stableDefinition(prior) === stableDefinition(scenario)) {
+          scenario.result = prior.result;
+        }
+      }
+    } catch (error) {
+      if (error?.code !== "ENOENT") throw error;
+    }
+  }
   const evidenceIndex = process.argv.indexOf("--ingest");
   if (evidenceIndex >= 0) await ingest(matrix, process.argv[evidenceIndex+1]);
+  validateMatrix(matrix);
   await mkdir(path.dirname(reportPath), {recursive:true});
   await writeFile(reportPath, JSON.stringify({generatedAt:new Date().toISOString(),branch:"homolog/mirian-ai-functional",summary:summarize(matrix),scenarios:matrix},null,2), "utf8");
   console.log(JSON.stringify(summarize(matrix)));

@@ -2,8 +2,10 @@ import assert from "node:assert/strict";
 import {readdir, readFile} from "node:fs/promises";
 import path from "node:path";
 import test from "node:test";
+import {fileURLToPath} from "node:url";
 
-const functionsRoot = path.resolve("supabase/functions");
+const frontendRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const functionsRoot = path.join(frontendRoot, "supabase/functions");
 
 async function sourceFiles(directory) {
   const entries = await readdir(directory, {withFileTypes: true});

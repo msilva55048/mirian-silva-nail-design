@@ -100,69 +100,85 @@ async function diagnostic() {
   let failureClass = null;
   let readiness = null;
   let safeRuntimeSamples = [];
-  const restartResults = [];
+  const initializationResults = [];
   try {
-    let activeChild = serve(runtimeLog);
-    const miniResponse = await waitForProbe(`${apiUrl}/functions/v1/boot-probe`, 200, "GET", activeChild);
-    const miniBody = await miniResponse.json();
-    assert.deepEqual(miniBody, {ok: true, runtime: "supabase-edge-runtime"});
-    miniStatus = "passed";
-    await waitForProbe(`${apiUrl}/functions/v1/mirian-ai`, 200, "OPTIONS", activeChild);
-    const anonymous = await fetch(`${apiUrl}/functions/v1/mirian-ai`, {
-      method: "POST",
-      headers: {"content-type": "application/json"},
-      body: JSON.stringify({mode: "chat"}),
-      signal: AbortSignal.timeout(10_000),
-    });
-    anonymousStatus = anonymous.status;
-    assert.equal(anonymousStatus, 401, "Unauthenticated request must remain rejected.");
-    const login = await fetch(`${apiUrl}/auth/v1/token?grant_type=password`, {
-      method: "POST",
-      headers: {apikey: process.env.SUPABASE_PUBLISHABLE_KEY, "content-type": "application/json; charset=utf-8"},
-      body: JSON.stringify({email: process.env.MIRIAN_AI_TEST_ADMIN_EMAIL, password: process.env.MIRIAN_AI_TEST_ADMIN_PASSWORD}),
-      signal: AbortSignal.timeout(10_000),
-    });
-    assert.equal(login.status, 200, "Fictitious administrator login failed.");
-    const {access_token: adminToken} = await login.json();
-    const adminCheck = await fetch(`${apiUrl}/rest/v1/rpc/is_admin`, {
-      method: "POST",
-      headers: {apikey: process.env.SUPABASE_PUBLISHABLE_KEY, Authorization: `Bearer ${adminToken}`, "content-type": "application/json"},
-      body: "{}",
-      signal: AbortSignal.timeout(10_000),
-    });
-    assert.equal(adminCheck.status, 200, "Independent admin permission query failed.");
-    independentAdminCheck = await adminCheck.json();
-    const integration = spawnSync(process.execPath, [path.join(repoRoot, "scripts/mirian-ai-next-appointment-e2e.mjs")], {
-      cwd: repoRoot,
-      env: process.env,
-      encoding: "utf8",
-      timeout: 35_000,
-      maxBuffer: 2 * 1024 * 1024,
-    });
-    appendFileSync(runtimeLog, `\n# authenticated_e2e_exit=${integration.status ?? integration.error?.code ?? "unknown"}\n${integration.stdout ?? ""}\n${integration.stderr ?? ""}`);
-    functionStatus = integration.status === 0 ? "passed" : "failed";
-    if (integration.status !== 0) {
-      const assertion = `${integration.stdout ?? ""}\n${integration.stderr ?? ""}`.split(/\r?\n/).find((line) => line.includes("AssertionError [ERR_ASSERTION]")) ?? "";
-      const details = assertion.match(/falhou:\s*(\{.*\})/)?.[1];
-      try { integrationFailure = details ? JSON.parse(details) : {assertionPresent: Boolean(assertion)}; } catch { integrationFailure = {assertionPresent: Boolean(assertion)}; }
-    }
-    if (functionStatus !== "passed") failureClass = integration.status === null ? "e2e_process_error" : "authenticated_function_request_failed";
-    if (functionStatus === "passed") {
-      for (let cycle = 2; cycle <= 3; cycle += 1) {
-        await stop(activeChild);
-        processes.delete(activeChild);
-        activeChild = serve(runtimeLog);
-        await waitForProbe(`${apiUrl}/functions/v1/mirian-ai`, 200, "OPTIONS", activeChild);
-        const repeated = spawnSync(process.execPath, [path.join(repoRoot, "scripts/mirian-ai-next-appointment-e2e.mjs")], {
-          cwd: repoRoot, env: process.env, encoding: "utf8", timeout: 120_000, maxBuffer: 2 * 1024 * 1024,
+    for (let initialization = 1; initialization <= 3; initialization += 1) {
+      const child = serve(runtimeLog);
+      const record = {initialization, runtimeProbe: "pending", anonymousStatus: 0, adminAuthorized: false, authenticatedQueries: 0, nextAppointmentQueries: 0, passedQueries: 0, failedQueries: 0, failedRequestClasses: [], status: "failed"};
+      try {
+        const miniResponse = await waitForProbe(`${apiUrl}/functions/v1/boot-probe`, 200, "GET", child);
+        assert.deepEqual(await miniResponse.json(), {ok: true, runtime: "supabase-edge-runtime"});
+        record.runtimeProbe = "passed";
+        miniStatus = "passed";
+        await waitForProbe(`${apiUrl}/functions/v1/mirian-ai`, 200, "OPTIONS", child);
+        const anonymous = await fetch(`${apiUrl}/functions/v1/mirian-ai`, {
+          method: "POST",
+          headers: {"content-type": "application/json"},
+          body: JSON.stringify({mode: "chat"}),
+          signal: AbortSignal.timeout(10_000),
         });
-        appendFileSync(runtimeLog, `\\n# restarted_edge_cycle=${cycle} exit=${repeated.status ?? repeated.error?.code ?? "unknown"}\\n${repeated.stdout ?? ""}\\n${repeated.stderr ?? ""}`);
-        const passed = repeated.status === 0;
-        restartResults.push({initialization: cycle, passed});
-        if (!passed) { functionStatus = "failed"; break; }
+        record.anonymousStatus = anonymous.status;
+        anonymousStatus = anonymous.status;
+        assert.equal(anonymousStatus, 401, "Unauthenticated request must remain rejected.");
+        const login = await fetch(`${apiUrl}/auth/v1/token?grant_type=password`, {
+          method: "POST",
+          headers: {apikey: process.env.SUPABASE_PUBLISHABLE_KEY, "content-type": "application/json; charset=utf-8"},
+          body: JSON.stringify({email: process.env.MIRIAN_AI_TEST_ADMIN_EMAIL, password: process.env.MIRIAN_AI_TEST_ADMIN_PASSWORD}),
+          signal: AbortSignal.timeout(10_000),
+        });
+        assert.equal(login.status, 200, "Fictitious administrator login failed.");
+        const {access_token: adminToken} = await login.json();
+        const adminCheck = await fetch(`${apiUrl}/rest/v1/rpc/is_admin`, {
+          method: "POST",
+          headers: {apikey: process.env.SUPABASE_PUBLISHABLE_KEY, Authorization: `Bearer ${adminToken}`, "content-type": "application/json"},
+          body: "{}",
+          signal: AbortSignal.timeout(10_000),
+        });
+        assert.equal(adminCheck.status, 200, "Independent admin permission query failed.");
+        independentAdminCheck = await adminCheck.json();
+        record.adminAuthorized = independentAdminCheck === true;
+        assert.equal(record.adminAuthorized, true, "Fictitious administrator permission check failed.");
+        const integration = spawnSync(process.execPath, [path.join(repoRoot, "scripts/mirian-ai-next-appointment-e2e.mjs")], {
+          cwd: repoRoot,
+          env: process.env,
+          encoding: "utf8",
+          timeout: 180_000,
+          maxBuffer: 6 * 1024 * 1024,
+        });
+        appendFileSync(runtimeLog, `\n# authenticated_e2e_initialization=${initialization}_exit=${integration.status ?? integration.error?.code ?? "unknown"}\n${integration.stdout ?? ""}\n${integration.stderr ?? ""}`);
+        const resultLine = (integration.stdout ?? "").split(/\r?\n/).findLast((line) => line.includes('"type":"mirian-ai-e2e-summary"'));
+        const result = resultLine ? JSON.parse(resultLine) : null;
+        record.authenticatedQueries = Number(result?.total ?? 0);
+        record.nextAppointmentQueries = Number(result?.requests?.filter((item) => item.scenarioId === "APPT-NEXT-CONSECUTIVE").length ?? 0);
+        record.passedQueries = Number(result?.passed ?? 0);
+        record.failedQueries = Number(result?.failed ?? record.authenticatedQueries);
+        record.latenciesMs = result?.requests?.map(({latencyMs}) => latencyMs) ?? [];
+        record.failedRequestClasses = result?.requests?.filter((item) => item.comparison !== "exact-match")
+          .map(({scenarioId, sequence, httpStatus, comparison, transportError}) => ({scenarioId, sequence, httpStatus, comparison, transportError})) ?? [];
+        const passed = integration.status === 0 && result?.failed === 0 && record.nextAppointmentQueries === 10;
+        record.status = passed ? "passed" : "failed";
+        if (!passed) {
+          functionStatus = "failed";
+          failureClass ??= integration.status === null ? "e2e_process_error" : "authenticated_function_request_failed";
+          integrationFailure = {initialization, processError: integration.error?.code ?? null, total: result?.total ?? 0, passed: result?.passed ?? 0, failed: result?.failed ?? null, failedRequests: record.failedRequestClasses};
+        }
+      } catch (error) {
+        record.failureClass = error instanceof Error && /HTTP 200/.test(error.message) ? "runtime_readiness" : "initialization_error";
+        functionStatus = "failed";
+        failureClass ??= record.failureClass;
+        if (error && typeof error === "object" && "expectedStatus" in error) {
+          readiness = {initialization, expected: error.expectedStatus, last: error.lastStatus};
+        }
+        integrationFailure ??= {initialization, failureClass: record.failureClass};
+      } finally {
+        await stop(child);
+        processes.delete(child);
       }
+      initializationResults.push(record);
+      containers = collectRuntimeLogs();
     }
-    containers = collectRuntimeLogs();
+    assert.equal(initializationResults.length, 3, "Three independent Edge initializations are required.");
+    functionStatus = initializationResults.every((item) => item.status === "passed") ? "passed" : "failed";
   } catch (error) {
     failureClass ??= error instanceof Error && /HTTP 200/.test(error.message) ? "runtime_readiness" : "diagnostic_error";
     if (error && typeof error === "object" && "expectedStatus" in error) {
@@ -204,20 +220,20 @@ async function diagnostic() {
     versions,
     minimalRuntime: miniStatus,
     authenticatedFunction: functionStatus,
+    independentInitializations: initializationResults.length,
+    initializationResults,
     anonymousRequestStatus: anonymousStatus,
     independentAdminCheck,
     integrationFailure,
     failureClass,
     readiness,
     runtimeContainers: containers,
-    edgeInitializations: restartResults.length + 1,
-    restartResults,
     safeRuntimeSamples,
     safeRuntimeSummary: JSON.parse(summary.stdout),
     rawLogsWrittenUnderRunnerTemp: true,
     inferenceAttempted: false,
   }));
-  if (miniStatus !== "passed" || functionStatus !== "passed" || anonymousStatus !== 401 || restartResults.length !== 2 || restartResults.some((item) => !item.passed)) process.exitCode = 1;
+  if (miniStatus !== "passed" || functionStatus !== "passed" || anonymousStatus !== 401 || independentAdminCheck !== true || initializationResults.length !== 3) process.exitCode = 1;
 }
 
 await diagnostic();
