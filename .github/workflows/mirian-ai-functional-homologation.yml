@@ -42,7 +42,7 @@ jobs:
         run: node scripts/cloudflare-workers-ai-preflight.mjs
 
   functional-homologation:
-    if: ${{ github.ref == 'refs/heads/homolog/mirian-ai-functional' && !(github.event_name == 'push' && contains(github.event.head_commit.message, '[preflight-only]')) && (github.event_name != 'workflow_dispatch' || inputs.preflight_only != true) }}
+    if: ${{ github.ref == 'refs/heads/homolog/mirian-ai-functional' && !(github.event_name == 'push' && contains(github.event.head_commit.message, '[preflight-only]')) && !(github.event_name == 'push' && contains(github.event.head_commit.message, '[boot-diagnostic]')) && (github.event_name != 'workflow_dispatch' || inputs.preflight_only != true) }}
     environment:
       name: mirian-ai-functional
     runs-on: ubuntu-latest
@@ -200,6 +200,53 @@ jobs:
           MIRIAN_AI_CLOUDFLARE_API_TOKEN: ${{ secrets.MIRIAN_AI_CLOUDFLARE_API_TOKEN }}
           MIRIAN_AI_CLOUDFLARE_ANALYTICS_TOKEN: ${{ secrets.MIRIAN_AI_CLOUDFLARE_ANALYTICS_TOKEN }}
         run: node scripts/cloudflare-workers-ai-preflight.mjs
+      - name: Stop isolated Supabase services
+        if: always()
+        shell: bash
+        run: |
+          if [ -d "$RUNNER_TEMP/mirian-ai-supabase" ]; then
+            cd "$RUNNER_TEMP/mirian-ai-supabase"
+            supabase stop --no-backup >/dev/null 2>&1 || true
+          fi
+
+
+  edge-boot-diagnostic:
+    if: ${{ github.ref == 'refs/heads/homolog/mirian-ai-functional' && github.event_name == 'push' && contains(github.event.head_commit.message, '[boot-diagnostic]') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.4.0
+      - name: Record isolated runtime versions
+        run: |
+          supabase --version
+          deno --version
+          docker version --format '{{.Server.Version}}'
+      - name: Prepare isolated Supabase migration stack
+        run: node scripts/prepare-mirian-ai-github-stack.mjs "$RUNNER_TEMP/mirian-ai-supabase"
+      - name: Start PostgreSQL 17 and local Supabase services
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP/mirian-ai-supabase"
+          if ! supabase start --exclude studio,logflare,vector,imgproxy,mailpit,storage-api,realtime,supavisor > "$RUNNER_TEMP/supabase-start.log" 2>&1; then
+            node "$GITHUB_WORKSPACE/scripts/summarize-supabase-failure.mjs" "$RUNNER_TEMP/supabase-start.log"
+            exit 1
+          fi
+          supabase status --output env > "$RUNNER_TEMP/supabase-status.env"
+      - name: Seed only fictitious admin and appointment
+        run: node scripts/mirian-ai-github-prepare.mjs "$RUNNER_TEMP/supabase-status.env"
+      - name: Prepare private Edge runtime environment
+        run: node scripts/mirian-ai-write-edge-smoke-env.mjs "$RUNNER_TEMP/supabase-status.env" "$RUNNER_TEMP/mirian-ai-edge-smoke.env"
+      - name: Compare minimal and real function in the same Edge runtime
+        run: node scripts/mirian-ai-runtime-diagnostic.mjs "$RUNNER_TEMP/mirian-ai-supabase" "$RUNNER_TEMP/mirian-ai-edge-smoke.env"
       - name: Stop isolated Supabase services
         if: always()
         shell: bash
