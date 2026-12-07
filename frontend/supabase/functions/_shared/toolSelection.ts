@@ -124,6 +124,13 @@ export function deterministicAdminReadPlan(
   if (/\bquantos?\s+horarios?\b.{0,48}\b(disponiv\w*|livres?)\b.{0,32}\b(mes|mensal)\b/.test(text)) {
     return { name: "get_available_times", args: { response_focus: "count", period: "this_month" } };
   }
+  const namedMonth = inferNamedCalendarMonth(last.content);
+  if (/\bquantos?\s+horarios?\b.{0,48}\b(disponiv\w*|livres?)\b/.test(text) && namedMonth) {
+    return {
+      name: "get_available_times",
+      args: { response_focus: "count", period: "custom", date_from: namedMonth.from, date_to: namedMonth.to },
+    };
+  }
   if (/\bhorarios?\b.{0,32}\bbloquead\w*\b.{0,36}\b(semana|semanal)\b/.test(text)) {
     return { name: "get_schedule", args: { response_focus: "has_blocks", period: "this_week" } };
   }
