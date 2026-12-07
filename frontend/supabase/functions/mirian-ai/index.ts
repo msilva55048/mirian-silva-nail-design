@@ -3981,7 +3981,7 @@ async function handleChat(
   > = [];
   const links: Array<{ label: string; url: string }> = [];
 
-  const isNextAppointmentQuery = isAdmin && Boolean(rawLastUser) && asksNextAppointment(rawLastUser.content);
+  const isNextAppointmentQuery = isAdmin && rawLastUser !== undefined && asksNextAppointment(rawLastUser.content);
   console.log(isNextAppointmentQuery ? "MIRIAN_AI_NEXT_APPOINTMENT_MATCH" : "MIRIAN_AI_NEXT_APPOINTMENT_NO_MATCH");
   if (isNextAppointmentQuery) {
     console.log("MIRIAN_AI_NEXT_APPOINTMENT_START");
