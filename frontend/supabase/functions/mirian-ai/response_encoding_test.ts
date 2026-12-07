@@ -59,9 +59,14 @@ for (const [category, expected] of responses) {
 }
 
 Deno.test("repara Windows-1252, mantém quebras e pontuação e protege valores estruturados", async () => {
+  const expectedReply = "Cliente Fictícia Aurora — Esmaltação\nàs 10:00";
+  const corruptReply = Array.from(
+    new TextEncoder().encode(expectedReply.replace("\n", "\\n")),
+    (byte) => String.fromCharCode(byte),
+  ).join("");
   const response = aiJsonResponse(
     {
-      reply: "ðŸŽ‰ ConceiÃ§Ã£o â€” EsmaltaÃ§Ã£o\\nàs 10:00",
+      reply: corruptReply,
       proposals: [{ id: "xyz", summary: "✓ Opera\\u00e7\\u00e3o concluída." }],
       links: [{
         label: "Confirmação ✓",
@@ -72,7 +77,7 @@ Deno.test("repara Windows-1252, mantém quebras e pontuação e protege valores 
     {},
   );
   equal(await readUtf8Json(response), {
-    reply: "Cliente Fictícia Aurora — Esmaltação\nàs 10:00",
+    reply: expectedReply,
     proposals: [{ id: "xyz", summary: "Operação concluída." }],
     links: [{ label: "Confirmação", url: "https://example.invalid/?q=a%20b" }],
   });
