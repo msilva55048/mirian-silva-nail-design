@@ -106,6 +106,16 @@ const classify = {
   timeout: /timed out|timeout|deadline/.test(recent),
   malformedInput: /invalid json|unexpected end|json parse/.test(recent),
 };
+const errorCategories = {
+  moduleResolution: (recent.match(/module not found|failed to resolve|could not resolve|cannot find module|unknown scheme/gi) ?? []).length,
+  typescriptCompilation: (recent.match(/syntaxerror|type error|cannot find name|not assignable|expected .*token/gi) ?? []).length,
+  runtimeTypeError: (recent.match(/typeerror|referenceerror|rangeerror|domexception/gi) ?? []).length,
+  missingEnvironment: (recent.match(/environment variable.{0,40}(missing|not set)|missing.{0,40}environment|supabase_[a-z_]+.{0,30}(undefined|missing)/gi) ?? []).length,
+  permission: (recent.match(/permission denied|operation not permitted|unauthorized|forbidden/gi) ?? []).length,
+  unsupportedApi: (recent.match(/not implemented|unsupported.{0,30}(api|method)|is not a function/gi) ?? []).length,
+  workerLifecycle: (recent.match(/worker.{0,30}(boot|failed|terminated|crashed)|boot_error/gi) ?? []).length,
+  portOrNetwork: (recent.match(/address already in use|port.{0,20}already in use|listen.{0,20}failed|econnrefused|enotfound/gi) ?? []).length,
+};
 const safeEdgeStages = [
   "MIRIAN_AI_HANDLER_START",
   "MIRIAN_AI_ADMIN_AUTHORIZED",
@@ -118,6 +128,7 @@ const safeEdgeStages = [
 console.log(JSON.stringify({
   edgeLogPresent: true,
   edgeStages: safeEdgeStages.filter((stage) => lines.some((line) => line.includes(stage))),
+  errorCategories,
   nextAppointment: {
     started: lines.some((line) => line.includes("MIRIAN_AI_NEXT_APPOINTMENT_START")),
     querySucceeded: lines.some((line) => line.includes("MIRIAN_AI_NEXT_APPOINTMENT_QUERY_SUCCEEDED")),

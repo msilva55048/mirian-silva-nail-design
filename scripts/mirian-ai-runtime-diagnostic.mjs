@@ -48,10 +48,10 @@ function stop(child) {
     new Promise((resolve) => setTimeout(() => { child.kill("SIGKILL"); resolve(); }, 3_000)),
   ]);
 }
-function serve(name, logPath) {
-  appendFileSync(logPath, `\n# serving=${name}\n`);
+function serve(logPath) {
+  appendFileSync(logPath, "\n# serving=all-functions\n");
   const logFd = openSync(logPath, "a", 0o600);
-  const child = spawn("supabase", ["functions", "serve", name, "--no-verify-jwt", "--env-file", envFile, "--debug"], {
+  const child = spawn("supabase", ["functions", "serve", "--no-verify-jwt", "--env-file", envFile, "--debug"], {
     cwd: stackRoot,
     stdio: ["ignore", logFd, logFd],
     windowsHide: true,
@@ -94,16 +94,11 @@ async function diagnostic() {
   let containers = [];
   let failureClass = null;
   try {
-    let child = serve("boot-probe", runtimeLog);
+    const child = serve(runtimeLog);
     const miniResponse = await waitForProbe(`${apiUrl}/functions/v1/boot-probe`, 200, "GET", child);
     const miniBody = await miniResponse.json();
     assert.deepEqual(miniBody, {ok: true, runtime: "supabase-edge-runtime"});
     miniStatus = "passed";
-    await stop(child);
-    processes.delete(child);
-    containers = collectRuntimeLogs();
-
-    child = serve("mirian-ai", runtimeLog);
     await waitForProbe(`${apiUrl}/functions/v1/mirian-ai`, 200, "OPTIONS", child);
     const anonymous = await fetch(`${apiUrl}/functions/v1/mirian-ai`, {
       method: "POST",
