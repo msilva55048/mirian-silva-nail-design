@@ -133,21 +133,21 @@ export default function MirianAIAssistant({initiallyVisible = false}: {initially
       const response = functionError.context instanceof Response ? functionError.context : null;
       const status = response?.status;
       const statusMessage = status === 401
-        ? "Sua sessao administrativa expirou. Entre novamente e tente de novo."
+        ? "Sua sessão administrativa expirou. Entre novamente e tente de novo."
         : status === 403
-        ? "Sua conta nao tem autorizacao para usar a Mirian AI."
+        ? "Sua conta não tem autorização para usar a Mirian AI."
         : status === 429
-        ? "O limite de uso da Mirian AI foi atingido ou ja existe um comando em andamento. Aguarde antes de tentar novamente."
+        ? "O limite de uso da Mirian AI foi atingido ou já existe um comando em andamento. Aguarde antes de tentar novamente."
         : status === 408 || status === 504
         ? "A consulta excedeu o tempo limite. Confira o resultado antes de repetir o comando."
         : typeof status === "number" && status >= 500
-        ? "A Mirian AI esta temporariamente indisponivel por uma falha interna. Nenhuma resposta foi confirmada."
+        ? "A Mirian AI esta temporariamente indisponível por uma falha interna. Nenhuma resposta foi confirmada."
         : functionError.name === "FunctionsFetchError"
-        ? "Falha de conexao com a Mirian AI. O navegador nao recebeu uma resposta valida da funcao; confira a rede e o acesso CORS."
+        ? "Falha de conexão com a Mirian AI. O navegador não recebeu uma resposta válida da função; confira a rede e o acesso CORS."
         : functionError.name === "FunctionsRelayError"
-        ? "O servico de funcoes do Supabase esta temporariamente indisponivel. Tente novamente mais tarde."
+        ? "O serviço de funcoes do Supabase esta temporariamente indisponível. Tente novamente mais tarde."
         : null;
-      throw new Error(detail || statusMessage || "Nao foi possivel concluir a solicitacao. Nenhuma resposta funcional foi recebida.");
+      throw new Error(detail || statusMessage || "Nao foi possivel concluir a solicitação. Nenhuma resposta funcional foi recebida.");
     }
     const response = data as AssistantResponse;
     if (response.error) throw new Error(response.error);
@@ -444,7 +444,7 @@ export default function MirianAIAssistant({initiallyVisible = false}: {initially
             <label>Voz <select value={selectedVoice} onChange={(event) => { setSelectedVoice(event.target.value); localStorage.setItem("mirian-ai-speech-voice", event.target.value); }}><option value="">Automática</option>{voices.map((voice) => <option value={voice.voiceURI} key={voice.voiceURI}>{voice.name}</option>)}</select></label>
           </div>}
           <div className="mirian-ai-controls">
-            <button type="button" className="mirian-ai-secondary" onClick={() => void startVoiceInput()} disabled={busy || voicePhase !== "idle"} aria-label="Falar comando">{listening ? "Ouvindo…" : "🎙 Falar"}</button>
+            <button type="button" className="mirian-ai-secondary" onClick={() => void startVoiceInput()} disabled={busy || voicePhase !== "idle"} aria-label="Falar comando">{listening ? "Ouvindo…" : "Falar"}</button>
             {voicePhase !== "idle" && voicePhase !== "checking" && <button type="button" className="mirian-ai-secondary" onClick={() => recognitionRef.current?.stop()}>Parar</button>}
             <button type="submit" disabled={busy || !draft.trim()}>{busy ? "Aguarde…" : "Enviar"}</button>
           </div>
@@ -452,7 +452,7 @@ export default function MirianAIAssistant({initiallyVisible = false}: {initially
         </form>
       </section>}
       <button type="button" className="mirian-ai-launcher" onClick={() => setVisible((current) => !current)} aria-expanded={visible} aria-label={visible ? "Fechar Mirian AI" : "Abrir Mirian AI"}>
-        {visible ? "×" : "✦"}<span>{visible ? "Fechar" : "Mirian AI"}</span>
+        <span>{visible ? "Fechar" : "Abrir Mirian AI"}</span>
       </button>
     </div>
   );

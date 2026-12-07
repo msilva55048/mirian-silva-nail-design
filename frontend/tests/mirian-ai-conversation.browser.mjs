@@ -67,7 +67,7 @@ try {
             const body = request.postDataJSON();
             calls.push(body);
             if (body.mode === "chat" && body.messages.at(-1).content === "Qual minha próxima cliente?") {
-                return route.fulfill({status: 200, contentType: "application/json; charset=utf-8", headers: {"Access-Control-Allow-Origin": origin}, body: JSON.stringify({reply: "Conceição Gonçalves — Esmaltação em gel — 18/02/2027 às 11:00", proposals: [], links: []})});
+                return route.fulfill({status: 200, contentType: "application/json; charset=utf-8", headers: {"Access-Control-Allow-Origin": origin}, body: JSON.stringify({reply: "Cliente Fictícia Aurora — Serviço Fictício — 18/02/2027 às 11:00", proposals: [], links: []})});
             }
             if (body.mode === "chat" && body.messages.length === 1) {
                 return route.fulfill({status: 200, contentType: "application/json", headers: {"Access-Control-Allow-Origin": origin}, body: JSON.stringify({reply: "Qual serviço deseja agendar para Cliente Teste?", proposals: [], links: []})});
@@ -118,7 +118,7 @@ try {
     assert.equal(calls.length, 2, "recognized speech stays editable and is never sent automatically");
     await input.fill("Qual minha próxima cliente?");
     await page.getByRole("button", {name: "Enviar"}).click();
-    await page.getByText("Conceição Gonçalves — Esmaltação em gel — 18/02/2027 às 11:00").waitFor();
+    await page.getByText("Cliente Fictícia Aurora — Serviço Fictício — 18/02/2027 às 11:00").waitFor();
     assert.equal(calls.at(-1).messages.at(-1).content, "Qual minha próxima cliente?");
     console.log(JSON.stringify({conversationTurns: calls.length, contextPreserved: true, clarificationAsked: true, proposalNotExecuted: true, voiceSegmentsCombined: true, voiceReviewRequired: true, utf8ReplyPreserved: true, liveLLM: false, productionWrites: false}));
     await context.close();

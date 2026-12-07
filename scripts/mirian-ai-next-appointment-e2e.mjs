@@ -16,7 +16,7 @@ const psql = spawnSync("psql", [
         select json_build_object(
             'server', current_setting('server_encoding'),
             'client', current_setting('client_encoding'),
-            'sample', 'Conceição Gonçalves — Esmaltação em gel',
+            'sample', 'Cliente Fictícia Aurora — Esmaltação em gel',
             'reply', (
                 select client_name || ' — ' || service_name || ' — ' ||
                     to_char(appointment_date, 'DD/MM/YYYY') || ' às ' || left(start_time::text, 5)
@@ -37,7 +37,7 @@ assert.equal(psql.status, 0, "Falha ao ler a agenda do PostgreSQL isolado.");
 const expected = JSON.parse(psql.stdout);
 assert.equal(expected.server, "UTF8");
 assert.equal(expected.client, "UTF8");
-assert.equal(expected.sample, "Conceição Gonçalves — Esmaltação em gel");
+assert.equal(expected.sample, "Cliente Fictícia Aurora — Esmaltação em gel");
 assert.equal(typeof expected.reply, "string", "O cenário precisa de um agendamento fictício futuro.");
 
 const headers = {apikey: SUPABASE_PUBLISHABLE_KEY, "Content-Type": "application/json; charset=utf-8"};
@@ -54,8 +54,20 @@ const result = await fetch(`${SUPABASE_URL}/functions/v1/mirian-ai`, {
     signal: AbortSignal.timeout(30000),
     body: JSON.stringify({mode: "chat", messages: [{role: "user", content: "Qual minha próxima cliente?"}]}),
 });
-assert.equal(result.status, 200, "A consulta direta à agenda isolada falhou.");
+const responseBytes = await result.arrayBuffer();
+const responseText = new TextDecoder("utf-8", {fatal: true}).decode(responseBytes);
+let response;
+try { response = JSON.parse(responseText); } catch { response = null; }
+const failureDetails = {
+    status: result.status,
+    contentType: result.headers.get("content-type"),
+    bodyBytes: responseBytes.byteLength,
+    jsonKeys: response && typeof response === "object" ? Object.keys(response).sort() : [],
+    errorCode: typeof response?.code === "string" && /^[a-z0-9_-]{1,48}$/i.test(response.code) ? response.code : null,
+    errorPresent: typeof response?.error === "string",
+    replyPresent: typeof response?.reply === "string",
+};
+assert.equal(result.status, 200, `A consulta direta à agenda isolada falhou: ${JSON.stringify(failureDetails)}`);
 assert.match(result.headers.get("content-type") ?? "", /^application\/json;\s*charset=utf-8$/i);
-const response = JSON.parse(new TextDecoder("utf-8", {fatal: true}).decode(await result.arrayBuffer()));
 assert.deepEqual(response, {reply: expected.reply, proposals: [], links: []});
 console.log("A Edge Function encontrou a próxima cliente da agenda isolada e retornou JSON UTF-8.");

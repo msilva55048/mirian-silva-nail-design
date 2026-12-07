@@ -43,6 +43,7 @@ import {
 } from "../_shared/privacy.ts";
 import {
   activeClarificationRequest,
+  contextualClientCountArgs,
   dateScopedReadTools,
   hasOperationalIntent,
   isExplicitMutationRequest,
@@ -3985,6 +3986,31 @@ async function handleChat(
     await writeAudit(client, requestId, userId, "tool", "list_appointments", "succeeded");
     await writeAudit(client, requestId, userId, "chat", null, "succeeded");
     return { reply: formatNextAppointment(appointment), proposals, links };
+  }
+
+  const contextualClientArgs = isAdmin
+    ? contextualClientCountArgs(messages)
+    : null;
+  if (contextualClientArgs) {
+    const args = contextualClientArgs as ToolArgs;
+    guard.reserveTool("query_clients", args);
+    try {
+      await reserveExecutionBudget(client, guard, "tool", 0);
+      const result = await queryClients(client, args);
+      guard.assertActive();
+      await writeAudit(client, requestId, userId, "tool", "query_clients", "succeeded");
+      await writeAudit(client, requestId, userId, "chat", null, "succeeded");
+      return {
+        reply: formatConciseVerifiedReadReply("query_clients", args, result) ??
+          "Não consegui confirmar essa contagem.",
+        proposals,
+        links,
+      };
+    } catch (error) {
+      guard.assertActive();
+      await writeAudit(client, requestId, userId, "tool", "query_clients", "failed");
+      throw error;
+    }
   }
 
   if (needsAvailabilityDateClarification(requestMessage)) {

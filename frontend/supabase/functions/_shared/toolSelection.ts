@@ -1,4 +1,4 @@
-import { hasNamedCalendarMonth } from "./timePeriod.ts";
+import { hasNamedCalendarMonth, inferNamedCalendarMonth } from "./timePeriod.ts";
 
 const NORMALIZE = (value: string) =>
   value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase(
@@ -71,6 +71,33 @@ export function activeClarificationRequest(
     return last.content;
   }
   return `${priorUser.content}\n${last.content}`;
+}
+
+/** Deterministic read plan for a count over a recently requested new-client cohort. */
+export function contextualClientCountArgs(
+  messages: Array<{ role: string; content: string }>,
+  now = new Date(),
+) {
+  const lastIndex = messages.length - 1;
+  const last = messages[lastIndex];
+  if (!last || last.role !== "user" || !CONTEXTUAL_CLIENT_COUNT.test(NORMALIZE(last.content))) {
+    return null;
+  }
+  let priorIndex = lastIndex - 1;
+  while (priorIndex >= 0 && messages[priorIndex].role !== "user") priorIndex -= 1;
+  const prior = messages[priorIndex];
+  if (!prior || !/\b(client\w*|cadast\w*)\b/.test(NORMALIZE(prior.content))) return null;
+  const cohort = NORMALIZE(prior.content);
+  if (!/\bnov\w*\b/.test(cohort)) return null;
+  const period = inferNamedCalendarMonth(prior.content, now);
+  if (!period) return null;
+  return {
+    response_focus: "count",
+    segment: "without_future_appointments",
+    registered_period: "custom",
+    registered_from: period.from,
+    registered_to: period.to,
+  };
 }
 
 export function isExplicitMutationRequest(message: string) {

@@ -6,21 +6,21 @@ import {
 } from "../_shared/responseEncoding.ts";
 
 const responses = [
-  ["agenda", "Conceição — Esmaltação em gel — 08/12/2026 às 10:00"],
+  ["agenda", "Cliente Fictícia Aurora — Esmaltação em gel — 08/12/2026 às 10:00"],
   ["disponibilidade", "Há horários disponíveis amanhã."],
-  ["cadastros", "Conceição Gonçalves"],
+  ["cadastros", "Cliente Fictícia Aurora"],
   ["contagem", "3 clientes cadastradas até março."],
-  ["histórico", "Último atendimento de Conceição em março."],
+  ["histórico", "Último atendimento de Cliente Fictícia Aurora em março."],
   ["financeiro", "R$ 1.759,00 em serviços concluídos."],
   ["bloqueios", "Manutenção das 13:00 às 15:00."],
   ["serviços", "Esmaltação em gel com proteção."],
-  ["lista de espera", "João entrou na lista de espera para março."],
-  ["mensagens", "Confirmação pendente para Conceição."],
+  ["lista de espera", "Cliente Fictícia Bela entrou na lista de espera para março."],
+  ["mensagens", "Confirmação pendente para Cliente Fictícia Aurora."],
   ["Web Push", "Uma inscrição inválida."],
   ["anamnese", "Alergia à solução de limpeza."],
-  ["foto de perfil", "Foto de Conceição atualizada."],
+  ["foto de perfil", "Foto de Cliente Fictícia Aurora atualizada."],
   ["fotos das unhas", "Última foto da manutenção."],
-  ["perfil", "O telefone de Conceição foi atualizado."],
+  ["perfil", "O telefone de Cliente Fictícia Aurora foi atualizado."],
   ["indicações", "Indicação com desconto de 30%."],
   ["consumo", "Consumo diário dentro da franquia."],
   ["conhecimento", "A confirmação está documentada na seção de agendamentos."],
@@ -72,7 +72,7 @@ Deno.test("repara Windows-1252, mantém quebras e pontuação e protege valores 
     {},
   );
   equal(await readUtf8Json(response), {
-    reply: "Conceição — Esmaltação\nàs 10:00",
+    reply: "Cliente Fictícia Aurora — Esmaltação\nàs 10:00",
     proposals: [{ id: "xyz", summary: "Operação concluída." }],
     links: [{ label: "Confirmação", url: "https://example.invalid/?q=a%20b" }],
   });

@@ -132,6 +132,9 @@ jobs:
         run: node scripts/mirian-ai-edge-auth-smoke.mjs
       - name: Verify next appointment and UTF-8 against isolated Supabase
         run: node scripts/mirian-ai-next-appointment-e2e.mjs
+      - name: Classify isolated Edge smoke diagnostics
+        if: failure()
+        run: node scripts/summarize-mirian-ai-edge-log.mjs "$RUNNER_TEMP/mirian-ai-edge-smoke.log"
       - name: Stop isolated Edge smoke runtime
         if: always()
         shell: bash

@@ -1,5 +1,6 @@
 import {
   activeClarificationRequest,
+  contextualClientCountArgs,
   hasOperationalIntent,
   isExplicitMutationRequest,
   selectToolNames,
@@ -71,6 +72,20 @@ denoTest.test("contextual client count retains its cohort and selects the missin
   if (!selected.includes("query_clients") || selected.includes("list_appointments")) {
     throw new Error("A consulta contextual não foi direcionada à consulta de clientes.");
   }
+  const args = contextualClientCountArgs([
+    { role: "user", content: "Liste as clientes novas cadastradas em novembro." },
+    { role: "assistant", content: "Ana e Bia." },
+    { role: "user", content: "Entre elas, quantas estão sem agendamento?" },
+  ], new Date("2026-12-07T12:00:00-03:00"));
+  if (JSON.stringify(args) !== JSON.stringify({
+    response_focus: "count",
+    segment: "without_future_appointments",
+    registered_period: "custom",
+    registered_from: "2026-11-01",
+    registered_to: "2026-11-30",
+  })) {
+    throw new Error("A consulta contextual não resolveu os argumentos determinísticos do período e da coorte.");
+  }
 });
 
 denoTest.test("contextual client cohort is not carried across a change of subject", () => {
@@ -83,6 +98,15 @@ denoTest.test("contextual client cohort is not carried across a change of subjec
   ]);
   if (request.includes("cadastradas em novembro")) {
     throw new Error("Uma mudança de assunto reutilizou um grupo antigo indevidamente.");
+  }
+  if (contextualClientCountArgs([
+    { role: "user", content: "Liste as clientes novas cadastradas em novembro." },
+    { role: "assistant", content: "Ana e Bia." },
+    { role: "user", content: "Quais serviços estão ativos?" },
+    { role: "assistant", content: "Esmaltação e manutenção." },
+    { role: "user", content: "Entre elas, quantas estão sem agendamento?" },
+  ], new Date("2026-12-07T12:00:00-03:00")) !== null) {
+    throw new Error("Uma mudança de assunto produziu uma consulta determinística sobre o grupo anterior.");
   }
 });
 

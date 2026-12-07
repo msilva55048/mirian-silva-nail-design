@@ -16,7 +16,7 @@ function equal(actual: unknown, expected: unknown) {
 }
 
 const row = {
-  client_name: "Conceição Gonçalves",
+  client_name: "Cliente Fictícia Aurora",
   service_name: "Esmaltação em gel",
   appointment_date: "2026-12-08",
   start_time: "10:00:00",
@@ -79,7 +79,7 @@ Deno.test("consulta usa o relógio de São Paulo, status ativos, ordenação e n
   equal(query.get("appointment_date"), null);
   equal(
     formatNextAppointment(result),
-    "Conceição Gonçalves — Esmaltação em gel — 08/12/2026 às 10:00",
+    "Cliente Fictícia Aurora — Esmaltação em gel — 08/12/2026 às 10:00",
   );
 });
 
@@ -88,7 +88,7 @@ Deno.test("período explícito e filtros de cliente, serviço e status valem par
   const now = new Date("2026-12-08T03:00:00.000Z");
   const result = await queryNextAppointment(client, {
     period: { from: "2026-12-08", to: "2026-12-09" },
-    clientQuery: "Conceição",
+    clientQuery: "Cliente Fictícia",
     service: "Esmaltação",
     status: "confirmed",
   }, now);
@@ -96,7 +96,7 @@ Deno.test("período explícito e filtros de cliente, serviço e status valem par
   equal(query.getAll("appointment_date"), ["gte.2026-12-08", "lte.2026-12-09"]);
   equal(query.getAll("status"), ["in.(pending,confirmed)", "eq.confirmed"]);
   equal(query.getAll("or"), [
-    "(client_name.ilike.%Conceição%,client_phone.ilike.%Conceição%)",
+    "(client_name.ilike.%Cliente Fictícia%,client_phone.ilike.%Cliente Fictícia%)",
     "(appointment_date.gt.2026-12-08,and(appointment_date.eq.2026-12-08,start_time.gte.00:00:00.000))",
   ]);
   equal(query.get("service_name"), "ilike.%Esmaltação%");
