@@ -108,6 +108,11 @@ const classify = {
 };
 console.log(JSON.stringify({
   edgeLogPresent: true,
+  nextAppointment: {
+    started: lines.some((line) => line.includes("MIRIAN_AI_NEXT_APPOINTMENT_START")),
+    querySucceeded: lines.some((line) => line.includes("MIRIAN_AI_NEXT_APPOINTMENT_QUERY_SUCCEEDED")),
+    queryFailed: lines.some((line) => line.includes("MIRIAN_AI_NEXT_APPOINTMENT_QUERY_FAILED ")),
+  },
   errorLineCount: errorLines.length,
   signals: classify,
   providerFailure: safeProviderDiagnostics.at(-1) ?? null,

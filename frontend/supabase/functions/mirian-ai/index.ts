@@ -3973,11 +3973,14 @@ async function handleChat(
   const links: Array<{ label: string; url: string }> = [];
 
   if (isAdmin && asksNextAppointment(lastUser.content)) {
+    console.log("MIRIAN_AI_NEXT_APPOINTMENT_START");
     guard.reserveTool("list_appointments", { response_focus: "upcoming" });
     let appointment: Awaited<ReturnType<typeof queryNextAppointment>>;
     try {
       appointment = await queryNextAppointment(client, {});
+      console.log("MIRIAN_AI_NEXT_APPOINTMENT_QUERY_SUCCEEDED");
     } catch (error) {
+      console.error("MIRIAN_AI_NEXT_APPOINTMENT_QUERY_FAILED " + JSON.stringify({errorName: error instanceof Error ? error.name : "UnknownError"}));
       guard.assertActive();
       await writeAudit(client, requestId, userId, "tool", "list_appointments", "failed");
       throw error;
