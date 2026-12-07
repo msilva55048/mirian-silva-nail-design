@@ -3947,7 +3947,7 @@ async function handleChat(
     !Array.isArray(incoming) || incoming.length < 1 ||
     incoming.length > MAX_MESSAGES
   ) throw new Error("Histórico de conversa inválido.");
-  const messages: ChatMessage[] = incoming.map((item) => {
+  const rawMessages: ChatMessage[] = incoming.map((item) => {
     const candidate = safeObject(item);
     const role = candidate.role;
     if (
@@ -3958,9 +3958,14 @@ async function handleChat(
     if (!content || content.length > MAX_MESSAGE_LENGTH) {
       throw new Error("Uma mensagem está vazia ou excede o limite permitido.");
     }
-    return { role, content: privacy.maskText(content) };
+    return { role, content };
   });
+  const messages = rawMessages.map((message) => ({
+    ...message,
+    content: privacy.maskText(message.content),
+  }));
   const lastUser = [...messages].reverse().find((item) => item.role === "user");
+  const rawLastUser = [...rawMessages].reverse().find((item) => item.role === "user");
   if (!lastUser) throw new Error("Envie um comando para começar.");
   console.log("MIRIAN_AI_CHAT_MESSAGES_VALIDATED");
   const requestMessage = activeClarificationRequest(messages);
@@ -3975,7 +3980,7 @@ async function handleChat(
   > = [];
   const links: Array<{ label: string; url: string }> = [];
 
-  const isNextAppointmentQuery = isAdmin && asksNextAppointment(lastUser.content);
+  const isNextAppointmentQuery = isAdmin && Boolean(rawLastUser) && asksNextAppointment(rawLastUser.content);
   console.log(isNextAppointmentQuery ? "MIRIAN_AI_NEXT_APPOINTMENT_MATCH" : "MIRIAN_AI_NEXT_APPOINTMENT_NO_MATCH");
   if (isNextAppointmentQuery) {
     console.log("MIRIAN_AI_NEXT_APPOINTMENT_START");
