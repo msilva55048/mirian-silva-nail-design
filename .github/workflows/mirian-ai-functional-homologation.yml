@@ -119,7 +119,7 @@ jobs:
         shell: bash
         run: |
           cd "$RUNNER_TEMP/mirian-ai-supabase"
-          supabase functions serve mirian-ai --no-verify-jwt --env-file "$RUNNER_TEMP/mirian-ai-edge-smoke.env" > "$RUNNER_TEMP/mirian-ai-edge-smoke.log" 2>&1 &
+          supabase functions serve mirian-ai --no-verify-jwt --env-file "$RUNNER_TEMP/mirian-ai-edge-smoke.env" --debug > "$RUNNER_TEMP/mirian-ai-edge-smoke.log" 2>&1 &
           echo $! > "$RUNNER_TEMP/mirian-ai-edge-smoke.pid"
           ready=0
           for attempt in $(seq 1 60); do
