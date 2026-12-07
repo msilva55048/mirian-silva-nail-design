@@ -4044,6 +4044,25 @@ async function handleChat(
         "Não consegui confirmar essa consulta.";
       return { reply: privacy.restoreText(reply), proposals, links: result.links ?? [] };
     } catch (error) {
+      const errorName = error instanceof Error ? error.name : "UnknownError";
+      const rawCode = error && typeof error === "object" && "code" in error
+        ? String((error as { code?: unknown }).code ?? "")
+        : "";
+      const errorCode = /^[A-Z0-9_-]{3,12}$/i.test(rawCode) ? rawCode : undefined;
+      const detail = error instanceof Error ? error.message.toLocaleLowerCase("pt-BR") : "";
+      const errorClass = /limite temporário|limite gratuito/.test(detail)
+        ? "command-limit"
+        : /permission denied|not authorized/.test(detail)
+        ? "database-permission"
+        : /does not exist|schema cache|could not find/.test(detail)
+        ? "database-schema"
+        : "read-tool-failure";
+      console.error("MIRIAN_AI_CHAT_DIRECT_READ_FAILURE " + JSON.stringify({
+        tool: name,
+        errorName,
+        errorClass,
+        ...(errorCode ? { errorCode } : {}),
+      }));
       guard.assertActive();
       await writeAudit(client, requestId, userId, "tool", name, "failed");
       throw error;

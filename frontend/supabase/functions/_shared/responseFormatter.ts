@@ -49,6 +49,21 @@ function periodLabel(period: unknown) {
   return typeof period === "string" ? labels[period] ?? "" : "";
 }
 
+function fullCalendarMonthRangeLabel(args: ToolArgs) {
+  const from = typeof args.date_from === "string" ? args.date_from : "";
+  const to = typeof args.date_to === "string" ? args.date_to : "";
+  const match = /^(\d{4})-(\d{2})-01$/.exec(from);
+  if (!match || !/^\d{4}-\d{2}-\d{2}$/.test(to)) return "";
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const lastDay = new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
+  if (to !== lastDay) return "";
+  return new Intl.DateTimeFormat("pt-BR", {
+    month: "long",
+    timeZone: "America/Sao_Paulo",
+  }).format(new Date(`${from}T12:00:00Z`));
+}
+
 export function formatConciseVerifiedReadReply(
   name: string,
   args: ToolArgs,
@@ -249,7 +264,7 @@ export function formatConciseVerifiedReadReply(
         month: "long",
         timeZone: "America/Sao_Paulo",
       }).format(new Date(`${requestedMonth.from}T12:00:00Z`))
-      : "";
+      : fullCalendarMonthRangeLabel(args);
     const from = typeof data.from === "string" ? formatDate(data.from) : "";
     const to = typeof data.to === "string" ? formatDate(data.to) : "";
     const range = monthLabel

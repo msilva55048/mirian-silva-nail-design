@@ -144,7 +144,8 @@ denoTest.test("monthly availability answers use the complete queried range conci
   const namedMonth = formatConciseVerifiedReadReply("get_available_times", {
     response_focus: "count",
     period: "custom",
-    __request_text: "Quantos horários tenho disponíveis em dezembro?",
+    date_from: "2026-12-01",
+    date_to: "2026-12-31",
   }, {
     from: "2026-12-06",
     to: "2026-12-31",
