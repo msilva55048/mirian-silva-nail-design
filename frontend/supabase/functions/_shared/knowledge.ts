@@ -43,7 +43,7 @@ export function knowledgeQueryForRequest(message: string): string | null {
     return "regras documentadas de financeiro, cadastros e privacidade";
   }
   if (asksForScheduleRule) {
-    return "regras documentadas da grade semanal, hor�rios e expediente";
+    return "regras documentadas da grade semanal, horários e expediente";
   }
   if (
     /\b(agenda|agend\w*|atendiment\w*|horari\w*|disponibil\w*|bloque\w*|feriad\w*|remarc\w*|conflit\w*)\b/
