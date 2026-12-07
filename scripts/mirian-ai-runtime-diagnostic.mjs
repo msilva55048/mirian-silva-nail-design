@@ -100,13 +100,14 @@ async function diagnostic() {
   let failureClass = null;
   let readiness = null;
   let safeRuntimeSamples = [];
+  const restartResults = [];
   try {
-    const child = serve(runtimeLog);
-    const miniResponse = await waitForProbe(`${apiUrl}/functions/v1/boot-probe`, 200, "GET", child);
+    let activeChild = serve(runtimeLog);
+    const miniResponse = await waitForProbe(`${apiUrl}/functions/v1/boot-probe`, 200, "GET", activeChild);
     const miniBody = await miniResponse.json();
     assert.deepEqual(miniBody, {ok: true, runtime: "supabase-edge-runtime"});
     miniStatus = "passed";
-    await waitForProbe(`${apiUrl}/functions/v1/mirian-ai`, 200, "OPTIONS", child);
+    await waitForProbe(`${apiUrl}/functions/v1/mirian-ai`, 200, "OPTIONS", activeChild);
     const anonymous = await fetch(`${apiUrl}/functions/v1/mirian-ai`, {
       method: "POST",
       headers: {"content-type": "application/json"},
@@ -146,6 +147,21 @@ async function diagnostic() {
       try { integrationFailure = details ? JSON.parse(details) : {assertionPresent: Boolean(assertion)}; } catch { integrationFailure = {assertionPresent: Boolean(assertion)}; }
     }
     if (functionStatus !== "passed") failureClass = integration.status === null ? "e2e_process_error" : "authenticated_function_request_failed";
+    if (functionStatus === "passed") {
+      for (let cycle = 2; cycle <= 3; cycle += 1) {
+        await stop(activeChild);
+        processes.delete(activeChild);
+        activeChild = serve(runtimeLog);
+        await waitForProbe(`${apiUrl}/functions/v1/mirian-ai`, 200, "OPTIONS", activeChild);
+        const repeated = spawnSync(process.execPath, [path.join(repoRoot, "scripts/mirian-ai-next-appointment-e2e.mjs")], {
+          cwd: repoRoot, env: process.env, encoding: "utf8", timeout: 120_000, maxBuffer: 2 * 1024 * 1024,
+        });
+        appendFileSync(runtimeLog, `\\n# restarted_edge_cycle=${cycle} exit=${repeated.status ?? repeated.error?.code ?? "unknown"}\\n${repeated.stdout ?? ""}\\n${repeated.stderr ?? ""}`);
+        const passed = repeated.status === 0;
+        restartResults.push({initialization: cycle, passed});
+        if (!passed) { functionStatus = "failed"; break; }
+      }
+    }
     containers = collectRuntimeLogs();
   } catch (error) {
     failureClass ??= error instanceof Error && /HTTP 200/.test(error.message) ? "runtime_readiness" : "diagnostic_error";
@@ -194,12 +210,14 @@ async function diagnostic() {
     failureClass,
     readiness,
     runtimeContainers: containers,
+    edgeInitializations: restartResults.length + 1,
+    restartResults,
     safeRuntimeSamples,
     safeRuntimeSummary: JSON.parse(summary.stdout),
     rawLogsWrittenUnderRunnerTemp: true,
     inferenceAttempted: false,
   }));
-  if (miniStatus !== "passed" || functionStatus !== "passed" || anonymousStatus !== 401) process.exitCode = 1;
+  if (miniStatus !== "passed" || functionStatus !== "passed" || anonymousStatus !== 401 || restartResults.length !== 2 || restartResults.some((item) => !item.passed)) process.exitCode = 1;
 }
 
 await diagnostic();
