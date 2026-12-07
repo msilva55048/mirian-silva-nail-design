@@ -2146,7 +2146,7 @@ async function runReadTool(
         "override_date",
       ).limit(300),
       client.from("business_closures").select(
-        "id,start_date,end_date,reason,closure_type",
+        "id,start_date,end_date,reason",
       ).lte("start_date", to).gte("end_date", from).order("start_date").limit(
         100,
       ),
@@ -2188,7 +2188,7 @@ async function runReadTool(
           reasons: [
             ...foundBlocks.map((item: { reason: string }) => ({ reason: item.reason })),
             ...foundOverrides.map(() => ({ reason: "Horário configurado como indisponível pela administradora." })),
-            ...foundClosures.map((item: { reason: string; closure_type: string }) => ({ reason: item.reason, closure_type: item.closure_type })),
+            ...foundClosures.map((item: { reason: string }) => ({ reason: item.reason })),
             ...foundHolidays.map((item: { holiday_name: string }) => ({ reason: item.holiday_name })),
           ],
         },
