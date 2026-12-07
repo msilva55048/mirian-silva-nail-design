@@ -35,6 +35,7 @@ test("stability diagnostic restarts the isolated Edge process three times and re
   assert.match(source, /assert\.equal\(initializationResults\.length, 3/);
   assert.match(source, /await stop\(child\);\s*processes\.delete\(child\)/);
   assert.match(source, /failedRequestClasses/);
+  assert.match(source, /referenceQueryFailure/);
   assert.match(source, /initializationResults\.push\(record\)/);
   assert.match(source, /initializationResults,/);
 });

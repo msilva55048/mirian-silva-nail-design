@@ -146,6 +146,17 @@ async function diagnostic() {
           maxBuffer: 6 * 1024 * 1024,
         });
         appendFileSync(runtimeLog, `\n# authenticated_e2e_initialization=${initialization}_exit=${integration.status ?? integration.error?.code ?? "unknown"}\n${integration.stdout ?? ""}\n${integration.stderr ?? ""}`);
+        const referenceFailureLine = (integration.stderr ?? "").split(/\r?\n/)
+          .find((line) => line.includes('"type":"mirian-ai-reference-query-failure"'));
+        if (referenceFailureLine) {
+          const referenceFailure = JSON.parse(referenceFailureLine);
+          record.referenceQueryFailure = {
+            queryFailureClass: referenceFailure.queryFailureClass,
+            sqlLine: Number.isInteger(referenceFailure.sqlLine) ? referenceFailure.sqlLine : null,
+            exitStatus: referenceFailure.exitStatus,
+            processErrorCode: referenceFailure.processErrorCode,
+          };
+        }
         const resultLine = (integration.stdout ?? "").split(/\r?\n/).findLast((line) => line.includes('"type":"mirian-ai-e2e-summary"'));
         const result = resultLine ? JSON.parse(resultLine) : null;
         record.authenticatedQueries = Number(result?.total ?? 0);
