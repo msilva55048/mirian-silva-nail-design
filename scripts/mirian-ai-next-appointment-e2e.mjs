@@ -120,6 +120,19 @@ const query = spawnSync("psql", [
     env: {...process.env, PGPASSWORD: decodeURIComponent(database.password), PGCLIENTENCODING: "UTF8"},
     timeout: 45_000,
 });
+if (query.status !== 0) {
+    const diagnostics = `${query.stderr ?? ""}\n${query.error?.code ?? ""}`;
+    const queryFailureClass = /syntax error/i.test(diagnostics) ? "sql-syntax" :
+        /does not exist/i.test(diagnostics) ? "missing-schema-object" :
+        /permission denied|must be owner/i.test(diagnostics) ? "database-permission" :
+        /password authentication|authentication failed/i.test(diagnostics) ? "database-authentication" :
+        /connection refused|could not connect|timeout/i.test(diagnostics) ? "database-connection" :
+        /encoding|invalid byte sequence/i.test(diagnostics) ? "database-encoding" :
+        query.error?.code ? "process-start" : "database-query";
+    const position = Number(diagnostics.match(/(?:POSITION:\s*|LINE\s+)(\d+)/i)?.[1] ?? 0);
+    const sqlLine = position > 0 ? referenceSql.slice(0, position).split("\n").length : null;
+    console.error(JSON.stringify({type:"mirian-ai-reference-query-failure", queryFailureClass, sqlLine, exitStatus:query.status, processErrorCode:query.error?.code ?? null}));
+}
 assert.equal(query.status, 0, "Falha ao consultar as referências independentes do PostgreSQL isolado.");
 const expected = JSON.parse(query.stdout);
 assert.equal(expected.server, "UTF8");

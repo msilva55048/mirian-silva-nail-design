@@ -2,8 +2,9 @@ import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import path from "node:path";
 import test from "node:test";
+import {fileURLToPath} from "node:url";
 
-const repositoryRoot = path.resolve("..");
+const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const e2ePath = path.join(repositoryRoot, "scripts/mirian-ai-next-appointment-e2e.mjs");
 const diagnosticPath = path.join(repositoryRoot, "scripts/mirian-ai-runtime-diagnostic.mjs");
 
@@ -21,6 +22,9 @@ test("stability E2E performs ten sequential authenticated reads without retrying
   assert.match(source, /check\("AVAILABILITY-NAMED-MONTH"/);
   assert.match(source, /check\("BLOCKS-THIS-WEEK"/);
   assert.match(source, /type: "mirian-ai-e2e-summary", total: requests\.length/);
+  assert.match(source, /type:"mirian-ai-reference-query-failure"/);
+  assert.match(source, /queryFailureClass/);
+  assert.doesNotMatch(source, /console\.(?:log|error)\([^\n]*(?:query\.stderr|diagnostics)/);
   assert.match(source, /assert\.equal\(failures\.length, 0/);
 });
 
