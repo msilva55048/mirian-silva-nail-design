@@ -78,7 +78,10 @@ async function waitForProbe(url, expectedStatus, method = "GET", child) {
     } catch { /* Retry while the isolated edge runtime starts. */ }
     await new Promise((resolve) => setTimeout(resolve, 1_000));
   }
-  throw new Error(`Isolated runtime readiness expected HTTP ${expectedStatus}; last status ${lastStatus}.`);
+  const error = new Error(`Isolated runtime readiness expected HTTP ${expectedStatus}; last status ${lastStatus}.`);
+  error.expectedStatus = expectedStatus;
+  error.lastStatus = lastStatus;
+  throw error;
 }
 
 async function diagnostic() {
@@ -93,6 +96,8 @@ async function diagnostic() {
   let anonymousStatus = 0;
   let containers = [];
   let failureClass = null;
+  let readiness = null;
+  let safeRuntimeSamples = [];
   try {
     const child = serve(runtimeLog);
     const miniResponse = await waitForProbe(`${apiUrl}/functions/v1/boot-probe`, 200, "GET", child);
@@ -121,6 +126,9 @@ async function diagnostic() {
     containers = collectRuntimeLogs();
   } catch (error) {
     failureClass ??= error instanceof Error && /HTTP 200/.test(error.message) ? "runtime_readiness" : "diagnostic_error";
+    if (error && typeof error === "object" && "expectedStatus" in error) {
+      readiness = {expected: error.expectedStatus, last: error.lastStatus};
+    }
     appendFileSync(runtimeLog, `\n# diagnostic_failure_class=${failureClass}\n`);
     containers = collectRuntimeLogs();
   } finally {
@@ -128,7 +136,27 @@ async function diagnostic() {
     processes.clear();
   }
   const combined = path.join(runnerTemp, "mirian-ai-runtime-combined.log");
-  writeFileSync(combined, [readFileSync(runtimeLog, "utf8"), readFileSync(dockerLog, "utf8")].join("\n"), {mode: 0o600, flag: "w"});
+  const combinedText = [readFileSync(runtimeLog, "utf8"), readFileSync(dockerLog, "utf8")].join("\n");
+  writeFileSync(combined, combinedText, {mode: 0o600, flag: "w"});
+  const secrets = ["SUPABASE_SERVICE_ROLE_KEY", "SUPABASE_ANON_KEY", "SUPABASE_PUBLISHABLE_KEY", "MIRIAN_AI_TEST_ADMIN_PASSWORD", "MIRIAN_AI_TEST_ADMIN_EMAIL", "SUPABASE_URL", "SUPABASE_DB_URL"]
+    .map((key) => process.env[key])
+    .filter((value) => typeof value === "string" && value.length >= 6);
+  safeRuntimeSamples = [...new Set(combinedText.split(/\r?\n/)
+    .filter((line) => /error|failed|exception|panic|boot/i.test(line))
+    .map((line) => {
+      let safe = line.replace(/\u001b\[[0-9;]*m/g, "").replace(/^\S+\s+/, "").trim();
+      for (const secret of secrets) safe = safe.replaceAll(secret, "[credential]");
+      return safe
+        .replace(/Bearer\s+[^\s,"'}]+/gi, "Bearer [credential]")
+        .replace(/https?:\/\/[^\s,"'}]+/gi, "[url]")
+        .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, "[email]")
+        .replace(/\b\d{8,}\b/g, "[number]")
+        .replace(/Cliente\s+[\p{L} .'-]{2,60}/giu, "[client]")
+        .replace(/\s+/g, " ")
+        .slice(0, 240);
+    })
+    .filter((line) => line.length > 0)
+    .slice(-12))];
   const summaryScript = path.join(repoRoot, "scripts/summarize-mirian-ai-edge-log.mjs");
   const summary = spawnSync(process.execPath, [summaryScript, combined], {encoding: "utf8", timeout: 10_000});
   if (summary.status !== 0) throw new Error("Runtime diagnostic summarizer failed.");
@@ -139,7 +167,9 @@ async function diagnostic() {
     authenticatedFunction: functionStatus,
     anonymousRequestStatus: anonymousStatus,
     failureClass,
+    readiness,
     runtimeContainers: containers,
+    safeRuntimeSamples,
     safeRuntimeSummary: JSON.parse(summary.stdout),
     rawLogsWrittenUnderRunnerTemp: true,
     inferenceAttempted: false,
