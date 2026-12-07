@@ -64,7 +64,7 @@ const failureDetails = {
     bodyBytes: responseBytes.byteLength,
     jsonKeys: response && typeof response === "object" ? Object.keys(response).sort() : [],
     errorCode: typeof response?.code === "string" && /^[a-z0-9_-]{1,48}$/i.test(response.code) ? response.code : null,
-    messageClass: typeof response?.message === "string" ? (/boot|start/i.test(response.message) ? "boot" : /runtime|worker/i.test(response.message) ? "runtime" : "other") : null,
+    messageClass: typeof response?.message === "string" ? (/boot|start/i.test(response.message) ? "boot" : /runtime|worker/i.test(response.message) ? "runtime" : /non-2xx|function returned/i.test(response.message) ? "edge_non_2xx" : /timeout|timed out/i.test(response.message) ? "timeout" : "other") : null,
     errorPresent: typeof response?.error === "string",
     replyPresent: typeof response?.reply === "string",
 };
