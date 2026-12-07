@@ -3,7 +3,7 @@ import test from "node:test";
 import {existsSync} from "node:fs";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
-import {buildMatrix, validateMatrix} from "../../scripts/mirian-ai-priority-matrix.mjs";
+import {assessEvidence, buildMatrix, validateMatrix} from "../../scripts/mirian-ai-priority-matrix.mjs";
 
 test("priority matrix has 600 individually traceable pending scenarios", () => {
   const matrix = buildMatrix();
@@ -14,6 +14,9 @@ test("priority matrix has 600 individually traceable pending scenarios", () => {
   assert.ok(matrix.every((item) => item.result.status === "pending"));
   assert.ok(matrix.every((item) => item.supportingTestsAreNotFunctionalApproval));
   assert.ok(matrix.every((item) => item.expected.operation && item.expected.oracle && item.independentReference));
+  assert.ok(matrix.some((item) => item.testType === "isolated-write-e2e-required"));
+  assert.ok(matrix.some((item) => item.testType === "isolated-security-e2e-required"));
+  assert.ok(matrix.some((item) => item.testType === "real-browser-audio-required"));
   assert.ok(matrix.every((item) => !/\b(me informe|quero saber)\s+(prepare|liste|mostre|consulte|remarque|cancele|agende|altere|exclua|restaure|verifique|confira)\b/i.test(item.command)));
   const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
   const missing = [...new Set(matrix.flatMap((item) => item.supportingTests))]
@@ -21,6 +24,27 @@ test("priority matrix has 600 individually traceable pending scenarios", () => {
       !existsSync(path.join(root, "frontend/supabase/functions/_shared", file)) &&
       !existsSync(path.join(root, "frontend/tests", file)));
   assert.deepEqual(missing, [], "Every mapped supporting test must exist in the repository.");
+});
+
+test("evidence accepts match aliases and expected security rejections", () => {
+  const matrix = buildMatrix();
+  const anonymous = matrix.find((item) => item.id === "SEC-001");
+  const result = assessEvidence(anonymous, {
+    scenarioId: anonymous.id,
+    testType: anonymous.testType,
+    httpStatus: 401,
+    comparison: "exact-match",
+    expected: "401",
+    obtained: "401",
+    evidence: "isolated-security-e2e:anonymous-401",
+    independentReference: "No authenticated principal; isolated endpoint must reject access.",
+  });
+  assert.deepEqual(result, {passed:true, comparison:"match"});
+  assert.equal(assessEvidence(anonymous, {
+    scenarioId: anonymous.id, testType: anonymous.testType, httpStatus: 200,
+    comparison: "exact-match", expected: "401", obtained: "200",
+    evidence: "isolated-security-e2e:anonymous-200", independentReference: "No authenticated principal.",
+  }).passed, false);
 });
 
 test("matrix accepts only traceable approvals and preserves failed cases for retest", () => {

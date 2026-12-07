@@ -119,7 +119,7 @@ jobs:
         shell: bash
         run: |
           cd "$RUNNER_TEMP/mirian-ai-supabase"
-          supabase functions serve mirian-ai --no-verify-jwt --env-file "$RUNNER_TEMP/mirian-ai-edge-smoke.env" --debug > "$RUNNER_TEMP/mirian-ai-edge-smoke.log" 2>&1 &
+          supabase functions serve mirian-ai --no-verify-jwt --env-file "$RUNNER_TEMP/mirian-ai-edge-smoke.env" > "$RUNNER_TEMP/mirian-ai-edge-smoke.log" 2>&1 &
           echo $! > "$RUNNER_TEMP/mirian-ai-edge-smoke.pid"
           ready=0
           for attempt in $(seq 1 60); do
@@ -131,7 +131,19 @@ jobs:
       - name: Verify Edge Function rejects anonymous requests
         run: node scripts/mirian-ai-edge-auth-smoke.mjs
       - name: Verify next appointment and UTF-8 against isolated Supabase
+        env:
+          MIRIAN_AI_EVIDENCE_PATH: ${{ runner.temp }}/mirian-ai-evidence/matrix-results.jsonl
         run: node scripts/mirian-ai-next-appointment-e2e.mjs
+      - name: Persist matrix evidence even when functional checks fail
+        if: always()
+        shell: bash
+        run: |
+          evidence="$RUNNER_TEMP/mirian-ai-evidence/matrix-results.jsonl"
+          if [ -f "$evidence" ]; then
+            node scripts/mirian-ai-priority-matrix.mjs --ingest "$evidence"
+          else
+            node scripts/mirian-ai-priority-matrix.mjs
+          fi
       - name: Classify isolated Edge smoke diagnostics
         if: failure()
         run: node scripts/summarize-mirian-ai-edge-log.mjs "$RUNNER_TEMP/mirian-ai-edge-smoke.log"
@@ -208,7 +220,16 @@ jobs:
             cd "$RUNNER_TEMP/mirian-ai-supabase"
             supabase stop --no-backup >/dev/null 2>&1 || true
           fi
-
+      - name: Upload sanitized homologation evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mirian-ai-homologation-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/mirian-ai-evidence/matrix-results.jsonl
+            .codex-checkpoints/mirian-ai-priority-matrix.json
+          if-no-files-found: warn
+          retention-days: 30
 
   edge-boot-diagnostic:
     if: ${{ github.ref == 'refs/heads/homolog/mirian-ai-functional' && github.event_name == 'push' && contains(github.event.head_commit.message, '[boot-diagnostic]') }}

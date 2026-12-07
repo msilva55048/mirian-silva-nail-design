@@ -4033,10 +4033,12 @@ async function handleChat(
   if (deterministicRead) {
     const { name, args } = deterministicRead;
     console.log("MIRIAN_AI_CHAT_DIRECT_READ " + name);
+    console.log("MIRIAN_AI_CHAT_DIRECT_READ_START " + JSON.stringify({tool: name}));
     guard.reserveTool(name, args);
     try {
       await reserveExecutionBudget(client, guard, "tool", 0);
       const result = await runReadTool(name, args, client, isAdmin, userId, guard.signal);
+      console.log("MIRIAN_AI_CHAT_DIRECT_READ_SUCCEEDED " + JSON.stringify({tool: name}));
       guard.assertActive();
       await writeAudit(client, requestId, userId, "tool", name, "succeeded");
       await writeAudit(client, requestId, userId, "chat", null, "succeeded");

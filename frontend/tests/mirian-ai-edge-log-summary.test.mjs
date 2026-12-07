@@ -22,6 +22,8 @@ test("edge summary extracts Cloudflare status and code without returning raw det
       'MIRIAN_AI_ADMIN_AUTHORIZED',
       'MIRIAN_AI_CHAT_START',
       'MIRIAN_AI_CHAT_PREFLIGHT_COMPLETE',
+      'MIRIAN_AI_CHAT_DIRECT_READ_START {"tool":"get_schedule"}',
+      'MIRIAN_AI_CHAT_DIRECT_READ_FAILURE {"tool":"get_schedule","errorCode":"42703","errorName":"PostgrestError","errorClass":"database-schema","private":"DO_NOT_PRINT_DIRECT_READ_BODY"}',
       'MIRIAN_AI_NEXT_APPOINTMENT_START',
       'MIRIAN_AI_NEXT_APPOINTMENT_QUERY_FAILED {"errorName":"PostgrestError","private":"DO_NOT_PRINT_QUERY_BODY"}',
     ].join("\n"));
@@ -51,15 +53,18 @@ test("edge summary extracts Cloudflare status and code without returning raw det
     });
     assert.deepEqual(summary.cleanupFailure, {stage: "finish_command_rpc"});
     assert.deepEqual(summary.nextAppointment, {started: true, querySucceeded: false, queryFailed: true});
+    assert.deepEqual(summary.directReadFailures, [{tool:"get_schedule",errorCode:"42703",errorName:"PostgrestError",errorClass:"database-schema"}]);
     assert.deepEqual(summary.edgeStages, [
       "MIRIAN_AI_HANDLER_START",
       "MIRIAN_AI_ADMIN_AUTHORIZED",
       "MIRIAN_AI_CHAT_START",
       "MIRIAN_AI_CHAT_PREFLIGHT_COMPLETE",
+      "MIRIAN_AI_CHAT_DIRECT_READ_START",
+      "MIRIAN_AI_CHAT_DIRECT_READ_FAILURE",
       "MIRIAN_AI_NEXT_APPOINTMENT_START",
       "MIRIAN_AI_NEXT_APPOINTMENT_QUERY_FAILED",
     ]);
-    assert.doesNotMatch(result.stdout, /DO_NOT_PRINT_PROVIDER_BODY|DO_NOT_PRINT_DATABASE_BODY|DO_NOT_PRINT_HANDLER_BODY|DO_NOT_PRINT_CLEANUP_BODY|DO_NOT_PRINT_QUERY_BODY/);
+    assert.doesNotMatch(result.stdout, /DO_NOT_PRINT_PROVIDER_BODY|DO_NOT_PRINT_DATABASE_BODY|DO_NOT_PRINT_HANDLER_BODY|DO_NOT_PRINT_CLEANUP_BODY|DO_NOT_PRINT_QUERY_BODY|DO_NOT_PRINT_DIRECT_READ_BODY/);
   } finally {
     await rm(directory, {recursive: true, force: true});
   }

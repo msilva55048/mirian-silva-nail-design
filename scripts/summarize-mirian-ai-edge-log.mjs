@@ -119,12 +119,35 @@ const errorCategories = {
 const safeEdgeStages = [
   "MIRIAN_AI_HANDLER_START",
   "MIRIAN_AI_ADMIN_AUTHORIZED",
+  "MIRIAN_AI_ADMIN_NOT_AUTHORIZED",
   "MIRIAN_AI_CHAT_START",
   "MIRIAN_AI_CHAT_PREFLIGHT_COMPLETE",
+  "MIRIAN_AI_CHAT_DIRECT_READ_START",
+  "MIRIAN_AI_CHAT_DIRECT_READ_FAILURE",
+  "MIRIAN_AI_CHAT_DIRECT_READ_SUCCEEDED",
   "MIRIAN_AI_NEXT_APPOINTMENT_START",
   "MIRIAN_AI_NEXT_APPOINTMENT_QUERY_SUCCEEDED",
   "MIRIAN_AI_NEXT_APPOINTMENT_QUERY_FAILED",
 ];
+const safeDirectReadFailures = lines.flatMap((line) => {
+  const marker = "MIRIAN_AI_CHAT_DIRECT_READ_FAILURE ";
+  const markerIndex = line.indexOf(marker);
+  if (markerIndex < 0) return [];
+  try {
+    const value = JSON.parse(line.slice(markerIndex + marker.length));
+    const code = typeof value.errorCode === "string" && /^[0-9A-Z]{5}$/.test(value.errorCode)
+      ? value.errorCode
+      : null;
+    return [{
+      tool: typeof value.tool === "string" && /^[a-z_]{1,64}$/.test(value.tool) ? value.tool : "unknown",
+      errorCode: code,
+      errorName: ["Error", "TypeError", "PostgrestError", "UnknownError"].includes(value.errorName) ? value.errorName : "UnknownError",
+      errorClass: ["database-schema", "read-tool-failure"].includes(value.errorClass) ? value.errorClass : "read-tool-failure",
+    }];
+  } catch {
+    return [];
+  }
+}).slice(0, 12);
 console.log(JSON.stringify({
   edgeLogPresent: true,
   edgeStages: safeEdgeStages.filter((stage) => lines.some((line) => line.includes(stage))),
@@ -134,6 +157,7 @@ console.log(JSON.stringify({
     querySucceeded: lines.some((line) => line.includes("MIRIAN_AI_NEXT_APPOINTMENT_QUERY_SUCCEEDED")),
     queryFailed: lines.some((line) => line.includes("MIRIAN_AI_NEXT_APPOINTMENT_QUERY_FAILED ")),
   },
+  directReadFailures: safeDirectReadFailures,
   errorLineCount: errorLines.length,
   signals: classify,
   providerFailure: safeProviderDiagnostics.at(-1) ?? null,

@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import {appendFileSync, mkdirSync} from "node:fs";
+import path from "node:path";
 import {spawnSync} from "node:child_process";
 
 const {SUPABASE_URL, SUPABASE_DB_URL, SUPABASE_PUBLISHABLE_KEY,
@@ -200,6 +202,23 @@ async function check(scenarioId, command, expectedReply, independentSource, mess
     }
     requests.push(record);
     console.log(JSON.stringify({type: "mirian-ai-e2e-request", ...record}));
+    const evidencePath = process.env.MIRIAN_AI_EVIDENCE_PATH;
+    if (evidencePath) {
+        mkdirSync(path.dirname(evidencePath), {recursive: true});
+        const testType = "isolated-functional-e2e-required";
+        appendFileSync(evidencePath, `${JSON.stringify({
+            scenarioId,
+            testType,
+            command,
+            expected: expectedReply,
+            obtained: record.obtained,
+            httpStatus: record.httpStatus,
+            comparison: record.comparison,
+            evidence: `GitHub Actions run ${process.env.GITHUB_RUN_ID ?? "local"}, request ${requests.length}`,
+            independentReference: independentSource,
+            correction: null,
+        })}\n`, {encoding: "utf8", mode: 0o600});
+    }
     return record;
 }
 

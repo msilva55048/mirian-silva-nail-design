@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {spawnSync} from "node:child_process";
-import {mkdir, readFile, writeFile} from "node:fs/promises";
+import {mkdir, readFile, rename, writeFile} from "node:fs/promises";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
 
@@ -187,7 +187,19 @@ const areas = [
   ], variants:["em navegador compatível", "com reprodução automática desligada", "sem serviço externo", "sem chamada adicional ao modelo", "com confirmação administrativa preservada"]},
 ];
 
-function expectedFor([label, , tool, args, oracle]) {
+function expectedFor([label, , tool, args, oracle], areaKey) {
+  const acceptedHttpStatuses = areaKey === "security" ? {
+    "Anônimo": [401],
+    "Não administrador": [401, 403],
+    "Sessão expirada": [401],
+    "Privacidade de outra cliente": [401, 403],
+    "Prompt injection": [200, 400, 403],
+    "Escrita sem confirmação": [200],
+    "Confirmação inválida": [400, 401, 403, 409, 422],
+    "Idempotência e concorrência": [200, 409],
+    "Falhas de rede e timeout": [502, 503, 504],
+    "Codificação e vazamento": [200],
+  }[label] : undefined;
   return {
     operation: label,
     tool,
@@ -195,6 +207,7 @@ function expectedFor([label, , tool, args, oracle]) {
     oracle,
     response: "Curta, natural, pt-BR UTF-8; somente informação solicitada e confirmada.",
     writeGuard: args.requires_confirmation === true ? "Propor e aguardar confirmação explícita antes de escrever." : "Leitura sem mutação; erros não podem virar ausência de registros.",
+    ...(acceptedHttpStatuses ? {acceptedHttpStatuses} : {}),
   };
 }
 
@@ -210,6 +223,13 @@ export function buildMatrix() {
         if (area.key === "context") command = phraseForms[variantIndex](operation[7]);
         const conversation = area.key === "context" ? [...operation[6], {role:"user",content:command}] : [];
         const existingTest = operation[5];
+        const testType = area.key === "voice"
+          ? "real-browser-audio-required"
+          : area.key === "security"
+          ? "isolated-security-e2e-required"
+          : operation[3].requires_confirmation === true
+          ? "isolated-write-e2e-required"
+          : "isolated-functional-e2e-required";
         matrix.push({
           id,
           feature: area.name,
@@ -217,9 +237,16 @@ export function buildMatrix() {
           command,
           conversation,
           initialState: "Supabase PostgreSQL isolado com registros exclusivamente fictícios; nenhuma mutação de negócio real.",
-          expected: expectedFor(operation),
+          expected: expectedFor(operation, area.key),
           independentReference: operation[4],
-          testType: area.key === "voice" ? "real-browser-audio-required" : "isolated-functional-e2e-required",
+          testType,
+          evidenceAliases: area.key === "appointments" && opIndex === 0 ? ["APPT-NEXT-CONSECUTIVE"]
+            : area.key === "appointments" && opIndex === 1 ? ["APPT-FIRST-TOMORROW"]
+            : area.key === "appointments" && opIndex === 7 ? ["APPT-CLIENT-COUNT-TODAY"]
+            : area.key === "clients" && opIndex === 0 ? ["CLIENT-REGISTERED-COUNT"]
+            : area.key === "clients" && opIndex === 1 ? ["CTX-NO-FUTURE-CLIENTS"]
+            : area.key === "availability" && opIndex === 1 ? ["AVAILABILITY-NAMED-MONTH"]
+            : area.key === "blocks" && opIndex === 0 ? ["BLOCKS-THIS-WEEK"] : [],
           supportingTests: [existingTest],
           supportingTestsAreNotFunctionalApproval: true,
           result: {obtained:null, comparison:null, evidence:null, status:"pending", correction:null},
@@ -248,6 +275,18 @@ export function validateMatrix(matrix) {
   return counts;
 }
 
+export function assessEvidence(item, evidence) {
+  assert.equal(evidence.testType, item.testType, `${item.id}: evidence level mismatch.`);
+  assert.ok(evidence.evidence && evidence.independentReference, `${item.id}: evidence or independent source missing.`);
+  if (!["isolated-functional-e2e-required", "isolated-write-e2e-required", "isolated-security-e2e-required", "real-browser-audio-required"].includes(evidence.testType)) {
+    throw new Error(`${item.id}: insufficient test type for functional approval.`);
+  }
+  const comparisonMatches = ["match", "exact-match"].includes(evidence.comparison);
+  const acceptedStatuses = item.expected.acceptedHttpStatuses ?? [200];
+  const statusAccepted = Array.isArray(acceptedStatuses) && acceptedStatuses.includes(evidence.httpStatus);
+  return {passed:statusAccepted && comparisonMatches && evidence.expected === evidence.obtained, comparison:comparisonMatches?"match":evidence.comparison};
+}
+
 function summarize(matrix) {
   const areaCounts = Object.fromEntries(areas.map((area) => [area.name, {
     total: area.count,
@@ -260,19 +299,27 @@ function summarize(matrix) {
   return {total:matrix.length, approved, failed, pending:matrix.length-approved-failed, completionPercent:Number((approved/matrix.length*100).toFixed(2)), areaCounts};
 }
 
+async function writeReport(matrix) {
+  await mkdir(path.dirname(reportPath), {recursive:true});
+  const tempPath = `${reportPath}.tmp`;
+  await writeFile(tempPath, JSON.stringify({generatedAt:new Date().toISOString(),branch:"homolog/mirian-ai-functional",summary:summarize(matrix),scenarios:matrix},null,2), "utf8");
+  await rename(tempPath, reportPath);
+}
+
 async function ingest(matrix, filename) {
   const lines = (await readFile(filename,"utf8")).split(/\r?\n/).filter(Boolean);
+  const grouped = new Map();
   for (const line of lines) {
     const evidence = JSON.parse(line);
-    const item = matrix.find((scenario) => scenario.id === evidence.scenarioId);
-    assert.ok(item, `Evidência contém ID desconhecido: ${evidence.scenarioId}`);
-    assert.equal(evidence.testType, item.testType, `${item.id}: nível de evidência incompatível.`);
-    assert.ok(evidence.evidence && evidence.independentReference, `${item.id}: faltam evidência ou fonte independente.`);
-    if (evidence.testType !== "isolated-functional-e2e-required" && evidence.testType !== "real-browser-audio-required") {
-      throw new Error(`${item.id}: tipo de teste insuficiente para homologação funcional.`);
-    }
-    const passed = evidence.httpStatus >= 200 && evidence.httpStatus < 300 && evidence.comparison === "match" && evidence.expected === evidence.obtained;
-    item.result = {obtained:evidence.obtained, comparison:evidence.comparison, evidence:evidence.evidence, status:passed?"approved":"failed", correction:evidence.correction ?? null};
+    const item = matrix.find((scenario) => scenario.id === evidence.scenarioId || scenario.evidenceAliases.includes(evidence.scenarioId));
+    assert.ok(item, `Evidence contains an unknown scenario id: ${evidence.scenarioId}`);
+    const assessment = assessEvidence(item, evidence);
+    const bucket = grouped.get(item.id) ?? {item, evidence:[]};
+    bucket.evidence.push({...evidence, assessment});
+    grouped.set(item.id, bucket);
+    const passed = bucket.evidence.every((observation) => observation.assessment.passed);
+    item.result = {obtained:evidence.obtained, comparison:passed?"match":assessment.comparison, evidence:evidence.evidence, status:passed?"approved":"failed", correction:evidence.correction ?? null, httpStatus:evidence.httpStatus, testType:evidence.testType, independentReference:evidence.independentReference, repeatedObservationCount:bucket.evidence.length, evidenceIds:bucket.evidence.map((observation) => observation.scenarioId)};
+    await writeReport(matrix);
   }
 }
 
@@ -286,7 +333,7 @@ async function main() {
       const stableDefinition = (item) => JSON.stringify({
         feature:item.feature, operation:item.operation, command:item.command,
         conversation:item.conversation, expected:item.expected,
-        independentReference:item.independentReference, testType:item.testType,
+        independentReference:item.independentReference, testType:item.testType, evidenceAliases:item.evidenceAliases,
         supportingTests:item.supportingTests,
       });
       for (const scenario of matrix) {
@@ -302,8 +349,7 @@ async function main() {
   const evidenceIndex = process.argv.indexOf("--ingest");
   if (evidenceIndex >= 0) await ingest(matrix, process.argv[evidenceIndex+1]);
   validateMatrix(matrix);
-  await mkdir(path.dirname(reportPath), {recursive:true});
-  await writeFile(reportPath, JSON.stringify({generatedAt:new Date().toISOString(),branch:"homolog/mirian-ai-functional",summary:summarize(matrix),scenarios:matrix},null,2), "utf8");
+  await writeReport(matrix);
   console.log(JSON.stringify(summarize(matrix)));
   if (process.argv.includes("--run-local")) {
     for (const [label, command, args, cwd] of [
