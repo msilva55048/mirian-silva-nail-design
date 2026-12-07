@@ -27,6 +27,13 @@ const migrationsDir = path.join(supabaseDir, "migrations");
 mkdirSync(migrationsDir, {recursive: true});
 mkdirSync(path.join(supabaseDir, "functions", "mirian-ai"), {recursive: true});
 mkdirSync(path.join(supabaseDir, "functions", "_shared"), {recursive: true});
+const functionSourceRoot = path.join(repo, "frontend/supabase/functions");
+const functionRuntimeConfigs = ["deno.json", "deno.lock"];
+for (const name of functionRuntimeConfigs) {
+  const source = path.join(functionSourceRoot, name);
+  if (!readFileSync(source).length) throw new Error(`Required Edge runtime config is empty: ${name}.`);
+  copyFileSync(source, path.join(supabaseDir, "functions", name));
+}
 writeFileSync(path.join(supabaseDir, "config.toml"), [
   'project_id = "mirian-ai-functional-homologation"', "", "[db]", "major_version = 17", "", "[analytics]", "enabled = false", "", "[functions.mirian-ai]", "verify_jwt = true", "",
 ].join("\n"), {mode: 0o600});
@@ -241,9 +248,9 @@ as $$ select public.is_admin() $$;
 
 writeFileSync(path.join(migrationsDir, "00000000000001_homolog_admin_prerequisite.sql"), bootstrap, {mode: 0o600});
 for (const dir of ["mirian-ai", "_shared"]) {
-  for (const entry of readdirSync(path.join(repo, "frontend/supabase/functions", dir), {withFileTypes: true})) {
+  for (const entry of readdirSync(path.join(functionSourceRoot, dir), {withFileTypes: true})) {
     if (!entry.isFile()) continue;
-    copyFileSync(path.join(repo, "frontend/supabase/functions", dir, entry.name), path.join(supabaseDir, "functions", dir, entry.name));
+    copyFileSync(path.join(functionSourceRoot, dir, entry.name), path.join(supabaseDir, "functions", dir, entry.name));
   }
 }
 const sha = (file) => createHash("sha256").update(requireBytes(file)).digest("hex");
@@ -252,6 +259,7 @@ const report = {
   schemaOnlyBaselineUploaded: false,
   sourceMigrationsReplayedFromEmptyDatabase: true,
   sourceMigrationCount: migrationFiles.length,
+  edgeRuntimeConfigsCopied: functionRuntimeConfigs,
   aiMigrationsAppliedOnce: ai.map((name) => ({name, sha256: sha(path.join(migrationSource, name))})),
   currentMainBusinessDeltasAppliedOnce: requiredMain.map((name) => ({name, sha256: sha(path.join(migrationSource, name))})),
   productionLunchMigrationVersion: "20261203185758",
