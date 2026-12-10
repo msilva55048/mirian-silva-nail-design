@@ -1,5 +1,5 @@
 {
-  "recordedAt": "2026-12-10T10:43:01-03:00",
+  "recordedAt": "2026-12-10T10:43:44-03:00",
   "worktree": "homolog/mirian-ai-functional",
   "baseRemote": "1def35b676084a91b0bac8d12a2ab8a3412b97a7",
   "prePushHead": "51ba558",
@@ -81,7 +81,14 @@
   },
   "git": {
     "rebase": "completed onto origin/homolog/mirian-ai-functional; remote non-conflicting edits retained and local sides chosen for conflicting hunks",
-    "commitToBeCreated": true,
-    "pushTo": "homolog/mirian-ai-functional"
+    "commitToBeCreated": false,
+    "pushTo": "homolog/mirian-ai-functional",
+    "prePushHead": "51ba558",
+    "finalCommit": "beea3db101db29affd598ac9e5f56b2118361ad0",
+    "push": "success",
+    "remoteHead": "beea3db101db29affd598ac9e5f56b2118361ad0",
+    "ahead": 0,
+    "behind": 0,
+    "untrackedCheckpointsAndBuildEvidence": "preserved locally"
   }
 }

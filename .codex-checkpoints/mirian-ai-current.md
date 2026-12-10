@@ -1558,3 +1558,7 @@ Rebase concluído em `origin/homolog/mirian-ai-functional` (`1def35b`). Nos conf
 - GET autenticado de leitura retornou 405 como esperado. O header e o JSON retornaram `verified-manifest-runtime-computed`, versão e SHA `7cf5e4efd0db4b96ebbfd24449652e2fc7e9e04e838d76b67bb5d4b936283ed0`, igual ao hash da worktree e do mount.
 - Matriz não alterada: 549 aprovados, 0 reprovados, 5 bloqueados, 6 pendentes, total 560. Evidência detalhada em `mirian-ai-post-rebase-validation-20261210.json`.
 - Workers AI/embeddings/RAG: zero chamadas; nenhuma fixture criada nesta rodada. Produção, migrations e DB/Auth não alterados/reiniciados.
+
+### Push da homologação — 2026-12-10
+
+Push fast-forward concluído em `origin/homolog/mirian-ai-functional`. HEAD remoto/local: `beea3db101db29affd598ac9e5f56b2118361ad0`; sem commits à frente/atrás. Checkpoints, backups, NDJSONs e builds locais não adicionados ao commit permanecem preservados na worktree. Nenhuma operação em `main` ou produção.
