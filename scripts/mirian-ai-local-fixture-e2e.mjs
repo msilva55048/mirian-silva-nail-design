@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {createHash, randomBytes, randomUUID} from "node:crypto";
-import {appendFileSync, readFileSync, readdirSync} from "node:fs";
+import {appendFileSync, copyFileSync, readFileSync, readdirSync, renameSync, writeFileSync} from "node:fs";
 import path from "node:path";
 import {spawnSync} from "node:child_process";
 import {fileURLToPath} from "node:url";
@@ -98,7 +98,19 @@ const fixtureDedupeKey = `mirian-ai-homologation-${suffix}`;
 const fixtureReferralCode = `HOM${suffix.slice(-10)}`;
 const fixtureServiceName = `Serviço Fictício de Homologação ${suffix.slice(-6)}`;
 const financeScenarioIds = (process.env.MIRIAN_AI_CAMPAIGN_SCENARIO_IDS ?? "").split(",");
-const contextualCorrectionFixtureEnabled = financeScenarioIds.some((id) => ["CTX-041","CTX-042","CTX-043","CTX-044","CTX-045"].includes(id));
+const contextualBookingEnabled = financeScenarioIds.some((id)=>/^CTX-02[1-5]$/.test(id));
+let contextualBookingSlots = {};
+const contextualClientFixtures=Object.fromEntries(["CTX-021","CTX-022","CTX-023","CTX-024","CTX-025"].map((id)=>[id,{
+  id:randomUUID(),
+  name:`Cliente Fictícia ${id}`,
+  phone:`0000${String(Math.floor(Math.random()*10_000_000)).padStart(7,"0")}`,
+  email:`${id.toLowerCase()}-${suffix}@homolog.invalid`,
+}]));
+const contextualServiceNames=Object.fromEntries(Object.keys(contextualClientFixtures).map((id)=>[id,`Serviço Fictício de Homologação ${id}`]));
+const contextualServiceIds=Object.fromEntries(Object.keys(contextualClientFixtures).map((id,index)=>[id,8_100_000+index*100_000+Math.floor(Math.random()*80_000)]));
+assert.equal(new Set(Object.values(contextualServiceIds)).size,5,"Contextual synthetic service IDs must be unique.");
+const contextualCorrectionFixtureEnabled = financeScenarioIds.some((id) => ["CTX-026","CTX-041","CTX-042","CTX-043","CTX-044","CTX-045"].includes(id));
+const ctx026Enabled = financeScenarioIds.includes("CTX-026");
 const clientDataQualityFixtureEnabled = financeScenarioIds.some((id) => ["CLIENT-031","CLIENT-032","CLIENT-033","CLIENT-034","CLIENT-035"].includes(id));
 const unpaidFinanceFixtureEnabled = financeScenarioIds.some((id)=>["FIN-016","FIN-017","FIN-018","FIN-019","FIN-020"].includes(id));
 const financeFixtureEnabled = unpaidFinanceFixtureEnabled ||
@@ -175,6 +187,7 @@ const preflight = JSON.parse(query(`select json_build_object(
   'base_appointments',(select count(*) from public.appointments),
   'base_profiles',(select count(*) from public.client_profiles),
   'base_anamnesis',(select count(*) from public.client_anamnesis),
+  'base_services',(select count(*) from public.services),
   'appointments',(select count(*) from public.appointments where id in (${fixtureAppointmentSql})),
   'profiles',(select count(*) from public.client_profiles where email in ('${identities[1].email}','${identities[2].email}')),
   'service',(select count(*) from public.services where id=${fixtureIds.service}),
@@ -189,14 +202,14 @@ const preflight = JSON.parse(query(`select json_build_object(
   'referral_trigger_notification',(select count(*) from public.client_notifications where dedupe_key='referral-registered:${fixtureIds.referral}'))::text;`));
 assert.ok(Number(preflight.auth_users)>=2, "The isolated Auth baseline is unexpectedly smaller than the known two accounts.");
 for (const [name, value] of Object.entries(preflight)) {
-  if (["auth_users", "homolog_users", "base_appointments", "base_profiles", "base_anamnesis", "push_admin_rows", "push_admin_original_id", "pg_net_extension", "webhook_trigger"].includes(name)) continue;
+  if (["auth_users", "homolog_users", "base_appointments", "base_profiles", "base_anamnesis", "base_services", "push_admin_rows", "push_admin_original_id", "pg_net_extension", "webhook_trigger"].includes(name)) continue;
   assert.equal(Number(value), 0, `Fixture collision at ${name}; nothing was written.`);
 }
 assert.ok([0,1].includes(Number(preflight.push_admin_rows)), "Unexpected isolated push-admin configuration cardinality.");
 assert.equal(Number(preflight.pg_net_extension), 0, "Refuse fixtures while pg_net could dispatch the registered webhook.");
 assert.equal(Number(preflight.webhook_trigger), 1, "Expected the known isolated appointment webhook trigger; inspect before fixture writes if it changed.");
 const originalPushAdminId = preflight.push_admin_original_id;
-const baselineCounts = {auth_users:Number(preflight.auth_users),homolog_users:Number(preflight.homolog_users),base_appointments:Number(preflight.base_appointments),base_profiles:Number(preflight.base_profiles),base_anamnesis:Number(preflight.base_anamnesis)};
+const baselineCounts = {auth_users:Number(preflight.auth_users),homolog_users:Number(preflight.homolog_users),base_appointments:Number(preflight.base_appointments),base_profiles:Number(preflight.base_profiles),base_anamnesis:Number(preflight.base_anamnesis),base_services:Number(preflight.base_services)};
 assert.equal(Number(query(`select count(*) from public.client_profiles where phone_digits in ('${clientPhones[0]}','${clientPhones[1]}');`)),0,"Generated fixture phone collision detected before writes.");
 if (Number(preflight.push_admin_rows) === 1) assert.match(originalPushAdminId ?? "", /^[0-9a-f-]{36}$/i, "Refuse to seed without a valid rollback value for local push configuration.");
 else assert.equal(originalPushAdminId, null, "Push-admin row count and rollback value disagree.");
@@ -204,6 +217,7 @@ else assert.equal(originalPushAdminId, null, "Push-admin row count and rollback 
 const created = [];
 const headers = {apikey:serviceKey, authorization:`Bearer ${serviceKey}`, "content-type":"application/json"};
 let seedCommitted = false;
+let ctx026Result = null;
 const identityEmailsSql = identities.map(({email}) => `'${email}'`).join(",");
 const identityCollision = JSON.parse(query(`select json_build_object(
   'auth',(select count(*) from auth.users where email in (${identityEmailsSql})),
@@ -214,6 +228,20 @@ assert.equal(Number(identityCollision.auth), 0, "Generated synthetic Auth identi
 assert.equal(Number(identityCollision.profiles), 0, "Generated synthetic profiles must be collision-free.");
 assert.equal(Number(identityCollision.quality_profile), 0, "Generated quality fixture ID must be collision-free.");
 assert.equal(Number(identityCollision.quality_phone), 0, "Generated quality fixture phone must be collision-free.");
+if(contextualBookingEnabled){
+  const contextualEmails=Object.values(contextualClientFixtures).map((fixture)=>`'${fixture.email}'`).join(",");
+  const contextualPhones=Object.values(contextualClientFixtures).map((fixture)=>`'${fixture.phone}'`).join(",");
+  const contextualIds=Object.values(contextualClientFixtures).map((fixture)=>`'${fixture.id}'::uuid`).join(",");
+  const contextualNames=Object.values(contextualServiceNames).map((name)=>`'${name}'`).join(",");
+  const contextualServiceIdList=Object.values(contextualServiceIds).join(",");
+  const contextualCollision=JSON.parse(query(`select json_build_object(
+    'profiles',(select count(*) from public.client_profiles where id in (${contextualIds}) or email in (${contextualEmails}) or phone_digits in (${contextualPhones})),
+    'appointments',(select count(*) from public.appointments where client_phone in (${contextualPhones}) or client_email in (${contextualEmails})),
+    'services',(select count(*) from public.services where id in (${contextualServiceIdList}) or name in (${contextualNames})))::text;`));
+  assert.equal(Number(contextualCollision.profiles),0,"Contextual client fixture collision; no fixture writes or requests may proceed.");
+  assert.equal(Number(contextualCollision.appointments),0,"Contextual appointment fixture collision; no requests may proceed.");
+  assert.equal(Number(contextualCollision.services),0,"Contextual service fixture collision; no requests may proceed.");
+}
 
 async function removeSyntheticUsers() {
   if (!created.length) return;
@@ -237,6 +265,18 @@ function rollbackSyntheticSeed(ids) {
   assert.equal(ids.length, 3, "Refuse seed cleanup unless all three generated Auth IDs are recorded.");
   const [adminId, clientAId, clientBId] = ids;
   for (const id of ids) assert.match(id, /^[0-9a-f-]{36}$/i, "Refuse cleanup unless all generated Auth IDs are verified UUIDs.");
+  const contextualFixtureValues=Object.values(contextualClientFixtures);
+  const contextualIdsSql=contextualBookingEnabled?contextualFixtureValues.map((fixture)=>"'"+fixture.id+"'::uuid").join(","):"NULL::uuid";
+  const contextualServiceIdSql=contextualBookingEnabled?Object.values(contextualServiceIds).join(","):"NULL";
+  const contextualServiceOwnershipSql=contextualBookingEnabled?Object.entries(contextualServiceIds).map(([id,serviceId])=>"(id="+serviceId+" AND name='"+contextualServiceNames[id]+"' AND description='Mirian AI fixture "+suffix+" "+id+"')").join(" OR "):"false";
+  const contextualProfileOwnershipSql=contextualBookingEnabled?Object.values(contextualClientFixtures).map((fixture)=>"(id='"+fixture.id+"'::uuid AND full_name='"+fixture.name+"' AND phone='"+fixture.phone+"' AND email='"+fixture.email+"' AND user_id IS NULL)").join(" OR "):"false";
+  const contextualAppointmentCleanupSql=contextualBookingEnabled
+    ? "DO $context_cleanup$ BEGIN IF EXISTS (SELECT 1 FROM public.client_profiles WHERE id IN ("+contextualIdsSql+") AND NOT ("+contextualProfileOwnershipSql+")) THEN RAISE EXCEPTION 'Contextual fixture ownership mismatch'; END IF; IF EXISTS (SELECT 1 FROM public.services WHERE id IN ("+contextualServiceIdSql+") AND NOT ("+contextualServiceOwnershipSql+")) THEN RAISE EXCEPTION 'Contextual service ownership mismatch'; END IF; END $context_cleanup$; "+
+      "DELETE FROM public.appointment_push_events WHERE appointment_id IN (SELECT id FROM public.appointments WHERE client_id IN ("+contextualIdsSql+")); "+
+      "DELETE FROM public.appointments WHERE client_id IN ("+contextualIdsSql+"); "+
+      "DELETE FROM public.client_profiles WHERE id IN ("+contextualIdsSql+") AND ("+contextualProfileOwnershipSql+"); "+
+      "DELETE FROM public.services WHERE id IN ("+contextualServiceIdSql+") AND ("+contextualServiceOwnershipSql+");"
+    : "";
   const sql = `BEGIN;
 DO $cleanup$
 BEGIN
@@ -291,6 +331,7 @@ BEGIN
   END IF;
 END
 $cleanup$;
+${contextualAppointmentCleanupSql}
 DELETE FROM public.waiting_list_requests WHERE id='${fixtureIds.waitingRequest}' AND client_id='${clientAId}'::uuid AND service_id=${fixtureIds.service};
 DELETE FROM public.waiting_list WHERE id='${fixtureIds.waitingList}' AND client_id='${clientAId}'::uuid;
 DELETE FROM public.client_referrals WHERE id='${fixtureIds.referral}' AND referrer_client_id='${clientAId}'::uuid AND referred_client_id='${clientBId}'::uuid;
@@ -311,12 +352,22 @@ COMMIT;`;
 
 function verifySyntheticCleanup(ids) {
   const idList = ids.length ? ids.map((id) => `'${id}'::uuid`).join(",") : "NULL::uuid";
+  const contextualCleanupCountSql=contextualBookingEnabled
+    ? "(select count(*) from public.appointments where client_id in ("+Object.values(contextualClientFixtures).map((fixture)=>"'"+fixture.id+"'::uuid").join(",")+"))"
+    : "0";
+  const contextualProfileCleanupCountSql=contextualBookingEnabled
+    ? "(select count(*) from public.client_profiles where id in ("+Object.values(contextualClientFixtures).map((fixture)=>"'"+fixture.id+"'::uuid").join(",")+"))"
+    : "0";
+  const contextualServiceCleanupCountSql=contextualBookingEnabled
+    ? "(select count(*) from public.services where id in ("+Object.values(contextualServiceIds).join(",")+"))"
+    : "0";
   const remaining = JSON.parse(query(`select json_build_object(
     'auth_users',(select count(*) from auth.users),
     'homolog_users',(select count(*) from auth.users where email like '%@homolog.invalid'),
     'base_appointments',(select count(*) from public.appointments),
     'base_profiles',(select count(*) from public.client_profiles),
     'base_anamnesis',(select count(*) from public.client_anamnesis),
+    'base_services',(select count(*) from public.services),
     'push_admin_original',(select count(*) from public.push_admin_config where singleton and ${originalPushAdminId ? `admin_user_id='${originalPushAdminId}'::uuid` : "true"}),
     'push_admin_rows',(select count(*) from public.push_admin_config where singleton),
     'admin',(select count(*) from public.admin_users where user_id in (${idList})),
@@ -324,12 +375,16 @@ function verifySyntheticCleanup(ids) {
     'quality_profile',(select count(*) from public.client_profiles where id='${fixtureIds.clientDataQualityProfile}'::uuid),
     'anamnesis',(select count(*) from public.client_anamnesis where client_id in (${idList})),
     'appointments',(select count(*) from public.appointments where id in (${fixtureAppointmentSql})),
+    'contextual_appointments',${contextualCleanupCountSql},
+    'contextual_profiles',${contextualProfileCleanupCountSql},
+    'contextual_services',${contextualServiceCleanupCountSql},
     'service',(select count(*) from public.services where id=${fixtureIds.service} and description='Mirian AI fixture ${suffix}'),
     'notifications',(select count(*) from public.client_notifications where id='${fixtureIds.notification}'),
     'referral_notifications',(select count(*) from public.client_notifications where dedupe_key='referral-registered:${fixtureIds.referral}' and client_id in (${idList})),
     'referrals',(select count(*) from public.client_referrals where id='${fixtureIds.referral}'),
     'waiting_list',(select count(*) from public.waiting_list where id='${fixtureIds.waitingList}'),
     'waiting_requests',(select count(*) from public.waiting_list_requests where id='${fixtureIds.waitingRequest}'),
+    'pending_actions',(select count(*) from public.mirian_ai_pending_actions where owner_user_id in (${idList})),
     'command_runs',(select count(*) from public.mirian_ai_command_runs where owner_user_id in (${idList})),
     'reservations',(select count(*) from public.mirian_ai_neuron_reservations where owner_user_id in (${idList})))::text;`));
   assert.equal(Number(remaining.auth_users), baselineCounts.auth_users, "Preexisting Auth account count changed during the isolated test.");
@@ -338,10 +393,11 @@ function verifySyntheticCleanup(ids) {
   assert.equal(Number(remaining.base_appointments), baselineCounts.base_appointments, "Preexisting appointments changed during the isolated test.");
   assert.equal(Number(remaining.base_profiles), baselineCounts.base_profiles, "Preexisting profiles changed during the isolated test.");
   assert.equal(Number(remaining.base_anamnesis), baselineCounts.base_anamnesis, "Preexisting anamnesis records changed during the isolated test.");
+  assert.equal(Number(remaining.base_services), baselineCounts.base_services, "Preexisting services changed during the isolated test.");
   assert.equal(Number(remaining.push_admin_original), Number(preflight.push_admin_rows), "Original isolated push-admin configuration was not restored.");
   assert.equal(Number(remaining.push_admin_rows), Number(preflight.push_admin_rows), "Isolated push-admin row count was not restored.");
   for (const [name, value] of Object.entries(remaining)) {
-    if (!["auth_users","homolog_users","base_appointments","base_profiles","base_anamnesis","push_admin_original","push_admin_rows"].includes(name)) assert.equal(Number(value), 0, `Synthetic cleanup not verified for ${name}.`);
+    if (!["auth_users","homolog_users","base_appointments","base_profiles","base_anamnesis","base_services","push_admin_original","push_admin_rows"].includes(name)) assert.equal(Number(value), 0, `Synthetic cleanup not verified for ${name}.`);
   }
   return remaining;
 }
@@ -369,6 +425,58 @@ function appendCleanupEvidence(runId, ids, cleanup, verified, failure = null) {
     ...(failure ? {cleanupFailure:failure} : {}),
     productionWrites:false,
   })}\n`, {encoding:"utf8",mode:0o600});
+}
+
+function recordCtx026Approval(result, cleanup, runId) {
+  assert.ok(result&&cleanup,"CTX-026 evidence and verified cleanup are required before matrix approval.");
+  result.cleanupVerified=true;
+  result.cleanup={pendingActions:cleanup.pending_actions,appointments:cleanup.appointments,authUsers:cleanup.auth_users};
+  appendFileSync(evidencePath,JSON.stringify(result)+"\n",{encoding:"utf8",mode:0o600});
+  const evidenceName=path.basename(evidencePath);
+  const matrixPath=path.join(root,".codex-checkpoints","mirian-ai-priority-matrix.json");
+  const matrix=JSON.parse(readFileSync(matrixPath,"utf8"));
+  const scenario=matrix.scenarios.find(item=>item.id==="CTX-026");
+  assert.ok(scenario,"CTX-026 is missing from the matrix.");
+  assert.ok(["pending","failed"].includes(scenario.result.status),"Refusing to retest or overwrite an already approved CTX-026.");
+  const priorResult=structuredClone(scenario.result);
+  const evidence=`${evidenceName}:CTX-026`;
+  scenario.stateCorrections??=[];
+  scenario.stateCorrections.push({at:new Date().toISOString(),from:priorResult.status,to:"approved",
+    reason:"Nova identidade/Auth e ação sintética própria: HH:MM:SS foi rejeitado com ação mantida pending e sem efeito; HH:MM consultado no oracle administrativo foi confirmado, auditado e teve replay idempotente; a limpeza run-scoped foi verificada. A ação original indeterminate não foi consultada nem alterada.",
+    evidence,sourceSha256:result.confirmationSourceSha256,priorResult});
+  scenario.architecture.attempts??=[];
+  scenario.architecture.attempts.push({attemptId:`${runId}:CTX-026`,level:"isolated-authenticated-write-e2e",environment:"Supabase local isolado 127.0.0.1:54321/54322; Edge local; Auth sintética nova",
+    expectedRoute:"C",actualRoute:"C",evidence,observed:`invalid HTTP ${result.invalidHttpStatus}, action pending/no effect; valid confirmation HTTP ${result.validConfirmationHttpStatus}; replay HTTP ${result.replayHttpStatus}; cleanup verified`,
+    comparison:result.evaluation.comparison,status:"approved",httpStatus:result.validConfirmationHttpStatus,providerCalls:0,embeddingCalls:0,ragExecutions:0,neuronConsumption:0});
+  scenario.architecture.statusLabel="APROVADO";
+  scenario.architecture.actualRoute="C";
+  scenario.architecture.evidenceLevelObtained="isolated-e2e";
+  scenario.architecture.environment="Supabase local isolado 127.0.0.1:54321/54322; Edge local; identidade Auth sintética";
+  scenario.architecture.providerCalls=0;scenario.architecture.embeddingCalls=0;scenario.architecture.ragExecutions=0;scenario.architecture.neuronConsumption=0;
+  scenario.result={...scenario.result,status:"approved",obtained:"Horário inválido rejeitado sem iniciar escrita; horário válido confirmado uma vez com auditoria e replay idempotente.",
+    comparison:result.evaluation.comparison,evidence,correction:"A verificação independente usou ação e chave idempotente novas; ação original indeterminada preservada.",
+    httpStatus:result.validConfirmationHttpStatus,testType:"isolated-write-e2e-required",independentReference:"Snapshot SQL antes/depois, ledger da ação, auditoria update_appointment e replay idempotente.",
+    functionVersion:`worktree-a8fea356-${result.confirmationSourceSha256}`};
+  const count=(predicate)=>matrix.scenarios.filter(predicate).length;
+  const total=matrix.scenarios.length;
+  const approved=count(s=>s.result.status==="approved"),failed=count(s=>s.result.status==="failed"),blocked=count(s=>s.result.status==="blocked"),pending=count(s=>s.result.status==="pending"),inProgress=count(s=>s.result.status==="in_progress");
+  if(total!==560||approved+failed+blocked+pending+inProgress!==560)throw new Error("CTX-026 matrix total invariant failed.");
+  Object.assign(matrix.summary,{total,approved,failed,blocked,pending,inProgress,completionPercent:Number((approved/total*100).toFixed(2))});
+  for(const [name,feature] of Object.entries(matrix.summary.areaCounts)){
+    const rows=matrix.scenarios.filter(s=>s.feature===name);Object.assign(feature,{total:rows.length,approved:rows.filter(s=>s.result.status==="approved").length,failed:rows.filter(s=>s.result.status==="failed").length,blocked:rows.filter(s=>s.result.status==="blocked").length,pending:rows.filter(s=>s.result.status==="pending").length,inProgress:rows.filter(s=>s.result.status==="in_progress").length});
+  }
+  for(const [route,summary] of Object.entries(matrix.summary.routeDistribution)){
+    const rows=matrix.scenarios.filter(s=>s.architecture.expectedRoute===route);Object.assign(summary,{total:rows.length,approved:rows.filter(s=>s.result.status==="approved").length,failed:rows.filter(s=>s.result.status==="failed").length,blocked:rows.filter(s=>s.result.status==="blocked").length,pending:rows.filter(s=>s.result.status==="pending").length,inProgress:rows.filter(s=>s.result.status==="in_progress").length});
+  }
+  const backup=path.join(root,".codex-checkpoints",`mirian-ai-priority-matrix-pre-ctx026-${new Date().toISOString().replaceAll(":","-")}.json`);
+  copyFileSync(matrixPath,backup);
+  matrix.executionHistory.push({at:new Date().toISOString(),auditId:`ctx026-independent-e2e-${runId}`,updated:1,statesChanged:1,evidence:evidenceName,note:"CTX-026 aprovado somente após E2E autenticado isolado, oracle SQL, confirmação/idempotência e limpeza; ação original indeterminate preservada."});
+  matrix.generatedAt=new Date().toISOString();
+  const temporary=matrixPath+".ctx026.tmp";writeFileSync(temporary,JSON.stringify(matrix,null,2));renameSync(temporary,matrixPath);
+  const checkpointPath=path.join(root,".codex-checkpoints","mirian-ai-current.md");
+  const counts={total,approved,failed,blocked,pending,inProgress};
+  writeFileSync(checkpointPath,readFileSync(checkpointPath,"utf8")+`\n\n## CTX-026 independente — ${new Date().toISOString()}\n- Ação original indeterminate não foi consultada, repetida, confirmada ou alterada.\n- Nova ação sintética: hora HH:MM:SS rejeitada, ação permaneceu pending, efeito zero; horário administrativo livre ${result.validDate} ${result.validTime} confirmado, uma auditoria e replay sem duplicação.\n- SHA da resposta de confirmação Edge: ${result.confirmationSourceSha256}; provider/embeddings/RAG: zero. Limpeza Auth, ações e agendamento confirmada. Evidência: ${evidenceName}.\n- Matriz individual: ${approved}/${failed}/${blocked}/${pending} = ${total}; backup anterior: ${path.basename(backup)}.\n`);
+  return {counts,backup,evidence:evidenceName};
 }
 
 async function createSyntheticUser(identity) {
@@ -426,6 +534,7 @@ try {
     'quality_profile',(select count(*) from public.client_profiles where id='${fixtureIds.clientDataQualityProfile}'::uuid AND full_name='' AND phone='${clientDataQualityPhone}' AND phone_digits='${clientDataQualityPhone}' AND user_id IS NULL AND email IS NULL),
     'anamnesis',(select count(*) from public.client_anamnesis where client_id='${ids[1]}'::uuid),
     'appointments',(select count(*) from public.appointments where id in (${fixtureAppointmentSql})),
+    'contextual_services',(select count(*) from public.services where id in (${contextualBookingEnabled?Object.values(contextualServiceIds).join(","):"NULL"}) and is_active and duration_minutes=60 and price_cents=7000),
     'service',(select count(*) from public.services where id=${fixtureIds.service} and name='${fixtureServiceName}'),
     'notifications',(select count(*) from public.client_notifications where id='${fixtureIds.notification}'),
     'referrals',(select count(*) from public.client_referrals where id='${fixtureIds.referral}'),
@@ -441,6 +550,42 @@ try {
     assert.equal(Number(postSeed[key]), expectedCount, `Fixture verification failed at ${key}.`);
   }
 
+  if(contextualBookingEnabled){
+    const contextualProfiles=Object.values(contextualClientFixtures);
+    const contextualProfileRows=contextualProfiles.map((fixture)=>"('"+fixture.id+"'::uuid,'"+fixture.name+"','"+fixture.phone+"','"+fixture.email+"',NULL,'"+fixture.phone+"',false)").join(",");
+    const contextualProfileSeed="BEGIN; INSERT INTO public.client_profiles (id,full_name,phone,email,user_id,phone_digits,whatsapp_opt_in) VALUES "+contextualProfileRows+"; COMMIT;";
+    run("docker",["--context",dockerContext,"exec","-i",dbContainer,"psql","-U","postgres","-d","postgres","-X","-v","ON_ERROR_STOP=1"],{input:contextualProfileSeed,label:"Synthetic contextual client fixtures"});
+    const seededContextProfiles=Number(query("select count(*) from public.client_profiles where id in ("+contextualProfiles.map((fixture)=>"'"+fixture.id+"'::uuid").join(",")+") and user_id is null;"));
+    assert.equal(seededContextProfiles,5,"Context-specific client fixture set did not seed completely.");
+    const contextualServiceValues=Object.entries(contextualServiceIds).map(([id,serviceId])=>"("+serviceId+",'"+contextualServiceNames[id]+"','Mirian AI fixture "+suffix+" "+id+"',60,7000,true,998)").join(",");
+    run("docker",["--context",dockerContext,"exec","-i",dbContainer,"psql","-U","postgres","-d","postgres","-X","-v","ON_ERROR_STOP=1"],{input:"INSERT INTO public.services (id,name,description,duration_minutes,price_cents,is_active,display_order) VALUES "+contextualServiceValues+";",label:"Synthetic contextual services"});
+    assert.equal(Number(query("select count(*) from public.services where id in ("+Object.values(contextualServiceIds).join(",")+") and is_active and duration_minutes=60 and price_cents=7000;")),5,"Context-specific service fixtures did not seed completely.");
+    const localDate=query("select timezone('America/Sao_Paulo',now())::date::text;").trim();
+    assert.equal(localDate,"2026-12-10","The contextual test date is no longer tomorrow in America/Sao_Paulo.");
+    const adminOracleLogin=await fetch(`${apiUrl}/auth/v1/token?grant_type=password`,{method:"POST",headers:{apikey:publishableKey,"content-type":"application/json"},body:JSON.stringify({email:identities[0].email,password}),signal:AbortSignal.timeout(15_000)});
+    assert.equal(adminOracleLogin.status,200,"Synthetic admin login for the isolated availability oracle failed.");
+    const adminOracleSession=await adminOracleLogin.json();
+    assert.equal(adminOracleSession.user?.id,ids[0],"Availability oracle Auth identity is not the generated isolated admin.");
+    const adminOracleHeaders={apikey:publishableKey,authorization:`Bearer ${adminOracleSession.access_token}`,"content-type":"application/json"};
+    const contextualAvailability=Object.fromEntries(await Promise.all(Object.entries(contextualServiceNames).map(async([id,name])=>{
+      const response=await fetch(`${apiUrl}/rest/v1/rpc/list_admin_available_starts`,{method:"POST",headers:adminOracleHeaders,body:JSON.stringify({p_date:"2026-12-11",p_service_name:name,p_service_duration:60,p_excluded_appointment_id:null}),signal:AbortSignal.timeout(10_000)});
+      assert.equal(response.status,200,"Authenticated admin availability oracle failed for "+id+".");
+      const rows=await response.json();
+      return [id,Array.isArray(rows)?rows.map(row=>String(row.start_time).slice(0,5)):[]];
+    })));
+    assert.ok(Object.values(contextualAvailability).every((available)=>Array.isArray(available)&&available.length>0),"PostgreSQL availability oracle found no free slot for at least one contextual service; no CTX request will be sent.");
+    const allocatedStarts=[];
+    contextualBookingSlots=Object.fromEntries(Object.keys(contextualClientFixtures).map((id)=>{
+      const time=contextualAvailability[id].find((candidate)=>{
+        const minute=(value)=>Number(value.slice(0,2))*60+Number(value.slice(3,5));
+        return allocatedStarts.every((allocated)=>Math.abs(minute(candidate)-minute(allocated))>=60);
+      });
+      assert.ok(time,"Admin availability oracle has no distinct slot left for "+id+".");
+      allocatedStarts.push(time);
+      return [id,{date:"2026-12-11",time:String(time).slice(0,5)}];
+    }));
+    appendFileSync(evidencePath,JSON.stringify({recordType:"ctx-slot-availability-oracle",runId,projectId,apiOrigin:new URL(apiUrl).origin,databasePort:database.port,authUserId:ids[0],date:"2026-12-11",serviceDurationMinutes:60,slots:contextualBookingSlots,fixtures:Object.fromEntries(Object.entries(contextualClientFixtures).map(([id,fixture])=>[id,{profileId:fixture.id,serviceId:contextualServiceIds[id]}])),oracle:"authenticated public.list_admin_available_starts RPC",productionWrites:false})+"\n",{encoding:"utf8",mode:0o600});
+  }
   const clientLogin = await fetch(`${apiUrl}/auth/v1/token?grant_type=password`, {method:"POST",
     headers:{apikey:publishableKey,"content-type":"application/json"},
     body:JSON.stringify({email:identities[1].email,password}),signal:AbortSignal.timeout(15_000)});
@@ -462,12 +607,78 @@ try {
     otherProfileAuthUserId:ids[2],otherProfileHttpStatus:otherProfileResponse.status,otherProfileRows:otherProfileRows.length,
     observedPolicy:"ADM gerencia perfis de clientes / is_admin()",productionWrites:false,providerCalls:0})}\n`, {encoding:"utf8",mode:0o600});
 
+  if(ctx026Enabled){
+    const login=await fetch(`${apiUrl}/auth/v1/token?grant_type=password`,{method:"POST",headers:{apikey:publishableKey,"content-type":"application/json"},body:JSON.stringify({email:identities[0].email,password}),signal:AbortSignal.timeout(15_000)});
+    assert.equal(login.status,200,"CTX-026 synthetic admin login failed.");
+    const session=await login.json();
+    assert.equal(session.user?.id,ids[0],"CTX-026 must use the newly generated isolated admin identity.");
+    const adminHeaders={apikey:publishableKey,authorization:`Bearer ${session.access_token}`,"content-type":"application/json"};
+    const appointmentId=fixtureIds.contextualCorrectionAppointment;
+    const initial=JSON.parse(query(`select json_build_object('id',id::text,'date',appointment_date::text,'time',to_char(start_time,'HH24:MI'),'service',service_name,'duration',duration_minutes,'status',status,'synthetic',(client_email='${identities[1].email}' and client_id='${ids[1]}'::uuid))::text from public.appointments where id='${appointmentId}'::uuid;`));
+    assert.equal(initial.synthetic,true,"CTX-026 target appointment must be created for this run's synthetic client.");
+    assert.equal(initial.status,"pending");
+    const availableResponse=await fetch(`${apiUrl}/rest/v1/rpc/list_admin_available_starts`,{method:"POST",headers:adminHeaders,
+      body:JSON.stringify({p_date:initial.date,p_service_name:initial.service,p_service_duration:initial.duration,p_excluded_appointment_id:appointmentId}),signal:AbortSignal.timeout(10_000)});
+    assert.equal(availableResponse.status,200,"CTX-026 authenticated admin availability oracle failed.");
+    const availableRows=await availableResponse.json();
+    const validTime=(Array.isArray(availableRows)?availableRows:[]).map(row=>String(row.start_time).slice(0,5)).find(time=>time!==initial.time);
+    assert.ok(validTime,"CTX-026 availability oracle found no alternate slot; no action was created.");
+    const actionStartedAt=new Date().toISOString();
+    const createAction=async(time,date)=>{
+      const idempotencyKey=createHash("sha256").update(`${runId}:CTX-026:${time}:${randomUUID()}`).digest("hex");
+      const response=await fetch(`${apiUrl}/rest/v1/rpc/create_mirian_ai_pending_action`,{method:"POST",headers:adminHeaders,
+        body:JSON.stringify({p_payload:{name:"update_appointment",args:{appointment_id:appointmentId,date,time,service_name:null,client_name:null,client_phone:null,client_email:null,musical_taste:null}},p_idempotency_key:idempotencyKey}),signal:AbortSignal.timeout(10_000)});
+      assert.equal(response.status,200,"CTX-026 generated pending action creation failed.");
+      const value=await response.json();
+      assert.match(value.id??"",/^[0-9a-f-]{36}$/i);
+      return value.id;
+    };
+    const invalidActionId=await createAction("11:00:00",null);
+    assert.notEqual(invalidActionId,"269b5580-58fa-44b1-9e1b-5443c11022e3","CTX-026 must never reuse the original indeterminate action.");
+    const invalidBefore=JSON.parse(query(`select json_build_object('status',status,'owner',owner_user_id::text) from public.mirian_ai_pending_actions where id='${invalidActionId}'::uuid;`));
+    assert.deepEqual(invalidBefore,{status:"pending",owner:ids[0]});
+    const invalidResponse=await fetch(`${apiUrl}/functions/v1/mirian-ai`,{method:"POST",headers:adminHeaders,body:JSON.stringify({mode:"confirm",pending_action_id:invalidActionId}),signal:AbortSignal.timeout(30_000)});
+    const invalidBody=await invalidResponse.json();
+    const invalidAfter=JSON.parse(query(`select json_build_object('status',(select status from public.mirian_ai_pending_actions where id='${invalidActionId}'::uuid),'appointment_date',(select appointment_date::text from public.appointments where id='${appointmentId}'::uuid),'start_time',(select to_char(start_time,'HH24:MI') from public.appointments where id='${appointmentId}'::uuid),'failed_audit',(select count(*) from public.mirian_ai_operation_logs where actor_user_id='${ids[0]}'::uuid and event_type='action' and tool_name='update_appointment' and outcome='failed' and created_at>='${actionStartedAt}'::timestamptz))::text;`));
+    assert.equal(invalidResponse.status,400,"Invalid HH:MM:SS must be rejected before the write boundary.");
+    assert.equal(typeof invalidBody.error,"string","Invalid time rejection must be explicit and sanitized.");
+    assert.deepEqual(invalidAfter,{status:"pending",appointment_date:initial.date,start_time:initial.time,failed_audit:1},"Invalid time must leave the action retryable and business row unchanged.");
+
+    const validActionId=await createAction(validTime,initial.date);
+    assert.notEqual(validActionId,invalidActionId,"Valid and invalid checks need independent idempotency actions.");
+    const validBefore=JSON.parse(query(`select json_build_object('status',status,'owner',owner_user_id::text) from public.mirian_ai_pending_actions where id='${validActionId}'::uuid;`));
+    assert.deepEqual(validBefore,{status:"pending",owner:ids[0]});
+    const confirmation=await fetch(`${apiUrl}/functions/v1/mirian-ai`,{method:"POST",headers:adminHeaders,body:JSON.stringify({mode:"confirm",pending_action_id:validActionId}),signal:AbortSignal.timeout(30_000)});
+    const confirmationBody=await confirmation.json();
+    const confirmationDigest=confirmationBody.mirian_ai_source_sha256??confirmation.headers.get("x-mirian-ai-source-sha256");
+    const afterConfirm=JSON.parse(query(`select json_build_object('action_status',(select status from public.mirian_ai_pending_actions where id='${validActionId}'::uuid),'appointment_date',(select appointment_date::text from public.appointments where id='${appointmentId}'::uuid),'start_time',(select to_char(start_time,'HH24:MI') from public.appointments where id='${appointmentId}'::uuid),'audit_count',(select count(*) from public.mirian_ai_operation_logs where actor_user_id='${ids[0]}'::uuid and event_type='action' and tool_name='update_appointment' and outcome='succeeded' and entity_id='${appointmentId}'::uuid and created_at>='${actionStartedAt}'::timestamptz),'invalid_action_status',(select status from public.mirian_ai_pending_actions where id='${invalidActionId}'::uuid))::text;`));
+    assert.equal(confirmation.status,200,"CTX-026 valid confirmation failed.");
+    assert.equal(confirmationDigest,expectedSourceDigest,"CTX-026 confirmation must be served by the verified worktree Edge.");
+    assert.deepEqual(afterConfirm,{action_status:"succeeded",appointment_date:initial.date,start_time:validTime,audit_count:1,invalid_action_status:"pending"});
+    const replay=await fetch(`${apiUrl}/functions/v1/mirian-ai`,{method:"POST",headers:adminHeaders,body:JSON.stringify({mode:"confirm",pending_action_id:validActionId}),signal:AbortSignal.timeout(30_000)});
+    assert.equal(replay.status,200,"CTX-026 idempotent replay failed.");
+    const afterReplay=JSON.parse(query(`select json_build_object('action_status',(select status from public.mirian_ai_pending_actions where id='${validActionId}'::uuid),'appointments',(select count(*) from public.appointments where id='${appointmentId}'::uuid and appointment_date='${initial.date}'::date and start_time='${validTime}'::time),'success_audits',(select count(*) from public.mirian_ai_operation_logs where actor_user_id='${ids[0]}'::uuid and event_type='action' and tool_name='update_appointment' and outcome='succeeded' and entity_id='${appointmentId}'::uuid and created_at>='${actionStartedAt}'::timestamptz),'invalid_action_status',(select status from public.mirian_ai_pending_actions where id='${invalidActionId}'::uuid))::text;`));
+    assert.deepEqual(afterReplay,{action_status:"succeeded",appointments:1,success_audits:1,invalid_action_status:"pending"},"Replay must not duplicate the update or audit.");
+    const provider=JSON.parse(query(`select json_build_object('llm',coalesce(sum(llm_calls),0),'embeddings',coalesce(sum(embedding_calls),0),'rag',coalesce(sum(rag_queries),0))::text from public.mirian_ai_command_runs where owner_user_id='${ids[0]}'::uuid and started_at>='${actionStartedAt}'::timestamptz;`));
+    assert.deepEqual(provider,{llm:0,embeddings:0,rag:0},"CTX-026 confirmation must not call the provider.");
+    ctx026Result={recordType:"ctx026-independent-correction-e2e",scenarioId:"CTX-026",runId,projectId,apiOrigin:new URL(apiUrl).origin,databasePort:database.port,
+      originalActionTouched:false,syntheticAdminId:ids[0],syntheticAppointmentId:appointmentId,invalidActionId,validActionId,invalidTime:"11:00:00",validDate:initial.date,validTime,
+      invalidHttpStatus:invalidResponse.status,invalidErrorSanitized:true,invalidStateAfter:invalidAfter,validConfirmationHttpStatus:confirmation.status,confirmationSourceSha256:confirmationDigest,
+      validStateAfter:afterConfirm,replayHttpStatus:replay.status,replayStateAfter:afterReplay,providerCalls:0,neurons:0,productionWrites:false,
+      evaluation:{status:"approved",comparison:"invalid-validation-remains-pending-valid-confirmation-audited-and-idempotent"}};
+  }
+
   const dailyUsageBeforeCampaign=Number(query("select coalesce(reserved_neurons+actual_neurons,0) from public.mirian_ai_neuron_daily_usage where usage_date=(now() at time zone 'UTC')::date;"));
   const startedAt = new Date().toISOString();
   const env = {...process.env, SUPABASE_URL:apiUrl, SUPABASE_DB_URL:dbUrl, SUPABASE_PUBLISHABLE_KEY:publishableKey,
     MIRIAN_AI_TEST_ADMIN_EMAIL:identities[0].email, MIRIAN_AI_TEST_ADMIN_PASSWORD:password,
     MIRIAN_AI_TEST_CLIENT_TOKEN:clientSession.access_token,
     MIRIAN_AI_TEST_SERVICE_NAME:fixtureServiceName,
+    MIRIAN_AI_TEST_CLIENT_A_PHONE:clientPhones[0],
+    MIRIAN_AI_CTX_BOOKING_SLOTS:JSON.stringify(contextualBookingSlots),
+    MIRIAN_AI_CTX_BOOKING_FIXTURES:JSON.stringify(contextualClientFixtures),
+    MIRIAN_AI_CTX_BOOKING_SERVICE_IDS:JSON.stringify(contextualServiceIds),
+    MIRIAN_AI_CTX_BOOKING_SERVICE_NAMES:JSON.stringify(contextualServiceNames),
       MIRIAN_AI_TEST_CLIENT_A_NAME:clientFixtureNames[0],
       MIRIAN_AI_TEST_CLIENT_B_NAME:clientFixtureNames[1],
     MIRIAN_AI_LOCAL_DB_CONTAINER:dbContainer, MIRIAN_AI_DOCKER_CONTEXT:dockerContext,
@@ -529,10 +740,12 @@ try {
     preexistingAuthUsersUntouched:true,triggersActive:true,productionWebhookEvents:0,productionWrites:false,providerCalls:Number(metrics.llm_calls)})}\n`, {encoding:"utf8",mode:0o600});
   const cleanup = await cleanupSyntheticRun(ids);
   appendCleanupEvidence(runId, ids, cleanup, true);
+  const ctx026Closeout = ctx026Result ? recordCtx026Approval(ctx026Result, cleanup, runId) : null;
   console.log(JSON.stringify({result:"passed",runId,total:summary.total,passed:summary.passed,failed:summary.failed,
     sourceSha256:summary.sourceSha256,functionVersion:summary.functionVersion,
     isolatedLedger:metrics,evidencePath,createdSyntheticAuthUsers:created.length,preexistingAuthUsersUntouched:true,
-    providerCalls:Number(metrics.llm_calls),neurons:Number(metrics.daily_used),productionWrites:false,authenticatedNonAdminRlsPassed:true,cleanupVerified:true,syntheticAuthIds:created.map(({id,role})=>({id,role})),syntheticRecordIds:fixtureIds}));
+    providerCalls:Number(metrics.llm_calls),neurons:Number(metrics.daily_used),productionWrites:false,authenticatedNonAdminRlsPassed:true,cleanupVerified:true,
+    ...(ctx026Closeout ? {ctx026Matrix:ctx026Closeout.counts} : {}),syntheticAuthIds:created.map(({id,role})=>({id,role})),syntheticRecordIds:fixtureIds}));
 } catch (error) {
   const ids = created.map((user) => user.id);
   try {

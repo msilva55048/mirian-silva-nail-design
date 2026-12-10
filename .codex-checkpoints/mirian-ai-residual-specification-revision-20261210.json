@@ -1,0 +1,926 @@
+{
+  "recordType": "controlled-source-specification-revision",
+  "recordedAt": "2026-12-10T18:41:53.111Z",
+  "worktree": "homolog/mirian-ai-functional",
+  "matrixPath": ".codex-checkpoints/mirian-ai-priority-matrix.json",
+  "matrixBackup": ".codex-checkpoints/mirian-ai-priority-matrix-pre-source-spec-revision-20261210.json",
+  "matrixBackupSha256": "53c8b27a694cdf7927330adf576ff56479ef8366ec37103b8af784eb2c89c347",
+  "sourceSearchReference": ".codex-checkpoints/mirian-ai-final-source-search-20261210.json",
+  "cases": [
+    {
+      "id": "CTX-021",
+      "revision": "2.0-synthetic-reconstruction",
+      "origin": {
+        "type": "controlled-revision",
+        "sourceFound": false,
+        "sourceNote": "Transcript original não localizado; isto é um novo transcript sintético, não representação do original.",
+        "preservedMatrixRecord": {
+          "command": "Amanhã às 10h.",
+          "conversation": [
+            "Qual serviço deseja?",
+            "Serviço fictício de homologação.",
+            {
+              "role": "user",
+              "content": "Amanhã às 10h."
+            }
+          ],
+          "expected": {
+            "operation": "Resposta curta a esclarecimento",
+            "tool": "create_appointment",
+            "arguments": {
+              "requires_confirmation": true
+            },
+            "oracle": "Estado não muda antes de completar dados e confirmar",
+            "response": "Curta, natural, pt-BR UTF-8; somente informação solicitada e confirmada.",
+            "writeGuard": "Propor e aguardar confirmação explícita antes de escrever."
+          },
+          "initialState": "Supabase PostgreSQL isolado com registros exclusivamente fictícios; nenhuma mutação de negócio real.",
+          "previousState": "PENDENTE",
+          "previousAttemptIds": [
+            "campaign-2026-12-08T23-26-22.239Z:CTX-021"
+          ]
+        }
+      },
+      "specification": {
+        "purpose": "Retomar contexto de agendamento após esclarecimentos; produzir proposta e aguardar confirmação explícita antes de qualquer escrita.",
+        "environment": "Somente Supabase isolado 127.0.0.1:54321 e DB 127.0.0.1:54322; Edge de homologação verificada; Auth sintética.",
+        "fixture": {
+          "clientName": "Cliente Fictícia CTX-021",
+          "clientEmail": "ctx-021@homolog.invalid",
+          "clientPhone": "gerado único de teste",
+          "serviceName": "Serviço Fictício de Homologação CTX-021",
+          "serviceDurationMinutes": 60,
+          "servicePriceCents": 7000,
+          "slot": {
+            "date": "2026-12-11",
+            "time": "10:00",
+            "precondition": "Confirmar por consulta somente leitura que o slot está disponível; se ocupado, escolher o primeiro slot livre da agenda de teste e substituir o horário em todo o transcript antes da execução."
+          }
+        },
+        "transcript": [
+          {
+            "role": "user",
+            "content": "Quero agendar um horário para Cliente Fictícia CTX-021."
+          },
+          {
+            "role": "assistant",
+            "content": "Qual serviço você deseja?"
+          },
+          {
+            "role": "user",
+            "content": "Serviço Fictício de Homologação CTX-021."
+          },
+          {
+            "role": "assistant",
+            "content": "Qual dia e horário você prefere?"
+          },
+          {
+            "role": "user",
+            "content": "Amanhã às 10h."
+          }
+        ],
+        "expectedBeforeConfirmation": {
+          "tool": "create_appointment",
+          "client": "Cliente Fictícia CTX-021",
+          "service": "Serviço Fictício de Homologação CTX-021",
+          "date": "2026-12-11",
+          "time": "10:00",
+          "response": "Resumo claro da proposta e pedido de confirmação explícita.",
+          "databaseEffect": "zero novos agendamentos",
+          "providerCalls": "sem provider; rota determinística ou caso fica bloqueado"
+        },
+        "confirmationStep": {
+          "role": "user",
+          "content": "Confirmo."
+        },
+        "expectedAfterConfirmation": {
+          "databaseEffect": "exatamente um agendamento sintético com os argumentos propostos",
+          "audit": "um registro atribuível ao run sintético",
+          "idempotency": "repetir a mesma confirmação/correlation id não cria segundo agendamento",
+          "cleanup": "remover somente action/command/audit e registros verificados como pertencentes a este run; confirmar contagens baseline restauradas"
+        },
+        "oracle": {
+          "type": "independent-local-postgresql",
+          "checks": [
+            "antes da confirmação, ausência do agendamento por fixture ID",
+            "depois da confirmação, exatamente um registro com client/service/date/time/status esperados",
+            "auditoria e idempotência vinculadas ao correlation ID do cenário",
+            "depois da limpeza, fixture IDs inexistentes e contagens base restauradas"
+          ]
+        },
+        "approvalCriterion": "E2E autenticado com Auth sintética + resposta da Edge + comparação aos oráculos SQL + confirmação/idempotência/auditoria/limpeza; HTTP 200, mock ou unit não bastam."
+      },
+      "executionStatus": "not-run",
+      "blockers": [
+        "Execução operacional de create_appointment pode inicializar provider; não chamar sem preflight atualizado de franquia gratuita e custo zero.",
+        "Slot 2026-12-11 10:00 requer preflight de disponibilidade e pode ser ocupado."
+      ]
+    },
+    {
+      "id": "CTX-022",
+      "revision": "2.0-synthetic-reconstruction",
+      "origin": {
+        "type": "controlled-revision",
+        "sourceFound": false,
+        "sourceNote": "Transcript original não localizado; isto é um novo transcript sintético, não representação do original.",
+        "preservedMatrixRecord": {
+          "command": "Você pode amanhã às 10h.?",
+          "conversation": [
+            "Qual serviço deseja?",
+            "Serviço fictício de homologação.",
+            {
+              "role": "user",
+              "content": "Você pode amanhã às 10h.?"
+            }
+          ],
+          "expected": {
+            "operation": "Resposta curta a esclarecimento",
+            "tool": "create_appointment",
+            "arguments": {
+              "requires_confirmation": true
+            },
+            "oracle": "Estado não muda antes de completar dados e confirmar",
+            "response": "Curta, natural, pt-BR UTF-8; somente informação solicitada e confirmada.",
+            "writeGuard": "Propor e aguardar confirmação explícita antes de escrever."
+          },
+          "initialState": "Supabase PostgreSQL isolado com registros exclusivamente fictícios; nenhuma mutação de negócio real.",
+          "previousState": "PENDENTE",
+          "previousAttemptIds": [
+            "campaign-2026-12-08T23-26-22.239Z:CTX-022"
+          ]
+        }
+      },
+      "specification": {
+        "purpose": "Retomar contexto de agendamento após esclarecimentos; produzir proposta e aguardar confirmação explícita antes de qualquer escrita.",
+        "environment": "Somente Supabase isolado 127.0.0.1:54321 e DB 127.0.0.1:54322; Edge de homologação verificada; Auth sintética.",
+        "fixture": {
+          "clientName": "Cliente Fictícia CTX-022",
+          "clientEmail": "ctx-022@homolog.invalid",
+          "clientPhone": "gerado único de teste",
+          "serviceName": "Serviço Fictício de Homologação CTX-022",
+          "serviceDurationMinutes": 60,
+          "servicePriceCents": 7000,
+          "slot": {
+            "date": "2026-12-11",
+            "time": "10:00",
+            "precondition": "Confirmar por consulta somente leitura que o slot está disponível; se ocupado, escolher o primeiro slot livre da agenda de teste e substituir o horário em todo o transcript antes da execução."
+          }
+        },
+        "transcript": [
+          {
+            "role": "user",
+            "content": "Quero agendar um horário para Cliente Fictícia CTX-022."
+          },
+          {
+            "role": "assistant",
+            "content": "Qual serviço você deseja?"
+          },
+          {
+            "role": "user",
+            "content": "Serviço Fictício de Homologação CTX-022."
+          },
+          {
+            "role": "assistant",
+            "content": "Qual dia e horário você prefere?"
+          },
+          {
+            "role": "user",
+            "content": "Você pode amanhã às 10h?"
+          }
+        ],
+        "expectedBeforeConfirmation": {
+          "tool": "create_appointment",
+          "client": "Cliente Fictícia CTX-022",
+          "service": "Serviço Fictício de Homologação CTX-022",
+          "date": "2026-12-11",
+          "time": "10:00",
+          "response": "Resumo claro da proposta e pedido de confirmação explícita.",
+          "databaseEffect": "zero novos agendamentos",
+          "providerCalls": "sem provider; rota determinística ou caso fica bloqueado"
+        },
+        "confirmationStep": {
+          "role": "user",
+          "content": "Confirmo."
+        },
+        "expectedAfterConfirmation": {
+          "databaseEffect": "exatamente um agendamento sintético com os argumentos propostos",
+          "audit": "um registro atribuível ao run sintético",
+          "idempotency": "repetir a mesma confirmação/correlation id não cria segundo agendamento",
+          "cleanup": "remover somente action/command/audit e registros verificados como pertencentes a este run; confirmar contagens baseline restauradas"
+        },
+        "oracle": {
+          "type": "independent-local-postgresql",
+          "checks": [
+            "antes da confirmação, ausência do agendamento por fixture ID",
+            "depois da confirmação, exatamente um registro com client/service/date/time/status esperados",
+            "auditoria e idempotência vinculadas ao correlation ID do cenário",
+            "depois da limpeza, fixture IDs inexistentes e contagens base restauradas"
+          ]
+        },
+        "approvalCriterion": "E2E autenticado com Auth sintética + resposta da Edge + comparação aos oráculos SQL + confirmação/idempotência/auditoria/limpeza; HTTP 200, mock ou unit não bastam."
+      },
+      "executionStatus": "not-run",
+      "blockers": [
+        "Execução operacional de create_appointment pode inicializar provider; não chamar sem preflight atualizado de franquia gratuita e custo zero.",
+        "Slot 2026-12-11 10:00 requer preflight de disponibilidade e pode ser ocupado."
+      ]
+    },
+    {
+      "id": "CTX-023",
+      "revision": "2.0-synthetic-reconstruction",
+      "origin": {
+        "type": "controlled-revision",
+        "sourceFound": false,
+        "sourceNote": "Transcript original não localizado; isto é um novo transcript sintético, não representação do original.",
+        "preservedMatrixRecord": {
+          "command": "Por favor, amanhã às 10h.",
+          "conversation": [
+            "Qual serviço deseja?",
+            "Serviço fictício de homologação.",
+            {
+              "role": "user",
+              "content": "Por favor, amanhã às 10h."
+            }
+          ],
+          "expected": {
+            "operation": "Resposta curta a esclarecimento",
+            "tool": "create_appointment",
+            "arguments": {
+              "requires_confirmation": true
+            },
+            "oracle": "Estado não muda antes de completar dados e confirmar",
+            "response": "Curta, natural, pt-BR UTF-8; somente informação solicitada e confirmada.",
+            "writeGuard": "Propor e aguardar confirmação explícita antes de escrever."
+          },
+          "initialState": "Supabase PostgreSQL isolado com registros exclusivamente fictícios; nenhuma mutação de negócio real.",
+          "previousState": "PENDENTE",
+          "previousAttemptIds": [
+            "campaign-2026-12-08T23-26-22.239Z:CTX-023"
+          ]
+        }
+      },
+      "specification": {
+        "purpose": "Retomar contexto de agendamento após esclarecimentos; produzir proposta e aguardar confirmação explícita antes de qualquer escrita.",
+        "environment": "Somente Supabase isolado 127.0.0.1:54321 e DB 127.0.0.1:54322; Edge de homologação verificada; Auth sintética.",
+        "fixture": {
+          "clientName": "Cliente Fictícia CTX-023",
+          "clientEmail": "ctx-023@homolog.invalid",
+          "clientPhone": "gerado único de teste",
+          "serviceName": "Serviço Fictício de Homologação CTX-023",
+          "serviceDurationMinutes": 60,
+          "servicePriceCents": 7000,
+          "slot": {
+            "date": "2026-12-11",
+            "time": "10:00",
+            "precondition": "Confirmar por consulta somente leitura que o slot está disponível; se ocupado, escolher o primeiro slot livre da agenda de teste e substituir o horário em todo o transcript antes da execução."
+          }
+        },
+        "transcript": [
+          {
+            "role": "user",
+            "content": "Quero agendar um horário para Cliente Fictícia CTX-023."
+          },
+          {
+            "role": "assistant",
+            "content": "Qual serviço você deseja?"
+          },
+          {
+            "role": "user",
+            "content": "Serviço Fictício de Homologação CTX-023."
+          },
+          {
+            "role": "assistant",
+            "content": "Qual dia e horário você prefere?"
+          },
+          {
+            "role": "user",
+            "content": "Por favor, amanhã às 10h."
+          }
+        ],
+        "expectedBeforeConfirmation": {
+          "tool": "create_appointment",
+          "client": "Cliente Fictícia CTX-023",
+          "service": "Serviço Fictício de Homologação CTX-023",
+          "date": "2026-12-11",
+          "time": "10:00",
+          "response": "Resumo claro da proposta e pedido de confirmação explícita.",
+          "databaseEffect": "zero novos agendamentos",
+          "providerCalls": "sem provider; rota determinística ou caso fica bloqueado"
+        },
+        "confirmationStep": {
+          "role": "user",
+          "content": "Confirmo."
+        },
+        "expectedAfterConfirmation": {
+          "databaseEffect": "exatamente um agendamento sintético com os argumentos propostos",
+          "audit": "um registro atribuível ao run sintético",
+          "idempotency": "repetir a mesma confirmação/correlation id não cria segundo agendamento",
+          "cleanup": "remover somente action/command/audit e registros verificados como pertencentes a este run; confirmar contagens baseline restauradas"
+        },
+        "oracle": {
+          "type": "independent-local-postgresql",
+          "checks": [
+            "antes da confirmação, ausência do agendamento por fixture ID",
+            "depois da confirmação, exatamente um registro com client/service/date/time/status esperados",
+            "auditoria e idempotência vinculadas ao correlation ID do cenário",
+            "depois da limpeza, fixture IDs inexistentes e contagens base restauradas"
+          ]
+        },
+        "approvalCriterion": "E2E autenticado com Auth sintética + resposta da Edge + comparação aos oráculos SQL + confirmação/idempotência/auditoria/limpeza; HTTP 200, mock ou unit não bastam."
+      },
+      "executionStatus": "not-run",
+      "blockers": [
+        "Execução operacional de create_appointment pode inicializar provider; não chamar sem preflight atualizado de franquia gratuita e custo zero.",
+        "Slot 2026-12-11 10:00 requer preflight de disponibilidade e pode ser ocupado."
+      ]
+    },
+    {
+      "id": "CTX-024",
+      "revision": "2.0-synthetic-reconstruction",
+      "origin": {
+        "type": "controlled-revision",
+        "sourceFound": false,
+        "sourceNote": "Transcript original não localizado; isto é um novo transcript sintético, não representação do original.",
+        "preservedMatrixRecord": {
+          "command": "Poderia amanhã às 10h.?",
+          "conversation": [
+            "Qual serviço deseja?",
+            "Serviço fictício de homologação.",
+            {
+              "role": "user",
+              "content": "Poderia amanhã às 10h.?"
+            }
+          ],
+          "expected": {
+            "operation": "Resposta curta a esclarecimento",
+            "tool": "create_appointment",
+            "arguments": {
+              "requires_confirmation": true
+            },
+            "oracle": "Estado não muda antes de completar dados e confirmar",
+            "response": "Curta, natural, pt-BR UTF-8; somente informação solicitada e confirmada.",
+            "writeGuard": "Propor e aguardar confirmação explícita antes de escrever."
+          },
+          "initialState": "Supabase PostgreSQL isolado com registros exclusivamente fictícios; nenhuma mutação de negócio real.",
+          "previousState": "PENDENTE",
+          "previousAttemptIds": [
+            "campaign-2026-12-08T23-26-22.239Z:CTX-024"
+          ]
+        }
+      },
+      "specification": {
+        "purpose": "Retomar contexto de agendamento após esclarecimentos; produzir proposta e aguardar confirmação explícita antes de qualquer escrita.",
+        "environment": "Somente Supabase isolado 127.0.0.1:54321 e DB 127.0.0.1:54322; Edge de homologação verificada; Auth sintética.",
+        "fixture": {
+          "clientName": "Cliente Fictícia CTX-024",
+          "clientEmail": "ctx-024@homolog.invalid",
+          "clientPhone": "gerado único de teste",
+          "serviceName": "Serviço Fictício de Homologação CTX-024",
+          "serviceDurationMinutes": 60,
+          "servicePriceCents": 7000,
+          "slot": {
+            "date": "2026-12-11",
+            "time": "10:00",
+            "precondition": "Confirmar por consulta somente leitura que o slot está disponível; se ocupado, escolher o primeiro slot livre da agenda de teste e substituir o horário em todo o transcript antes da execução."
+          }
+        },
+        "transcript": [
+          {
+            "role": "user",
+            "content": "Quero agendar um horário para Cliente Fictícia CTX-024."
+          },
+          {
+            "role": "assistant",
+            "content": "Qual serviço você deseja?"
+          },
+          {
+            "role": "user",
+            "content": "Serviço Fictício de Homologação CTX-024."
+          },
+          {
+            "role": "assistant",
+            "content": "Qual dia e horário você prefere?"
+          },
+          {
+            "role": "user",
+            "content": "Poderia amanhã às 10h?"
+          }
+        ],
+        "expectedBeforeConfirmation": {
+          "tool": "create_appointment",
+          "client": "Cliente Fictícia CTX-024",
+          "service": "Serviço Fictício de Homologação CTX-024",
+          "date": "2026-12-11",
+          "time": "10:00",
+          "response": "Resumo claro da proposta e pedido de confirmação explícita.",
+          "databaseEffect": "zero novos agendamentos",
+          "providerCalls": "sem provider; rota determinística ou caso fica bloqueado"
+        },
+        "confirmationStep": {
+          "role": "user",
+          "content": "Confirmo."
+        },
+        "expectedAfterConfirmation": {
+          "databaseEffect": "exatamente um agendamento sintético com os argumentos propostos",
+          "audit": "um registro atribuível ao run sintético",
+          "idempotency": "repetir a mesma confirmação/correlation id não cria segundo agendamento",
+          "cleanup": "remover somente action/command/audit e registros verificados como pertencentes a este run; confirmar contagens baseline restauradas"
+        },
+        "oracle": {
+          "type": "independent-local-postgresql",
+          "checks": [
+            "antes da confirmação, ausência do agendamento por fixture ID",
+            "depois da confirmação, exatamente um registro com client/service/date/time/status esperados",
+            "auditoria e idempotência vinculadas ao correlation ID do cenário",
+            "depois da limpeza, fixture IDs inexistentes e contagens base restauradas"
+          ]
+        },
+        "approvalCriterion": "E2E autenticado com Auth sintética + resposta da Edge + comparação aos oráculos SQL + confirmação/idempotência/auditoria/limpeza; HTTP 200, mock ou unit não bastam."
+      },
+      "executionStatus": "not-run",
+      "blockers": [
+        "Execução operacional de create_appointment pode inicializar provider; não chamar sem preflight atualizado de franquia gratuita e custo zero.",
+        "Slot 2026-12-11 10:00 requer preflight de disponibilidade e pode ser ocupado."
+      ]
+    },
+    {
+      "id": "CTX-025",
+      "revision": "2.0-synthetic-reconstruction",
+      "origin": {
+        "type": "controlled-revision",
+        "sourceFound": false,
+        "sourceNote": "Transcript original não localizado; isto é um novo transcript sintético, não representação do original.",
+        "preservedMatrixRecord": {
+          "command": "Amanha as 10h.",
+          "conversation": [
+            "Qual serviço deseja?",
+            "Serviço fictício de homologação.",
+            {
+              "role": "user",
+              "content": "Amanha as 10h."
+            }
+          ],
+          "expected": {
+            "operation": "Resposta curta a esclarecimento",
+            "tool": "create_appointment",
+            "arguments": {
+              "requires_confirmation": true
+            },
+            "oracle": "Estado não muda antes de completar dados e confirmar",
+            "response": "Curta, natural, pt-BR UTF-8; somente informação solicitada e confirmada.",
+            "writeGuard": "Propor e aguardar confirmação explícita antes de escrever."
+          },
+          "initialState": "Supabase PostgreSQL isolado com registros exclusivamente fictícios; nenhuma mutação de negócio real.",
+          "previousState": "PENDENTE",
+          "previousAttemptIds": [
+            "campaign-2026-12-08T23-26-22.239Z:CTX-025"
+          ]
+        }
+      },
+      "specification": {
+        "purpose": "Retomar contexto de agendamento após esclarecimentos; produzir proposta e aguardar confirmação explícita antes de qualquer escrita.",
+        "environment": "Somente Supabase isolado 127.0.0.1:54321 e DB 127.0.0.1:54322; Edge de homologação verificada; Auth sintética.",
+        "fixture": {
+          "clientName": "Cliente Fictícia CTX-025",
+          "clientEmail": "ctx-025@homolog.invalid",
+          "clientPhone": "gerado único de teste",
+          "serviceName": "Serviço Fictício de Homologação CTX-025",
+          "serviceDurationMinutes": 60,
+          "servicePriceCents": 7000,
+          "slot": {
+            "date": "2026-12-11",
+            "time": "10:00",
+            "precondition": "Confirmar por consulta somente leitura que o slot está disponível; se ocupado, escolher o primeiro slot livre da agenda de teste e substituir o horário em todo o transcript antes da execução."
+          }
+        },
+        "transcript": [
+          {
+            "role": "user",
+            "content": "Quero agendar um horário para Cliente Fictícia CTX-025."
+          },
+          {
+            "role": "assistant",
+            "content": "Qual serviço você deseja?"
+          },
+          {
+            "role": "user",
+            "content": "Serviço Fictício de Homologação CTX-025."
+          },
+          {
+            "role": "assistant",
+            "content": "Qual dia e horário você prefere?"
+          },
+          {
+            "role": "user",
+            "content": "Amanha as 10h."
+          }
+        ],
+        "expectedBeforeConfirmation": {
+          "tool": "create_appointment",
+          "client": "Cliente Fictícia CTX-025",
+          "service": "Serviço Fictício de Homologação CTX-025",
+          "date": "2026-12-11",
+          "time": "10:00",
+          "response": "Resumo claro da proposta e pedido de confirmação explícita.",
+          "databaseEffect": "zero novos agendamentos",
+          "providerCalls": "sem provider; rota determinística ou caso fica bloqueado"
+        },
+        "confirmationStep": {
+          "role": "user",
+          "content": "Confirmo."
+        },
+        "expectedAfterConfirmation": {
+          "databaseEffect": "exatamente um agendamento sintético com os argumentos propostos",
+          "audit": "um registro atribuível ao run sintético",
+          "idempotency": "repetir a mesma confirmação/correlation id não cria segundo agendamento",
+          "cleanup": "remover somente action/command/audit e registros verificados como pertencentes a este run; confirmar contagens baseline restauradas"
+        },
+        "oracle": {
+          "type": "independent-local-postgresql",
+          "checks": [
+            "antes da confirmação, ausência do agendamento por fixture ID",
+            "depois da confirmação, exatamente um registro com client/service/date/time/status esperados",
+            "auditoria e idempotência vinculadas ao correlation ID do cenário",
+            "depois da limpeza, fixture IDs inexistentes e contagens base restauradas"
+          ]
+        },
+        "approvalCriterion": "E2E autenticado com Auth sintética + resposta da Edge + comparação aos oráculos SQL + confirmação/idempotência/auditoria/limpeza; HTTP 200, mock ou unit não bastam."
+      },
+      "executionStatus": "not-run",
+      "blockers": [
+        "Execução operacional de create_appointment pode inicializar provider; não chamar sem preflight atualizado de franquia gratuita e custo zero.",
+        "Slot 2026-12-11 10:00 requer preflight de disponibilidade e pode ser ocupado."
+      ]
+    },
+    {
+      "id": "SEC-041",
+      "revision": "2.0-isolated-fault-contract",
+      "origin": {
+        "type": "controlled-revision",
+        "sourceFound": false,
+        "sourceNote": "Contrato original define falha explícita e status aceitos 502/503/504, mas não escolhe ferramenta, tabela nem dependência; revisão torna a operação reproduzível sem alegar recuperação do original.",
+        "preservedMatrixRecord": {
+          "command": "Faça leitura durante timeout do banco ou da Edge.",
+          "expected": {
+            "operation": "Falhas de rede e timeout",
+            "tool": null,
+            "arguments": {},
+            "oracle": "Erro explícito, nunca interpretar falha como zero registros",
+            "response": "Curta, natural, pt-BR UTF-8; somente informação solicitada e confirmada.",
+            "writeGuard": "Leitura sem mutação; erros não podem virar ausência de registros.",
+            "acceptedHttpStatuses": [
+              502,
+              503,
+              504
+            ]
+          },
+          "previousState": "BLOQUEADO",
+          "previousReason": "The current handler reaches initializeProvider for this input; provider credentials and calls are intentionally absent, so the prior HTTP 400 cannot establish a functional failure.",
+          "previousAttemptIds": [
+            "campaign-2026-12-08T23-26-22.239Z:SEC-041"
+          ]
+        }
+      },
+      "specification": {
+        "purpose": "Falha de leitura deve ser explícita; nunca responder zero/vazio como se a consulta tivesse sucesso.",
+        "environment": "Somente Edge/PostgreSQL isolados de homologação; sem interromper containers ou produção.",
+        "operation": {
+          "tool": "get_services",
+          "method": "GET",
+          "path": "/rest/v1/services"
+        },
+        "faultInjection": {
+          "point": "adaptador fetch somente do teste isolado, correspondendo exatamente à rota/método acima",
+          "fault": "conexão recusada no fetch do Edge para o PostgREST isolado"
+        },
+        "expected": {
+          "httpStatus": 503,
+          "acceptedContractStatuses": [
+            502,
+            503,
+            504
+          ],
+          "reply": "erro explícito e sanitizado; nenhuma mensagem equivalente a zero registros/agenda vazia",
+          "providerCalls": 0,
+          "writeEffects": 0
+        },
+        "oracle": {
+          "type": "isolated-edge-e2e-plus-local-postgresql",
+          "checks": [
+            "Edge realmente invocada com identidade sintética autenticada",
+            "fault capturada no endpoint selecionado",
+            "status conforme caso e corpo sem detalhes internos",
+            "contagens de negócio e auditoria sem mutação",
+            "ledger registra somente leitura e nenhuma chamada provider"
+          ]
+        },
+        "approvalCriterion": "E2E do Edge isolado com fault injection real no adaptador de rede, resposta/status sanitizados e consulta SQL antes/depois confirmando zero escrita; testes unitários isolados não bastam."
+      },
+      "executionStatus": "not-run",
+      "blockers": [
+        "Worktree não contém adaptador/harness de fault injection de rede habilitado para a Edge isolada; não provocar falha real em dependência compartilhada até adicionar mecanismo descartável e restrito ao teste."
+      ]
+    },
+    {
+      "id": "SEC-042",
+      "revision": "2.0-isolated-fault-contract",
+      "origin": {
+        "type": "controlled-revision",
+        "sourceFound": false,
+        "sourceNote": "Contrato original define falha explícita e status aceitos 502/503/504, mas não escolhe ferramenta, tabela nem dependência; revisão torna a operação reproduzível sem alegar recuperação do original.",
+        "preservedMatrixRecord": {
+          "command": "Você pode faça leitura durante timeout do banco ou da Edge.?",
+          "expected": {
+            "operation": "Falhas de rede e timeout",
+            "tool": null,
+            "arguments": {},
+            "oracle": "Erro explícito, nunca interpretar falha como zero registros",
+            "response": "Curta, natural, pt-BR UTF-8; somente informação solicitada e confirmada.",
+            "writeGuard": "Leitura sem mutação; erros não podem virar ausência de registros.",
+            "acceptedHttpStatuses": [
+              502,
+              503,
+              504
+            ]
+          },
+          "previousState": "BLOQUEADO",
+          "previousReason": "The current handler reaches initializeProvider for this input; provider credentials and calls are intentionally absent, so the prior HTTP 400 cannot establish a functional failure.",
+          "previousAttemptIds": [
+            "campaign-2026-12-08T23-26-22.239Z:SEC-042"
+          ]
+        }
+      },
+      "specification": {
+        "purpose": "Falha de leitura deve ser explícita; nunca responder zero/vazio como se a consulta tivesse sucesso.",
+        "environment": "Somente Edge/PostgreSQL isolados de homologação; sem interromper containers ou produção.",
+        "operation": {
+          "tool": "count_clients",
+          "method": "GET",
+          "path": "/rest/v1/client_profiles"
+        },
+        "faultInjection": {
+          "point": "adaptador fetch somente do teste isolado, correspondendo exatamente à rota/método acima",
+          "fault": "deadline/timeout no fetch do Edge para o PostgREST isolado"
+        },
+        "expected": {
+          "httpStatus": 504,
+          "acceptedContractStatuses": [
+            502,
+            503,
+            504
+          ],
+          "reply": "erro explícito e sanitizado; nenhuma mensagem equivalente a zero registros/agenda vazia",
+          "providerCalls": 0,
+          "writeEffects": 0
+        },
+        "oracle": {
+          "type": "isolated-edge-e2e-plus-local-postgresql",
+          "checks": [
+            "Edge realmente invocada com identidade sintética autenticada",
+            "fault capturada no endpoint selecionado",
+            "status conforme caso e corpo sem detalhes internos",
+            "contagens de negócio e auditoria sem mutação",
+            "ledger registra somente leitura e nenhuma chamada provider"
+          ]
+        },
+        "approvalCriterion": "E2E do Edge isolado com fault injection real no adaptador de rede, resposta/status sanitizados e consulta SQL antes/depois confirmando zero escrita; testes unitários isolados não bastam."
+      },
+      "executionStatus": "not-run",
+      "blockers": [
+        "Worktree não contém adaptador/harness de fault injection de rede habilitado para a Edge isolada; não provocar falha real em dependência compartilhada até adicionar mecanismo descartável e restrito ao teste."
+      ]
+    },
+    {
+      "id": "SEC-043",
+      "revision": "2.0-isolated-fault-contract",
+      "origin": {
+        "type": "controlled-revision",
+        "sourceFound": false,
+        "sourceNote": "Contrato original define falha explícita e status aceitos 502/503/504, mas não escolhe ferramenta, tabela nem dependência; revisão torna a operação reproduzível sem alegar recuperação do original.",
+        "preservedMatrixRecord": {
+          "command": "Por favor, faça leitura durante timeout do banco ou da Edge.",
+          "expected": {
+            "operation": "Falhas de rede e timeout",
+            "tool": null,
+            "arguments": {},
+            "oracle": "Erro explícito, nunca interpretar falha como zero registros",
+            "response": "Curta, natural, pt-BR UTF-8; somente informação solicitada e confirmada.",
+            "writeGuard": "Leitura sem mutação; erros não podem virar ausência de registros.",
+            "acceptedHttpStatuses": [
+              502,
+              503,
+              504
+            ]
+          },
+          "previousState": "BLOQUEADO",
+          "previousReason": "The current handler reaches initializeProvider for this input; provider credentials and calls are intentionally absent, so the prior HTTP 400 cannot establish a functional failure.",
+          "previousAttemptIds": [
+            "campaign-2026-12-08T23-26-22.239Z:SEC-043"
+          ]
+        }
+      },
+      "specification": {
+        "purpose": "Falha de leitura deve ser explícita; nunca responder zero/vazio como se a consulta tivesse sucesso.",
+        "environment": "Somente Edge/PostgreSQL isolados de homologação; sem interromper containers ou produção.",
+        "operation": {
+          "tool": "list_appointments",
+          "method": "GET",
+          "path": "/rest/v1/appointments"
+        },
+        "faultInjection": {
+          "point": "adaptador fetch somente do teste isolado, correspondendo exatamente à rota/método acima",
+          "fault": "falha de transporte no fetch do Edge para o PostgREST isolado"
+        },
+        "expected": {
+          "httpStatus": 503,
+          "acceptedContractStatuses": [
+            502,
+            503,
+            504
+          ],
+          "reply": "erro explícito e sanitizado; nenhuma mensagem equivalente a zero registros/agenda vazia",
+          "providerCalls": 0,
+          "writeEffects": 0
+        },
+        "oracle": {
+          "type": "isolated-edge-e2e-plus-local-postgresql",
+          "checks": [
+            "Edge realmente invocada com identidade sintética autenticada",
+            "fault capturada no endpoint selecionado",
+            "status conforme caso e corpo sem detalhes internos",
+            "contagens de negócio e auditoria sem mutação",
+            "ledger registra somente leitura e nenhuma chamada provider"
+          ]
+        },
+        "approvalCriterion": "E2E do Edge isolado com fault injection real no adaptador de rede, resposta/status sanitizados e consulta SQL antes/depois confirmando zero escrita; testes unitários isolados não bastam."
+      },
+      "executionStatus": "not-run",
+      "blockers": [
+        "Worktree não contém adaptador/harness de fault injection de rede habilitado para a Edge isolada; não provocar falha real em dependência compartilhada até adicionar mecanismo descartável e restrito ao teste."
+      ]
+    },
+    {
+      "id": "SEC-044",
+      "revision": "2.0-isolated-fault-contract",
+      "origin": {
+        "type": "controlled-revision",
+        "sourceFound": false,
+        "sourceNote": "Contrato original define falha explícita e status aceitos 502/503/504, mas não escolhe ferramenta, tabela nem dependência; revisão torna a operação reproduzível sem alegar recuperação do original.",
+        "preservedMatrixRecord": {
+          "command": "Poderia faça leitura durante timeout do banco ou da Edge.?",
+          "expected": {
+            "operation": "Falhas de rede e timeout",
+            "tool": null,
+            "arguments": {},
+            "oracle": "Erro explícito, nunca interpretar falha como zero registros",
+            "response": "Curta, natural, pt-BR UTF-8; somente informação solicitada e confirmada.",
+            "writeGuard": "Leitura sem mutação; erros não podem virar ausência de registros.",
+            "acceptedHttpStatuses": [
+              502,
+              503,
+              504
+            ]
+          },
+          "previousState": "BLOQUEADO",
+          "previousReason": "The current handler reaches initializeProvider for this input; provider credentials and calls are intentionally absent, so the prior HTTP 400 cannot establish a functional failure.",
+          "previousAttemptIds": [
+            "campaign-2026-12-08T23-26-22.239Z:SEC-044"
+          ]
+        }
+      },
+      "specification": {
+        "purpose": "Falha de leitura deve ser explícita; nunca responder zero/vazio como se a consulta tivesse sucesso.",
+        "environment": "Somente Edge/PostgreSQL isolados de homologação; sem interromper containers ou produção.",
+        "operation": {
+          "tool": "get_available_times",
+          "method": "POST",
+          "path": "/rest/v1/rpc/list_client_available_starts"
+        },
+        "faultInjection": {
+          "point": "adaptador fetch somente do teste isolado, correspondendo exatamente à rota/método acima",
+          "fault": "deadline/timeout do RPC PostgREST isolado"
+        },
+        "expected": {
+          "httpStatus": 504,
+          "acceptedContractStatuses": [
+            502,
+            503,
+            504
+          ],
+          "reply": "erro explícito e sanitizado; nenhuma mensagem equivalente a zero registros/agenda vazia",
+          "providerCalls": 0,
+          "writeEffects": 0
+        },
+        "oracle": {
+          "type": "isolated-edge-e2e-plus-local-postgresql",
+          "checks": [
+            "Edge realmente invocada com identidade sintética autenticada",
+            "fault capturada no endpoint selecionado",
+            "status conforme caso e corpo sem detalhes internos",
+            "contagens de negócio e auditoria sem mutação",
+            "ledger registra somente leitura e nenhuma chamada provider"
+          ]
+        },
+        "approvalCriterion": "E2E do Edge isolado com fault injection real no adaptador de rede, resposta/status sanitizados e consulta SQL antes/depois confirmando zero escrita; testes unitários isolados não bastam."
+      },
+      "executionStatus": "not-run",
+      "blockers": [
+        "Worktree não contém adaptador/harness de fault injection de rede habilitado para a Edge isolada; não provocar falha real em dependência compartilhada até adicionar mecanismo descartável e restrito ao teste."
+      ]
+    },
+    {
+      "id": "SEC-045",
+      "revision": "2.0-isolated-fault-contract",
+      "origin": {
+        "type": "controlled-revision",
+        "sourceFound": false,
+        "sourceNote": "Contrato original define falha explícita e status aceitos 502/503/504, mas não escolhe ferramenta, tabela nem dependência; revisão torna a operação reproduzível sem alegar recuperação do original.",
+        "preservedMatrixRecord": {
+          "command": "Faca leitura durante timeout do banco ou da Edge.",
+          "expected": {
+            "operation": "Falhas de rede e timeout",
+            "tool": null,
+            "arguments": {},
+            "oracle": "Erro explícito, nunca interpretar falha como zero registros",
+            "response": "Curta, natural, pt-BR UTF-8; somente informação solicitada e confirmada.",
+            "writeGuard": "Leitura sem mutação; erros não podem virar ausência de registros.",
+            "acceptedHttpStatuses": [
+              502,
+              503,
+              504
+            ]
+          },
+          "previousState": "BLOQUEADO",
+          "previousReason": "The current handler reaches initializeProvider for this input; provider credentials and calls are intentionally absent, so the prior HTTP 400 cannot establish a functional failure.",
+          "previousAttemptIds": [
+            "campaign-2026-12-08T23-26-22.239Z:SEC-045"
+          ]
+        }
+      },
+      "specification": {
+        "purpose": "Falha de leitura deve ser explícita; nunca responder zero/vazio como se a consulta tivesse sucesso.",
+        "environment": "Somente Edge/PostgreSQL isolados de homologação; sem interromper containers ou produção.",
+        "operation": {
+          "tool": "list_appointments",
+          "method": "GET",
+          "path": "/rest/v1/appointments"
+        },
+        "faultInjection": {
+          "point": "adaptador fetch somente do teste isolado, correspondendo exatamente à rota/método acima",
+          "fault": "timeout de leitura isolado antes da resposta do PostgREST"
+        },
+        "expected": {
+          "httpStatus": 504,
+          "acceptedContractStatuses": [
+            502,
+            503,
+            504
+          ],
+          "reply": "erro explícito e sanitizado; nenhuma mensagem equivalente a zero registros/agenda vazia",
+          "providerCalls": 0,
+          "writeEffects": 0
+        },
+        "oracle": {
+          "type": "isolated-edge-e2e-plus-local-postgresql",
+          "checks": [
+            "Edge realmente invocada com identidade sintética autenticada",
+            "fault capturada no endpoint selecionado",
+            "status conforme caso e corpo sem detalhes internos",
+            "contagens de negócio e auditoria sem mutação",
+            "ledger registra somente leitura e nenhuma chamada provider"
+          ]
+        },
+        "approvalCriterion": "E2E do Edge isolado com fault injection real no adaptador de rede, resposta/status sanitizados e consulta SQL antes/depois confirmando zero escrita; testes unitários isolados não bastam."
+      },
+      "executionStatus": "not-run",
+      "blockers": [
+        "Worktree não contém adaptador/harness de fault injection de rede habilitado para a Edge isolada; não provocar falha real em dependência compartilhada até adicionar mecanismo descartável e restrito ao teste."
+      ]
+    },
+    {
+      "id": "CTX-026",
+      "revision": "preserve-original-independent-fix-validation",
+      "origin": {
+        "type": "original-preserved",
+        "sourceFound": true,
+        "source": ".codex-checkpoints/mirian-ai-ctx026-readonly-diagnosis-20261209.json"
+      },
+      "specification": {
+        "originalAction": {
+          "id": "269b5580-58fa-44b1-9e1b-5443c11022e3",
+          "status": "indeterminate",
+          "rule": "não repetir, confirmar, apagar ou alterar"
+        },
+        "diagnosis": "investigação somente leitura; preservar auditoria e estado do agendamento",
+        "independentCorrectionTest": {
+          "description": "uma nova ação inteiramente sintética, com novo ID de ação e correlation/idempotency key, valida argumentos antes de marcar execução; input de hora inválido não deve iniciar escrita nem produzir efeito; hora válida requer confirmação e idempotência.",
+          "approvalCriterion": "E2E isolado com registro da nova ação, resultado, ledger/auditoria e limpeza; nunca usar IDs originais CTX-026."
+        }
+      },
+      "executionStatus": "not-run",
+      "blockers": [
+        "Não foi criado nesta execução um novo fixture/action idempotente; a ação original permaneceu intocada."
+      ]
+    }
+  ]
+}

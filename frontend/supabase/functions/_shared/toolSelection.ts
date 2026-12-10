@@ -94,9 +94,11 @@ export function hasOperationalIntent(message: string) {
 }
 
 /**
- * Carries an operational request forward only while the assistant is asking
- * the immediately preceding clarification question. This lets a short answer
- * such as a service name retain the tools and safety context of the request.
+ * Carries an operational request through a chain of assistant clarification
+ * questions. Every intermediate assistant turn must remain a question, and
+ * the earliest user turn in the chain must contain an operational request.
+ * This lets a service answer and then a date/time answer stay attached to the
+ * original booking request without carrying intent across a completed reply.
  */
 export function activeClarificationRequest(
   messages: Array<{ role: string; content: string }>,
@@ -106,9 +108,7 @@ export function activeClarificationRequest(
   if (!last || last.role !== "user") return last?.content ?? "";
 
   let assistantIndex = lastIndex - 1;
-  while (assistantIndex >= 0 && messages[assistantIndex].role !== "assistant") {
-    assistantIndex -= 1;
-  }
+  while (assistantIndex >= 0 && messages[assistantIndex].role !== "assistant") assistantIndex -= 1;
   if (assistantIndex < 0) return last.content;
 
   // Carry an immediately preceding client cohort into the common follow-up
@@ -127,13 +127,25 @@ export function activeClarificationRequest(
     return `${priorUser.content}\nSolicitação contextual: ${last.content}\nInterpretação: conte somente as clientes do grupo e dos filtros da solicitação anterior que não têm agendamento futuro; use query_clients com response_focus=count e segment=without_future_appointments, preservando os filtros anteriores.`;
   }
 
-  const assistantText = messages[assistantIndex].content.trim();
-  if (!assistantText.endsWith("?")) return last.content;
+  if (!messages[assistantIndex].content.trim().endsWith("?")) return last.content;
+  if (!priorUser) return last.content;
 
-  if (!priorUser || !hasOperationalIntent(priorUser.content)) {
-    return last.content;
+  let chainStartIndex = priorUserIndex;
+  while (chainStartIndex > 0) {
+    let earlierAssistantIndex = chainStartIndex - 1;
+    while (earlierAssistantIndex >= 0 && messages[earlierAssistantIndex].role !== "assistant") earlierAssistantIndex -= 1;
+    if (earlierAssistantIndex < 0) break;
+    if (!messages[earlierAssistantIndex].content.trim().endsWith("?")) return last.content;
+    let earlierUserIndex = earlierAssistantIndex - 1;
+    while (earlierUserIndex >= 0 && messages[earlierUserIndex].role !== "user") earlierUserIndex -= 1;
+    if (earlierUserIndex < 0) break;
+    chainStartIndex = earlierUserIndex;
   }
-  return `${priorUser.content}\n${last.content}`;
+  const originalRequest = messages[chainStartIndex].content;
+  const startsAsReadQuestion = /^(?:qual|quais|quanto|quantos|quantas|quando|onde|como|mostre|liste|consulte|me diga|me mostre|quero saber|tem|tenho)\b/.test(NORMALIZE(originalRequest));
+  if (!hasOperationalIntent(originalRequest) ||
+      (!isExplicitMutationRequest(originalRequest) && !startsAsReadQuestion)) return last.content;
+  return messages.slice(chainStartIndex, lastIndex + 1).map((message) => message.content).join("\n");
 }
 
 /** Deterministic read plan for a count over a recently requested new-client cohort. */
@@ -448,6 +460,14 @@ export function deterministicAdminReadPlan(
   const contextualFinance = contextualFinancePeriodPlan(messages);
   if (contextualFinance) return contextualFinance;
   const text = NORMALIZE(last.content);
+  if (!isExplicitMutationRequest(last.content) &&
+    /\b(?:proxim\w*|seguinte)\s+(?:agendament\w*|atendiment\w*)\b/.test(text)) {
+    const match = last.content.match(/\b(?:pr[oó]xim\w*|seguinte)\s+(?:agendament\w*|atendiment\w*)\s+(?:da\s+cliente\s+|de\s+)([\p{L}][\p{L}'’-]*(?:\s+[\p{L}][\p{L}'’-]*){0,3})\s*[?.!]*$/iu);
+    const clientQuery = match?.[1]?.trim().replace(/\s+/g, " ") ?? "";
+    if (clientQuery.length >= 2 && clientQuery.length <= 100) {
+      return {name: "list_appointments", args: {response_focus: "upcoming", period: "upcoming", client_query: clientQuery}};
+    }
+  }
   if (/\bverif\w*\b.{0,48}\bcadast\w*\b.{0,32}\bduplicad\w*\b.{0,32}\bincomplet\w*\b/.test(text)) {
     return {name:"get_client_data_quality",args:{}};
   }
@@ -539,7 +559,20 @@ export function deterministicAdminReadPlan(
     };
   }
   if (/\bquantas?\s+clientes?\b.{0,48}\b(cadastrad\w*|registrad\w*)\b/.test(text)) {
-    return { name: "query_clients", args: { response_focus: "count", segment: "all" } };
+    return { name: "count_clients", args: { response_focus: "count" } };
+  }
+  if (!isExplicitMutationRequest(last.content) &&
+    /\bhorari\w*\b/.test(text) && /\b(dispon[ií]v\w*|livr\w*)\b/.test(text) &&
+    !/\bquantos?\s+horarios?\b/.test(text) && !/\bamanh\w*\b/.test(text)) {
+    const namedRange = inferNamedCalendarMonth(last.content, now);
+    const relativeRangeName = inferBusinessPeriod(last.content);
+    if (namedRange && relativeRangeName) return null;
+    if (namedRange) {
+      return {name: "get_available_times", args: {response_focus: "availability", period: "custom", date_from: namedRange.from, date_to: namedRange.to, __request_text: last.content}};
+    }
+    if (relativeRangeName) {
+      return {name: "get_available_times", args: {response_focus: "availability", period: relativeRangeName, __request_text: last.content}};
+    }
   }
   if (/\bquantos?\s+horarios?\b.{0,48}\b(disponiv\w*|livres?)\b.{0,32}\b(mes|mensal)\b/.test(text)) {
     return { name: "get_available_times", args: { response_focus: "count", period: "this_month" } };
@@ -852,6 +885,10 @@ export function dateScopedReadTools(
   message: string,
   allowedNames: string[],
 ): string[] | null {
+  // An explicit mutation may contain a date/time too, but it must retain the
+  // mutation tool path. Restricting it to date-scoped read tools silently
+  // turns a contextual booking into an unrelated availability query.
+  if (isExplicitMutationRequest(message)) return null;
   if (!isDateScopedScheduleQuestion(message)) return null;
   const normalized = NORMALIZE(message);
   const names = /\b(bloque\w*|fechad\w*|fechament\w*)\b/.test(normalized)
@@ -1051,6 +1088,16 @@ export function explicitClientProfileQuery(message: string): string | null {
 
 export function selectToolNames(message: string, allowedNames: string[]) {
   const normalized = NORMALIZE(message);
+  // The create tool resolves client/service and verifies availability itself
+  // before persisting a pending proposal. Exposing separate read tools first
+  // made the runtime prune all tools after a successful read, so it could
+  // never reach the required create proposal in a multi-turn booking.
+  if (
+    isExplicitMutationRequest(message) &&
+    /\b(?:agend\w*|marc\w*)\b/.test(normalized)
+  ) {
+    return allowedNames.filter((name) => name === "create_appointment");
+  }
   // A plain request for a named client's profile does not need the broad
   // client tool group (which can exceed the provider's safe prompt budget).
   // Keep only the lookup and detail tools; the handler must still resolve an

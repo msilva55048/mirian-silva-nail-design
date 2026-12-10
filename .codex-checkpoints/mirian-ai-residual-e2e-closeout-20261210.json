@@ -1,0 +1,57 @@
+{
+  "recordType": "residual-e2e-closeout",
+  "recordedAt": "2026-12-10T20:29:00Z",
+  "worktree": "homolog/mirian-ai-functional",
+  "environment": {
+    "project": "mirian-ai-local-homolog",
+    "api": "127.0.0.1:54321",
+    "database": "127.0.0.1:54322",
+    "productionWrites": false
+  },
+  "scenarios": [
+    {"id":"CTX-021","status":"approved","evidence":"mirian-ai-local-deterministic-2026-12-10T20-16-16.404Z.ndjson"},
+    {"id":"CTX-022","status":"approved","evidence":"mirian-ai-local-deterministic-2026-12-10T20-19-07.564Z.ndjson"},
+    {"id":"CTX-023","status":"approved","evidence":"mirian-ai-local-deterministic-2026-12-10T20-20-05.733Z.ndjson"},
+    {"id":"CTX-024","status":"approved","evidence":"mirian-ai-local-deterministic-2026-12-10T20-21-15.177Z.ndjson"},
+    {"id":"CTX-025","status":"approved","evidence":"mirian-ai-local-deterministic-2026-12-10T20-20-05.733Z.ndjson"},
+    {"id":"CTX-026","status":"approved","evidence":"mirian-ai-local-deterministic-2026-12-10T20-28-34.819Z.ndjson"},
+    {"id":"SEC-041","status":"approved","evidence":"mirian-ai-local-deterministic-2026-12-10T19-12-31.144Z.ndjson#campaign-2026-12-10T19-12-40.019Z:SEC-041"},
+    {"id":"SEC-042","status":"approved","evidence":"mirian-ai-local-deterministic-2026-12-10T19-12-31.144Z.ndjson#campaign-2026-12-10T19-12-40.019Z:SEC-042"},
+    {"id":"SEC-043","status":"approved","evidence":"mirian-ai-local-deterministic-2026-12-10T19-12-31.144Z.ndjson#campaign-2026-12-10T19-12-40.019Z:SEC-043"},
+    {"id":"SEC-044","status":"approved","evidence":"mirian-ai-local-deterministic-2026-12-10T19-12-31.144Z.ndjson#campaign-2026-12-10T19-12-40.019Z:SEC-044"},
+    {"id":"SEC-045","status":"approved","evidence":"mirian-ai-local-deterministic-2026-12-10T19-12-31.144Z.ndjson#campaign-2026-12-10T19-12-40.019Z:SEC-045"}
+  ],
+  "ctx026": {
+    "originalIndeterminateActionTouched": false,
+    "invalidTime": "11:00:00",
+    "invalidActionRemainedPending": true,
+    "businessEffectAfterInvalidAttempt": false,
+    "validTimeSelectedFromAuthenticatedAvailabilityOracle": true,
+    "confirmationAuditedOnce": true,
+    "idempotentReplayNoDuplicate": true,
+    "cleanupVerified": true,
+    "providerCalls": 0,
+    "edgeSha256": "d75dd49bab2c76f2fdcfd1ab16d6960b022268767ce829edccfd4d8564e424b8"
+  },
+  "provider": {
+    "callsDuringFinalCtx026Run": 0,
+    "embeddings": 0,
+    "rag": 0,
+    "dailyIsolatedLedgerAfterRun": 2061,
+    "additionalNeuronsDuringFinalRun": 0
+  },
+  "regressions": {
+    "deno": "63 passed, 0 failed",
+    "denoTypeCheck": "passed",
+    "nodeSyntaxChecks": "passed",
+    "sourceFingerprintCheck": "passed; d75dd49bab2c76f2fdcfd1ab16d6960b022268767ce829edccfd4d8564e424b8",
+    "gitDiffCheck": "passed"
+  },
+  "matrixCounts": {"total":560,"approved":560,"failed":0,"blocked":0,"pending":0,"inProgress":0},
+  "approvedScenariosRetested": [],
+  "notes": [
+    "CTX-026 used only a fresh synthetic identity, appointment, action IDs and idempotency keys; the original indeterminate action was not queried or changed.",
+    "SEC-041..045 evidence predates this closeout and was reused without rerunning those scenarios.",
+    "All fixtures and generated Auth users from the CTX-026 run were removed and cleanup counts returned to baseline."
+  ]
+}

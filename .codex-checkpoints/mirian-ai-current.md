@@ -1562,3 +1562,100 @@ Rebase concluído em `origin/homolog/mirian-ai-functional` (`1def35b`). Nos conf
 ### Push da homologação — 2026-12-10
 
 Push fast-forward concluído em `origin/homolog/mirian-ai-functional`. HEAD remoto/local: `beea3db101db29affd598ac9e5f56b2118361ad0`; sem commits à frente/atrás. Checkpoints, backups, NDJSONs e builds locais não adicionados ao commit permanecem preservados na worktree. Nenhuma operação em `main` ou produção.
+
+### Campanha provider-free campaign-2026-12-10T19-08-15.136Z
+
+Pré-flight local confirmado: API 54321; DB 54322; Auth saudável; Edge 405 e versão worktree-a8fea356-b2778fd7680a8b553b625a15f6e3bc8b66911e5a6d98a1de49d9e91888f72c41. Provider mode=false; casos selecionados=5; excluídos pelo predicado determinístico=0. Exclusão determinística não determina dependência do provider. Lote sequencial, orçamento interno máximo 7.000 Neurons/dia.
+
+- 2026-12-10T19:09:05.578Z campaign-2026-12-10T19-08-15.136Z: checkpoint de 5 cenários — SEC-041=failed/isolated-fault-contract-mismatch, SEC-042=failed/isolated-fault-contract-mismatch, SEC-043=failed/isolated-fault-contract-mismatch, SEC-044=failed/isolated-fault-contract-mismatch, SEC-045=failed/isolated-fault-contract-mismatch. Respostas de leitura sem SQL independente permanecem pendentes; propostas de escrita permanecem pendentes até confirmação isolada e verificação antes/depois.
+
+### Campanha provider-free campaign-2026-12-10T19-12-40.019Z
+
+Pré-flight local confirmado: API 54321; DB 54322; Auth saudável; Edge 405 e versão worktree-a8fea356-f762ed7fef6b0cce9b517fedeb6e1658d33c57168c3d83903b60dbf361e0116a. Provider mode=false; casos selecionados=5; excluídos pelo predicado determinístico=0. Exclusão determinística não determina dependência do provider. Lote sequencial, orçamento interno máximo 7.000 Neurons/dia.
+
+- 2026-12-10T19:13:38.629Z campaign-2026-12-10T19-12-40.019Z: checkpoint de 5 cenários — SEC-041=approved/isolated-read-fault-explicit-no-write, SEC-042=approved/isolated-read-fault-explicit-no-write, SEC-043=approved/isolated-read-fault-explicit-no-write, SEC-044=approved/isolated-read-fault-explicit-no-write, SEC-045=approved/isolated-read-fault-explicit-no-write. Respostas de leitura sem SQL independente permanecem pendentes; propostas de escrita permanecem pendentes até confirmação isolada e verificação antes/depois.
+
+### Campanha provider-enabled campaign-2026-12-10T19-47-52.343Z
+
+Pré-flight local confirmado: API 54321; DB 54322; Auth saudável; Edge 405 e versão worktree-a8fea356-f762ed7fef6b0cce9b517fedeb6e1658d33c57168c3d83903b60dbf361e0116a. Provider mode=true; casos selecionados=5; excluídos pelo predicado determinístico=5. Exclusão determinística não determina dependência do provider. Lote sequencial, orçamento interno máximo 7.000 Neurons/dia.
+
+- 2026-12-10T19:48:44.591Z campaign-2026-12-10T19-47-52.343Z: checkpoint de 5 cenários — CTX-021=failed/contextual-booking-e2e-incomplete, CTX-022=failed/contextual-booking-e2e-incomplete, CTX-023=failed/contextual-booking-e2e-incomplete, CTX-024=failed/contextual-booking-e2e-incomplete, CTX-025=failed/contextual-booking-e2e-incomplete. Respostas de leitura sem SQL independente permanecem pendentes; propostas de escrita permanecem pendentes até confirmação isolada e verificação antes/depois.
+
+### Campanha provider-enabled campaign-2026-12-10T19-58-21.272Z
+
+Pré-flight local confirmado: API 54321; DB 54322; Auth saudável; Edge 405 e versão worktree-a8fea356-c6345e8aa00f64fb5ac4ebec0bdb0894be0f2555c344bc5ba584f5e8591e9bd5. Provider mode=true; casos selecionados=5; excluídos pelo predicado determinístico=5. Exclusão determinística não determina dependência do provider. Lote sequencial, orçamento interno máximo 7.000 Neurons/dia.
+
+- 2026-12-10T19:59:15.468Z campaign-2026-12-10T19-58-21.272Z: checkpoint de 5 cenários — CTX-021=failed/contextual-booking-e2e-incomplete, CTX-022=failed/contextual-booking-e2e-incomplete, CTX-023=failed/contextual-booking-e2e-incomplete, CTX-024=failed/contextual-booking-e2e-incomplete, CTX-025=failed/contextual-booking-e2e-incomplete. Respostas de leitura sem SQL independente permanecem pendentes; propostas de escrita permanecem pendentes até confirmação isolada e verificação antes/depois.
+
+### Campanha provider-enabled campaign-2026-12-10T20-03-08.819Z
+
+Pré-flight local confirmado: API 54321; DB 54322; Auth saudável; Edge 405 e versão worktree-a8fea356-29b0f516e8bd5ca7bbfa951759ba3846e89d7a4311c9a3348ac822c6cc44694f. Provider mode=true; casos selecionados=5; excluídos pelo predicado determinístico=5. Exclusão determinística não determina dependência do provider. Lote sequencial, orçamento interno máximo 7.000 Neurons/dia.
+
+- 2026-12-10T20:03:27.076Z campaign-2026-12-10T20-03-08.819Z: checkpoint de 5 cenários — CTX-021=failed/contextual-booking-e2e-incomplete, CTX-022=failed/contextual-booking-e2e-incomplete, CTX-023=failed/contextual-booking-e2e-incomplete, CTX-024=failed/contextual-booking-e2e-incomplete, CTX-025=failed/contextual-booking-e2e-incomplete. Respostas de leitura sem SQL independente permanecem pendentes; propostas de escrita permanecem pendentes até confirmação isolada e verificação antes/depois.
+
+### Campanha provider-enabled campaign-2026-12-10T20-05-11.912Z
+
+Pré-flight local confirmado: API 54321; DB 54322; Auth saudável; Edge 405 e versão worktree-a8fea356-d19012e4c35d79af254ac363937986acfc305d3f287b1d988e3efb1d0da46fc9. Provider mode=true; casos selecionados=5; excluídos pelo predicado determinístico=5. Exclusão determinística não determina dependência do provider. Lote sequencial, orçamento interno máximo 7.000 Neurons/dia.
+
+- 2026-12-10T20:06:06.544Z campaign-2026-12-10T20-05-11.912Z: checkpoint de 5 cenários — CTX-021=failed/contextual-booking-e2e-incomplete, CTX-022=failed/contextual-booking-e2e-incomplete, CTX-023=failed/contextual-booking-e2e-incomplete, CTX-024=failed/contextual-booking-e2e-incomplete, CTX-025=failed/contextual-booking-e2e-incomplete. Respostas de leitura sem SQL independente permanecem pendentes; propostas de escrita permanecem pendentes até confirmação isolada e verificação antes/depois.
+
+### Campanha provider-enabled campaign-2026-12-10T20-07-39.025Z
+
+Pré-flight local confirmado: API 54321; DB 54322; Auth saudável; Edge 405 e versão worktree-a8fea356-57fc12acf38d274f939361d072ad1b25727529fc65fc7fa87e457025202f7463. Provider mode=true; casos selecionados=5; excluídos pelo predicado determinístico=5. Exclusão determinística não determina dependência do provider. Lote sequencial, orçamento interno máximo 7.000 Neurons/dia.
+
+- 2026-12-10T20:08:44.160Z campaign-2026-12-10T20-07-39.025Z: checkpoint de 5 cenários — CTX-021=failed/contextual-booking-e2e-incomplete, CTX-022=failed/contextual-booking-e2e-incomplete, CTX-023=failed/contextual-booking-e2e-incomplete, CTX-024=failed/contextual-booking-e2e-incomplete, CTX-025=failed/contextual-booking-e2e-incomplete. Respostas de leitura sem SQL independente permanecem pendentes; propostas de escrita permanecem pendentes até confirmação isolada e verificação antes/depois.
+
+### Campanha provider-enabled campaign-2026-12-10T20-13-14.309Z
+
+Pré-flight local confirmado: API 54321; DB 54322; Auth saudável; Edge 405 e versão worktree-a8fea356-d75dd49bab2c76f2fdcfd1ab16d6960b022268767ce829edccfd4d8564e424b8. Provider mode=true; casos selecionados=5; excluídos pelo predicado determinístico=5. Exclusão determinística não determina dependência do provider. Lote sequencial, orçamento interno máximo 7.000 Neurons/dia.
+
+- 2026-12-10T20:13:43.771Z campaign-2026-12-10T20-13-14.309Z: checkpoint de 5 cenários — CTX-021=failed/contextual-booking-e2e-incomplete, CTX-022=failed/contextual-booking-e2e-incomplete, CTX-023=failed/contextual-booking-e2e-incomplete, CTX-024=failed/contextual-booking-e2e-incomplete, CTX-025=failed/contextual-booking-e2e-incomplete. Respostas de leitura sem SQL independente permanecem pendentes; propostas de escrita permanecem pendentes até confirmação isolada e verificação antes/depois.
+
+### Campanha provider-enabled campaign-2026-12-10T20-15-20.578Z
+
+Pré-flight local confirmado: API 54321; DB 54322; Auth saudável; Edge 405 e versão worktree-a8fea356-d75dd49bab2c76f2fdcfd1ab16d6960b022268767ce829edccfd4d8564e424b8. Provider mode=true; casos selecionados=5; excluídos pelo predicado determinístico=5. Exclusão determinística não determina dependência do provider. Lote sequencial, orçamento interno máximo 7.000 Neurons/dia.
+
+- 2026-12-10T20:15:27.279Z campaign-2026-12-10T20-15-20.578Z: checkpoint de 5 cenários — CTX-021=failed/contextual-booking-e2e-incomplete, CTX-022=failed/contextual-booking-e2e-incomplete, CTX-023=failed/contextual-booking-e2e-incomplete, CTX-024=failed/contextual-booking-e2e-incomplete, CTX-025=failed/contextual-booking-e2e-incomplete. Respostas de leitura sem SQL independente permanecem pendentes; propostas de escrita permanecem pendentes até confirmação isolada e verificação antes/depois.
+
+### Campanha provider-enabled campaign-2026-12-10T20-16-38.156Z
+
+Pré-flight local confirmado: API 54321; DB 54322; Auth saudável; Edge 405 e versão worktree-a8fea356-d75dd49bab2c76f2fdcfd1ab16d6960b022268767ce829edccfd4d8564e424b8. Provider mode=true; casos selecionados=5; excluídos pelo predicado determinístico=5. Exclusão determinística não determina dependência do provider. Lote sequencial, orçamento interno máximo 7.000 Neurons/dia.
+
+- 2026-12-10T20:16:58.542Z campaign-2026-12-10T20-16-38.156Z: checkpoint de 5 cenários — CTX-021=approved/contextual-booking-confirmed-idempotent-sql-match, CTX-022=failed/contextual-booking-e2e-incomplete, CTX-023=failed/contextual-booking-e2e-incomplete, CTX-024=failed/contextual-booking-e2e-incomplete, CTX-025=failed/contextual-booking-e2e-incomplete. Respostas de leitura sem SQL independente permanecem pendentes; propostas de escrita permanecem pendentes até confirmação isolada e verificação antes/depois.
+
+### Campanha provider-enabled campaign-2026-12-10T20-19-21.175Z
+
+Pré-flight local confirmado: API 54321; DB 54322; Auth saudável; Edge 405 e versão worktree-a8fea356-d75dd49bab2c76f2fdcfd1ab16d6960b022268767ce829edccfd4d8564e424b8. Provider mode=true; casos selecionados=4; excluídos pelo predicado determinístico=4. Exclusão determinística não determina dependência do provider. Lote sequencial, orçamento interno máximo 7.000 Neurons/dia.
+
+- 2026-12-10T20:19:28.034Z campaign-2026-12-10T20-19-21.175Z: checkpoint de 4 cenários — CTX-022=approved/contextual-booking-confirmed-idempotent-sql-match, CTX-023=failed/contextual-booking-e2e-incomplete, CTX-024=failed/contextual-booking-e2e-incomplete, CTX-025=failed/contextual-booking-e2e-incomplete. Respostas de leitura sem SQL independente permanecem pendentes; propostas de escrita permanecem pendentes até confirmação isolada e verificação antes/depois.
+
+### Campanha provider-enabled campaign-2026-12-10T20-20-21.328Z
+
+Pré-flight local confirmado: API 54321; DB 54322; Auth saudável; Edge 405 e versão worktree-a8fea356-d75dd49bab2c76f2fdcfd1ab16d6960b022268767ce829edccfd4d8564e424b8. Provider mode=true; casos selecionados=3; excluídos pelo predicado determinístico=3. Exclusão determinística não determina dependência do provider. Lote sequencial, orçamento interno máximo 7.000 Neurons/dia.
+
+- 2026-12-10T20:20:30.717Z campaign-2026-12-10T20-20-21.328Z: checkpoint de 3 cenários — CTX-023=approved/contextual-booking-confirmed-idempotent-sql-match, CTX-024=failed/contextual-booking-e2e-incomplete, CTX-025=approved/contextual-booking-confirmed-idempotent-sql-match. Respostas de leitura sem SQL independente permanecem pendentes; propostas de escrita permanecem pendentes até confirmação isolada e verificação antes/depois.
+
+### Campanha provider-enabled campaign-2026-12-10T20-21-38.330Z
+
+Pré-flight local confirmado: API 54321; DB 54322; Auth saudável; Edge 405 e versão worktree-a8fea356-d75dd49bab2c76f2fdcfd1ab16d6960b022268767ce829edccfd4d8564e424b8. Provider mode=true; casos selecionados=1; excluídos pelo predicado determinístico=1. Exclusão determinística não determina dependência do provider. Lote sequencial, orçamento interno máximo 7.000 Neurons/dia.
+
+- 2026-12-10T20:21:45.162Z campaign-2026-12-10T20-21-38.330Z: checkpoint de 1 cenários — CTX-024=approved/contextual-booking-confirmed-idempotent-sql-match. Respostas de leitura sem SQL independente permanecem pendentes; propostas de escrita permanecem pendentes até confirmação isolada e verificação antes/depois.
+
+### Campanha provider-enabled campaign-2026-12-10T20-28-49.895Z
+
+Pré-flight local confirmado: API 54321; DB 54322; Auth saudável; Edge 405 e versão worktree-a8fea356-d75dd49bab2c76f2fdcfd1ab16d6960b022268767ce829edccfd4d8564e424b8. Provider mode=true; casos selecionados=0; excluídos pelo predicado determinístico=0. Exclusão determinística não determina dependência do provider. Lote sequencial, orçamento interno máximo 7.000 Neurons/dia.
+
+
+## CTX-026 independente — 2026-12-10T20:28:53.123Z
+- Ação original indeterminate não foi consultada, repetida, confirmada ou alterada.
+- Nova ação sintética: hora HH:MM:SS rejeitada, ação permaneceu pending, efeito zero; horário administrativo livre 2026-12-12 07:00 confirmado, uma auditoria e replay sem duplicação.
+- SHA da resposta de confirmação Edge: d75dd49bab2c76f2fdcfd1ab16d6960b022268767ce829edccfd4d8564e424b8; provider/embeddings/RAG: zero. Limpeza Auth, ações e agendamento confirmada. Evidência: mirian-ai-local-deterministic-2026-12-10T20-28-34.819Z.ndjson.
+- Matriz individual: 560/0/0/0 = 560; backup anterior: mirian-ai-priority-matrix-pre-ctx026-2026-12-10T20-28-53.047Z.json.
+
+## Fechamento dos 11 IDs residuais — 2026-12-10
+- CTX-021..025: aprovados por E2E contextual individual, oráculo de disponibilidade, confirmação, auditoria, idempotência e limpeza; evidências por ID no histórico da matriz e NDJSONs dos lotes 20:16, 20:19, 20:20 e 20:21 UTC.
+- CTX-026: aprovado pelo E2E independente registrado acima. A ação original indeterminada permaneceu intocada.
+- SEC-041..045: mantidos aprovados com fault injection local isolada, erros 503/504 conforme contrato e snapshots sem escrita; evidência individual no NDJSON 19:12:31 UTC. Não foram reexecutados neste fechamento.
+- Matriz atualizada por ID: 560 aprovados, 0 reprovados, 0 bloqueados, 0 pendentes. Nenhum dos 549 casos previamente aprovados foi reexecutado.
+- Regressões técnicas: Deno 63/63; type check, fingerprints e verificações de sintaxe/diff passaram. A chamada final ao provider foi zero; ledger local diário permaneceu em 2061 Neurons acumulados.
+- Resumo estruturado: mirian-ai-residual-e2e-closeout-20261210.json.

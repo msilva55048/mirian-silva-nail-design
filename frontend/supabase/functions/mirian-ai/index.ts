@@ -124,6 +124,7 @@ import {
 import { isReadOnlyNetworkRequestAllowed } from "../_shared/readOnlyNetworkPolicy.ts";
 import { isReadOnlyToolAllowed } from "../_shared/readOnlyToolPolicy.ts";
 import { transientInfrastructureStatus } from "../_shared/infrastructureFailure.ts";
+import { createLocalFaultError, localFaultForRequest } from "../_shared/localFaultInjection.ts";
 
 const allowedOrigins = new Set([
   "https://agendamentosmiriansilva.com.br",
@@ -222,6 +223,28 @@ function readOnlyAdminPlan(messages: ChatMessage[]) {
   }
   if (/\bservicos?\b/.test(normalized) && /\b(quais|meus|cadastrad\w*|registrad\w*|list\w*)\b/.test(normalized)) {
     return {name: "get_services", args: {response_focus: "list"}};
+  }
+  return null;
+}
+
+function readOnlyQuestionClarification(messages: ChatMessage[]) {
+  const last = [...messages].reverse().find((message) => message.role === "user");
+  if (!last || isExplicitMutationRequest(last.content)) return null;
+  const normalized = last.content.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("pt-BR");
+  const hasAvailabilityIntent = /\bhorari\w*\b/.test(normalized) && /\b(disponiv\w*|livr\w*)\b/.test(normalized);
+  if (hasAvailabilityIntent) {
+    const month = inferNamedCalendarMonth(last.content);
+    const period = inferBusinessPeriod(last.content);
+    if (month && period) return "Você mencionou um mês e uma semana/período. Qual dos dois devo consultar?";
+    if (!month && !period) return "Qual período devo consultar: mês, semana ou intervalo de datas?";
+  }
+  if (/\b(?:proxim\w*|seguinte)\s+(?:agendament\w*|atendiment\w*)\b/.test(normalized)) {
+    return "Qual é o nome da cliente? Para evitar confusão, informe o nome completo.";
+  }
+  const appointmentRead = /\b(agenda|agendament\w*|atendiment\w*)\b/.test(normalized) &&
+    /\b(quant\w*|total|liste|listar|mostr\w*|consult\w*|ver)\b/.test(normalized);
+  if (appointmentRead && !inferNamedCalendarMonth(last.content) && !inferBusinessPeriod(last.content) && !/\b\d{1,2}[/-]\d{1,2}(?:[/-]20\d{2})?\b/.test(last.content)) {
+    return "Qual data ou período devo consultar?";
   }
   return null;
 }
@@ -2033,11 +2056,28 @@ async function runReadTool(
   if (name === "list_appointments") {
     if (!isAdmin) throw new Error("Acesso restrito à administradora.");
     const focus = String(args.response_focus ?? "summary");
-    const clientQuery = textArg(args, "client_query", 100, false);
+    let clientQuery = textArg(args, "client_query", 100, false);
     const status = textArg(args, "status", 32, false);
     const service = textArg(args, "service_name", 120, false);
     const minimalFields = "id,client_id,client_name,service_name,appointment_date,start_time,status";
     if (focus === "upcoming") {
+      if (READ_ONLY_REAL_DATA_TEST && clientQuery) {
+        const safeName = clientQuery.replace(/[%_,()]/g, " ").trim();
+        const {data: profiles, error: profileError} = await client.from("client_profiles")
+          .select("full_name")
+          .is("admin_hidden_at", null)
+          .ilike("full_name", `${safeName}%`)
+          .order("full_name")
+          .limit(2);
+        if (profileError) throw profileError;
+        if (!profiles?.length) {
+          return {result: {focus, clarification_required: "Não localizei uma cliente com esse nome. Informe o nome completo para eu consultar com segurança."}};
+        }
+        if (profiles.length > 1) {
+          return {result: {focus, clarification_required: "Encontrei mais de uma cliente com esse nome. Informe o nome completo para eu consultar com segurança."}};
+        }
+        clientQuery = String(profiles[0].full_name ?? "");
+      }
       const hasDates = Boolean(args.date_from || args.date_to);
       const hasScopedPeriod = Boolean(args.period && args.period !== "upcoming");
       const period = hasScopedPeriod || hasDates
@@ -5285,6 +5325,84 @@ async function handleChat(
     return {reply:writeClarification,proposals,links};
   }
 
+  // A complete, explicit admin booking clarification can be resolved without
+  // an LLM: use only the original client identity, the intervening service
+  // answer, and an explicit ISO/BR date plus HH:MM. The proposal helper then
+  // independently checks the client, service, and live availability. No
+  // appointment is written here; only a pending confirmation is persisted.
+  if (
+    isAdmin && rawMessages.length === 5 &&
+    rawMessages[0].role === "user" &&
+    isExplicitMutationRequest(rawMessages[0].content) &&
+    /\b(?:agend\w*|marc\w*)\b/i.test(rawMessages[0].content) &&
+    rawMessages[1].role === "assistant" && rawMessages[1].content.trim().endsWith("?") &&
+    rawMessages[2].role === "user" &&
+    rawMessages[3].role === "assistant" && rawMessages[3].content.trim().endsWith("?") &&
+    rawMessages[4].role === "user"
+  ) {
+    const clientMatch = rawMessages[0].content.match(
+      /\bpara(?:\s+a)?\s+(.+?)(?:[.!?]\s*(?:telefone|celular|whatsapp)|\s+(?:telefone|celular|whatsapp)\b)/i,
+    );
+    const phoneMatch = rawMessages[0].content.match(
+      /\b(?:telefone|celular|whatsapp)\s*(?:(?:é|:)\s*)?([+\d][+\d\s().-]{7,24})/i,
+    );
+    const dateMatch = rawMessages[4].content.match(
+      /\b(\d{4}-\d{2}-\d{2}|\d{2}\/\d{2}\/\d{4})\b/,
+    );
+    const timeMatch = rawMessages[4].content.match(/\b([01]?\d|2[0-3]):([0-5]\d)\b/);
+    const clientName = clientMatch?.[1]?.trim().replace(/[.!?]+$/, "");
+    const clientPhone = phoneMatch?.[1]?.trim().replace(/[.!?]+$/, "");
+    const serviceName = rawMessages[2].content.trim();
+    const date = dateMatch?.[1]?.includes("/")
+      ? `${dateMatch[1].slice(6, 10)}-${dateMatch[1].slice(3, 5)}-${dateMatch[1].slice(0, 2)}`
+      : dateMatch?.[1];
+    const time = timeMatch
+      ? `${timeMatch[1].padStart(2, "0")}:${timeMatch[2]}`
+      : null;
+    if (
+      clientName && clientName.length >= 3 && clientPhone &&
+      clientPhone.replace(/\D/g, "").length >= 10 && serviceName.length >= 3 &&
+      date && isIsoDate(date) && time && isTime(time)
+    ) {
+      const {data: matchingClients, error: clientLookupError} = await client
+        .from("client_profiles")
+        .select("id,full_name,phone")
+        .eq("full_name", clientName)
+        .eq("phone", clientPhone)
+        .limit(2);
+      if (clientLookupError) throw clientLookupError;
+      if (matchingClients?.length === 1) {
+        const args: ToolArgs = {
+          client_id: matchingClients[0].id,
+          client_name: matchingClients[0].full_name,
+          client_phone: matchingClients[0].phone,
+          service_name: serviceName,
+          date,
+          time,
+        };
+        guard.reserveTool("create_appointment", args);
+        await reserveExecutionBudget(client, guard, "tool", 0);
+        const clarification = await prepareAppointmentProposal(client, args, true);
+        if (clarification) {
+          await writeAudit(client, requestId, userId, "tool", "create_appointment", "succeeded");
+          await writeAudit(client, requestId, userId, "chat", null, "succeeded");
+          return {reply:clarification,proposals,links};
+        }
+        const summary = await proposalSummary("create_appointment", args, client, true);
+        const idempotencyKey = await hashText(canonicalToolCallKey("create_appointment", args));
+        const {data, error} = await client.rpc("create_mirian_ai_pending_action", {
+          p_payload:{name:"create_appointment",args,summary},
+          p_idempotency_key:idempotencyKey,
+        });
+        if (error || !data?.id) throw error ?? new Error("Não consegui persistir a proposta.");
+        proposals.push({id:data.id,tool_name:"create_appointment",summary,expires_at:data.expires_at});
+        await writeAudit(client, requestId, userId, "tool", "create_appointment", "proposed");
+        await writeAudit(client, requestId, userId, "chat", null, "succeeded");
+        return {reply:"Confira os detalhes da proposta e confirme para executar.",proposals,links};
+      }
+    }
+  }
+
   const provider = initializeProvider();
   let knowledge: Array<{ title: string; content: string; similarity: number }> =
     [];
@@ -5889,6 +6007,7 @@ const handleRequest = async (request: Request) => {
     | "failed"
     | "limited"
     | "timed_out" = "failed";
+  let localInjectedFaultStatus:503|504|null=null;
   let diagnosticStage = "handler_start";
   try {
     console.log("MIRIAN_AI_HANDLER_START");
@@ -5903,14 +6022,30 @@ const handleRequest = async (request: Request) => {
         401,
       );
     }
+    let faultInjectionAdminAuthorized = false;
     const client = createClient(supabaseUrl, anonKey, {
       auth: { persistSession: false, autoRefreshToken: false },
       global: {
         headers: { Authorization: `Bearer ${token}` },
         fetch: (input, init = {}) => {
+          const requestUrl = new URL(input instanceof Request ? input.url : input.toString());
+          const requestMethod = (init.method ?? (input instanceof Request ? input.method : "GET")).toUpperCase();
+          const resolvedFault = localFaultForRequest({
+            localRuntime:localSupabaseRuntime && Deno.env.get("SUPABASE_URL") === supabaseUrl,
+            adminAuthorized:faultInjectionAdminAuthorized,
+            scenarioId:request.headers.get("x-mirian-ai-local-fault-case"),
+            method:requestMethod,
+            pathname:requestUrl.pathname,
+          });
+          if (resolvedFault) {
+            localInjectedFaultStatus=resolvedFault.fault==="timeout"?504:503;
+            console.log("MIRIAN_AI_LOCAL_FAULT_INJECTED", JSON.stringify({
+              scenarioId:resolvedFault.scenarioId,method:requestMethod,path:requestUrl.pathname,fault:resolvedFault.fault,
+            }));
+            return Promise.reject(createLocalFaultError(resolvedFault.fault));
+          }
           if (READ_ONLY_REAL_DATA_TEST) {
-            const requestUrl = new URL(input instanceof Request ? input.url : input.toString());
-            const method = (init.method ?? (input instanceof Request ? input.method : "GET")).toUpperCase();
+            const method = requestMethod;
             if (
               requestUrl.origin !== new URL(supabaseUrl).origin ||
               !isReadOnlyNetworkRequestAllowed(method, requestUrl.pathname)
@@ -6008,6 +6143,7 @@ const handleRequest = async (request: Request) => {
         classification.httpStatus,
       );
     }    const isAdmin = adminData === true;
+    faultInjectionAdminAuthorized = isAdmin;
     console.log(isAdmin ? "MIRIAN_AI_ADMIN_AUTHORIZED" : "MIRIAN_AI_ADMIN_NOT_AUTHORIZED");
 
     if (!isAdmin && body.mode === "chat") {
@@ -6045,7 +6181,9 @@ const handleRequest = async (request: Request) => {
       if (!isAdmin) {
         return responseJson({ error: "Sua conta não tem permissão administrativa." }, 403);
       }
-      if (!plan || !isReadOnlyToolAllowed(plan.name)) {
+      if (!plan || !isReadOnlyToolAllowed(plan.name, plan.args)) {
+        const clarification = readOnlyQuestionClarification(messages);
+        if (clarification) return responseJson({reply: clarification, proposals: [], links: []});
         return responseJson({ error: "A consulta não está na lista de leitura real permitida para este teste." }, 400);
       }
       diagnosticStage = "readonly_tool_execution";
@@ -6077,6 +6215,12 @@ const handleRequest = async (request: Request) => {
           messageClass,
         }));
         throw error;
+      }
+      const resultValue = result.result && typeof result.result === "object" && !Array.isArray(result.result)
+        ? result.result as Record<string, unknown>
+        : null;
+      if (typeof resultValue?.clarification_required === "string") {
+        return responseJson({reply: resultValue.clarification_required, proposals: [], links: []});
       }
       const reply = formatVerifiedReadReply(plan.name, plan.args, result.result);
       if (!reply) return responseJson({ error: "Não foi possível formatar a resposta verificada." }, 502);
@@ -6172,7 +6316,7 @@ const handleRequest = async (request: Request) => {
       commandStatus = "completed";
       return responseJson(response);
     } catch (error) {
-      const infrastructureStatus = transientInfrastructureStatus(error);
+      const infrastructureStatus = transientInfrastructureStatus(error) ?? localInjectedFaultStatus;
       const message = error instanceof MirianAiExecutionLimitError
         ? error.message
         : isFreeQuotaError(error)
@@ -6197,7 +6341,7 @@ const handleRequest = async (request: Request) => {
       );
     }
   } catch (error) {
-    const infrastructureStatus = transientInfrastructureStatus(error);
+    const infrastructureStatus = transientInfrastructureStatus(error) ?? localInjectedFaultStatus;
     const rawName = error instanceof Error ? error.name : "";
     const safeNames = new Set([
       "Error", "TypeError", "ReferenceError", "RangeError", "SyntaxError",

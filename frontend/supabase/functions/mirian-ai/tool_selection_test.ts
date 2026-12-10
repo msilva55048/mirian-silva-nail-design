@@ -1,4 +1,5 @@
 import {
+  activeClarificationRequest,
   contextualAppointmentCountArgs,
   contextualClientCountArgs,
   explicitClientAnamnesisQuery,
@@ -40,6 +41,42 @@ import {
 const denoTest = (globalThis as typeof globalThis & {
   Deno: { test(name: string, test: () => void): void };
 }).Deno;
+
+denoTest.test("multi-turn booking clarifications retain the original intent and prior answers", () => {
+  const messages = [
+    {role:"user",content:"Quero agendar para Cliente Fictícia CTX-021. Telefone 00001234567."},
+    {role:"assistant",content:"Qual serviço você deseja?"},
+    {role:"user",content:"Serviço Fictício de Homologação CTX-021"},
+    {role:"assistant",content:"Qual dia e horário você prefere?"},
+    {role:"user",content:"Amanhã (11/12/2026) às 09:00."},
+  ];
+  const request = activeClarificationRequest(messages);
+  for (const expected of ["Quero agendar", "Cliente Fictícia CTX-021", "Serviço Fictício de Homologação CTX-021", "11/12/2026", "09:00"]) {
+    if (!request.includes(expected)) throw new Error(`Context chain omitted ${expected}.`);
+  }
+  if (!isExplicitMutationRequest(request)) throw new Error("Booking intent was lost before tool selection.");
+  const bookingTools = dateScopedReadTools(request, [
+    "get_available_times", "get_services", "create_appointment",
+  ]);
+  if (bookingTools !== null) throw new Error("A contextual booking must not be narrowed to date-scoped read tools.");
+  const selected = selectToolNames(request, [
+    "get_available_times", "get_services", "search_clients", "create_appointment",
+    "update_appointment", "cancel_appointment", "delete_appointment",
+  ]);
+  if (selected.length !== 1 || selected[0] !== "create_appointment") {
+    throw new Error(`Contextual booking must expose only the proposal tool, got ${selected.join(",")}.`);
+  }
+});
+
+denoTest.test("service-only context does not become a booking request without the original user intent", () => {
+  const messages = [
+    {role:"user",content:"Serviço Fictício de Homologação CTX-021"},
+    {role:"assistant",content:"Qual dia e horário você prefere?"},
+    {role:"user",content:"Amanhã às 09:00."},
+  ];
+  const request = activeClarificationRequest(messages);
+  if (request !== "Amanhã às 09:00.") throw new Error("A booking request was inferred from a service name alone.");
+});
 
 const allowed = [
   "list_appointments",
@@ -335,7 +372,7 @@ denoTest.test("required simple admin reads use deterministic database plans", ()
   const cases = [
     ["Quem é minha primeira cliente de amanhã?", "list_appointments", "first"],
     ["Quantas clientes tenho hoje?", "list_appointments", "client_count"],
-    ["Quantas clientes tenho cadastradas?", "query_clients", "count"],
+    ["Quantas clientes tenho cadastradas?", "count_clients", "count"],
     ["Quantos hor\u00e1rios tenho dispon\u00edveis em dezembro de 2026?", "get_available_times", "count"],
     ["Quantos horarios disponiveis tenho em dezembro de 2026?", "get_available_times", "count"],
     ["Quantos horários disponíveis tenho neste mês?", "get_available_times", "count"],
@@ -379,6 +416,38 @@ denoTest.test("required simple admin reads use deterministic database plans", ()
   );
   if (selected.length !== 1 || selected[0] !== "get_finance_comparison") {
     throw new Error("Monthly comparison must expose the dedicated comparison tool without unrelated tools.");
+  }
+});
+
+denoTest.test("natural read-only questions plan month/week availability, client totals and named next appointments", () => {
+  const now = new Date("2026-12-10T12:00:00-03:00");
+  const cases = [
+    ["Tenho horários disponíveis em dezembro?", "get_available_times", "availability"],
+    ["Há algum horário livre semana que vem?", "get_available_times", "availability"],
+    ["Quantas clientes tenho cadastradas?", "count_clients", "count"],
+    ["Qual próximo agendamento de Claudete?", "list_appointments", "upcoming"],
+  ] as const;
+  for (const [question, name, focus] of cases) {
+    const plan = deterministicAdminReadPlan([{role:"user",content:question}], now);
+    const args = plan?.args as Record<string, unknown> | undefined;
+    if (plan?.name !== name || args?.response_focus !== focus) {
+      throw new Error(`Natural read-only intent was not preserved: ${question}`);
+    }
+    if (question.includes("dezembro") && (args?.date_from !== "2026-12-01" || args?.date_to !== "2026-12-31")) {
+      throw new Error("Named month was not resolved to the current December in America/Sao_Paulo.");
+    }
+    if (question.includes("semana que vem") && args?.period !== "next_week") {
+      throw new Error("Relative next week was not preserved as a business period.");
+    }
+    if (question.includes("Claudete") && args?.client_query !== "Claudete") {
+      throw new Error("Named client query was not extracted exactly.");
+    }
+  }
+  if (deterministicAdminReadPlan([{role:"user",content:"Tenho horários disponíveis?"}], now) !== null) {
+    throw new Error("Availability without a period must not guess a date range.");
+  }
+  if (deterministicAdminReadPlan([{role:"user",content:"Agende um horário disponível em dezembro."}], now) !== null) {
+    throw new Error("A write request must not be routed to the read-only availability tool.");
   }
 });
 

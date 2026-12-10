@@ -22,6 +22,6 @@ test("read-only Edge branch verifies admin then returns before ledger and regula
   const ledger = edge.indexOf("start_mirian_ai_command");
   assert.notEqual(guard, -1);
   assert.ok(ledger > guard);
-  assert.match(edge.slice(guard, ledger), /isReadOnlyToolAllowed\(plan\.name\)/);
+  assert.match(edge.slice(guard, ledger), /isReadOnlyToolAllowed\(plan\.name,\s*plan\.args\)/);
   assert.match(edge.slice(guard, ledger), /auth_probe/);
 });

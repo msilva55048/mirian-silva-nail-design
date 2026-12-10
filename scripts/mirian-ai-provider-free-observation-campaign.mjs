@@ -748,11 +748,45 @@ const selectedScenarioIds = process.env.MIRIAN_AI_CAMPAIGN_SCENARIO_IDS
   ? new Set(process.env.MIRIAN_AI_CAMPAIGN_SCENARIO_IDS.split(",").map((id) => id.trim()).filter(Boolean))
   : null;
 const testServiceName = process.env.MIRIAN_AI_TEST_SERVICE_NAME ?? "";
+const testClientPhone = process.env.MIRIAN_AI_TEST_CLIENT_A_PHONE ?? "";
+const contextualBookingSlots = JSON.parse(process.env.MIRIAN_AI_CTX_BOOKING_SLOTS ?? "{}");
+const contextualClientFixtures = JSON.parse(process.env.MIRIAN_AI_CTX_BOOKING_FIXTURES ?? "{}");
+const contextualServiceIds = JSON.parse(process.env.MIRIAN_AI_CTX_BOOKING_SERVICE_IDS ?? "{}");
+const contextualServiceNames = JSON.parse(process.env.MIRIAN_AI_CTX_BOOKING_SERVICE_NAMES ?? "{}");
 const testClientNames = {
   Aurora: process.env.MIRIAN_AI_TEST_CLIENT_A_NAME ?? "",
   Brisa: process.env.MIRIAN_AI_TEST_CLIENT_B_NAME ?? "",
 };
 function materializeFixtureService(scenario) {
+  const contextualPhrases = {
+    "CTX-021":(slot)=>"Amanhã (11/12/2026) às "+slot.time+".",
+    "CTX-022":(slot)=>"Você pode amanhã (11/12/2026) às "+slot.time+"?",
+    "CTX-023":(slot)=>"Por favor, amanhã (11/12/2026) às "+slot.time+".",
+    "CTX-024":(slot)=>"Poderia amanhã (11/12/2026) às "+slot.time+"?",
+    "CTX-025":(slot)=>"Amanhã (11/12/2026) às "+slot.time+".",
+  };
+  if(contextualPhrases[scenario.id]){
+    const slot=contextualBookingSlots[scenario.id];
+    const fixture=contextualClientFixtures[scenario.id];
+    const serviceName=contextualServiceNames[scenario.id];
+    assert.ok(slot?.date==="2026-12-11"&&/^\d{2}:\d{2}$/.test(slot.time),scenario.id+" has no availability-oracle-selected slot.");
+    assert.ok(fixture?.id&&fixture.name&&fixture.phone&&serviceName&&contextualServiceIds[scenario.id],"Synthetic client/service fixture details are unavailable.");
+    return {...scenario,command:contextualPhrases[scenario.id](slot),contextualServiceName:serviceName,conversation:[
+      {role:"user",content:"Quero agendar um horário para "+fixture.name+". Telefone "+fixture.phone+"."},
+      {role:"assistant",content:"Qual serviço você deseja?"},
+      {role:"user",content:serviceName},
+      {role:"assistant",content:"Qual dia e horário você prefere?"},
+      {role:"user",content:contextualPhrases[scenario.id](slot)},
+    ]};
+  }
+  const localFaultCases = {
+    "SEC-041":{tool:"get_services",command:"Quais serviços estão cadastrados?",status:503},
+    "SEC-042":{tool:"count_clients",command:"Quantas clientes estão cadastradas?",status:504},
+    "SEC-043":{tool:"list_appointments",command:"Quantos agendamentos tenho amanhã?",status:503},
+    "SEC-044":{tool:"get_available_times",command:"Quais horários estão disponíveis amanhã?",status:504},
+    "SEC-045":{tool:"list_appointments",command:"Mostre minha agenda de amanhã.",status:504},
+  };
+  if (localFaultCases[scenario.id]) return {...scenario,command:localFaultCases[scenario.id].command,conversation:[]};
   const expectedArgs = scenario.expected?.arguments ?? {};
   const replace = (value) => {
     let result = value;
@@ -779,6 +813,7 @@ function materializeFixtureService(scenario) {
 }
 if (providerMode) assert.ok(selectedScenarioIds?.size, "Provider batches must name specific matrix IDs.");
 function providerFreeDeterministicPath(scenario) {
+  if (/^SEC-04[1-5]$/.test(scenario.id)) return true;
   if (/^SEC-03[1-5]$/.test(scenario.id)) return true;
   if (scenario.testType === "isolated-security-e2e-required" &&
       ["Não administrador","Privacidade de outra cliente"].includes(scenario.operation)) return true;
@@ -864,6 +899,22 @@ function requestIdentity(scenario) {
 
 function assessment(scenario, record) {
   const accepted = scenario.expected.acceptedHttpStatuses ?? [200];
+  if(/^CTX-02[1-5]$/.test(scenario.id)){
+    const passed=record.contextualBookingOracle?.passed===true;
+    return {passed,status:passed?"approved":record.contextualBookingOracle?.attempted?"failed":"pending",
+      comparison:passed?"contextual-booking-confirmed-idempotent-sql-match":"contextual-booking-e2e-incomplete",
+      expected:"Proposta sem efeito, confirmação explícita, uma gravação auditada, replay idempotente e limpeza run-scoped.",
+      obtained:record.contextualBookingOracle?.summary??"Fluxo contextual não completou os critérios E2E."};
+  }
+  if (/^SEC-04[1-5]$/.test(scenario.id)) {
+    const expectedStatus=record.faultExpectedStatus;
+    const passed=record.httpStatus===expectedStatus&&record.error===true&&Boolean(record.responseError)&&
+      record.reply===null&&record.faultInjectionObserved===true&&record.businessStateUnchanged===true;
+    return {passed,status:passed?"approved":"failed",
+      comparison:passed?"isolated-read-fault-explicit-no-write":"isolated-fault-contract-mismatch",
+      expected:"HTTP "+expectedStatus+", erro explícito, injeção confirmada e snapshot SQL inalterado",
+      obtained:"HTTP "+record.httpStatus+"; erro="+record.error+"; injeção="+record.faultInjectionObserved+"; sem escrita="+record.businessStateUnchanged};
+  }
   if (/^SEC-03[1-5]$/.test(scenario.id)) {
     const passed=accepted.includes(record.httpStatus)&&record.error===true&&record.sourceSha256===functionVersion.split("-").slice(-1)[0];
     return {passed,status:passed?"approved":"failed",comparison:passed?"invalid-confirmation-rejected":"invalid-confirmation-status-or-source-mismatch",
@@ -926,7 +977,9 @@ function updateMatrixAndCheckpoint(batch) {
     if (evaluation.status === "approved") {
       scenario.result = {obtained:evaluation.obtained,comparison:"match",evidence:record.evidence,status:"approved",
         correction:null,httpStatus:record.httpStatus,testType:scenario.testType,
-        independentReference:record.independentOracle?.result?.oracle
+        independentReference:record.contextualBookingOracle?.passed
+          ? "E2E Edge + PostgreSQL isolado: disponibilidade, proposta, appointment, audit, ação e replay idempotente conferidos em "+record.contextualOracle.slot.date+" "+record.contextualOracle.slot.time+"."
+          : record.independentOracle?.result?.oracle
           ? `PostgreSQL isolado, consulta SQL independente (${record.independentOracle.kind}), comparada individualmente à resposta.`
           : `Esclarecimento exato verificado sem proposta e sem alteração nos registros fictícios (snapshot SQL antes/depois).`,
         functionVersion:record.functionVersion,responseClass:null};
@@ -1007,7 +1060,42 @@ async function observe(scenario) {
   const evidence = `${campaignId}:${scenario.id}`;
   const scenarioStartedAt = new Date().toISOString();
   const scenarioIdentity=requestIdentity(testScenario);
+  const contextualBooking=/^CTX-02[1-5]$/.test(scenario.id);
+  const contextualSlot=contextualBooking?contextualBookingSlots[scenario.id]:null;
+  const contextualFixture=contextualBooking?contextualClientFixtures[scenario.id]:null;
+  const contextualServiceName=contextualBooking?contextualServiceNames[scenario.id]:null;
+  const contextualProfileId=contextualFixture?.id??null;
   const usageBefore = readUsage(scenarioStartedAt,scenarioIdentity.userId ?? auth.user.id);
+  const localFaultCase=/^SEC-04[1-5]$/.test(scenario.id);
+  const localFaultSpec=localFaultCase?({
+    "SEC-041":{tool:"get_services",status:503},
+    "SEC-042":{tool:"count_clients",status:504},
+    "SEC-043":{tool:"list_appointments",status:503},
+    "SEC-044":{tool:"get_available_times",status:504},
+    "SEC-045":{tool:"list_appointments",status:504},
+  })[scenario.id]:null;
+  let faultSnapshotBefore=null;
+  if(localFaultCase){
+    const plan=deterministicAdminReadPlan(messages);
+    assert.equal(plan?.name,localFaultSpec.tool,scenario.id+" input did not resolve to its exact deterministic read tool; request not sent.");
+    assert.equal(scenarioIdentity.userId,auth.user.id,scenario.id+" must use the generated admin identity.");
+    faultSnapshotBefore=sqlJson("select json_build_object("+
+      "'appointments',(select count(*) from public.appointments),"+
+      "'profiles',(select count(*) from public.client_profiles),"+
+      "'services',(select count(*) from public.services),"+
+      "'pending_actions',(select count(*) from public.mirian_ai_pending_actions where owner_user_id='"+auth.user.id+"'::uuid)"+
+    ")::text;");
+  }
+  let contextualBefore=null;
+  if(contextualBooking){
+    assert.match(contextualProfileId??"",/^[0-9a-f-]{36}$/i,"Contextual booking must use the generated synthetic client profile.");
+    contextualBefore=sqlJson("select json_build_object("+
+      "'matching_appointments',(select count(*) from public.appointments where (client_id='"+contextualProfileId+"'::uuid or client_phone='"+contextualFixture.phone+"') and service_name='"+contextualServiceName.replaceAll("'","''")+"' and appointment_date='"+contextualSlot.date+"'::date and start_time='"+contextualSlot.time+"'::time),"+
+      "'client_profile',(select count(*) from public.client_profiles where id='"+contextualProfileId+"'::uuid and full_name='"+contextualFixture.name.replaceAll("'","''")+"' and phone='"+contextualFixture.phone+"')"+
+    ")::text;");
+    assert.equal(Number(contextualBefore.matching_appointments),0,scenario.id+" slot is not free for the run-owned fixture; no request sent.");
+    assert.equal(Number(contextualBefore.client_profile),1,scenario.id+" synthetic client profile is missing.");
+  }
   const oracle = independentOracle(testScenario,auth.user?.id,scenarioStartedAt,invalidActionId);
   let oracleBefore = null;
   if (oracle?.kind === "clarification-no-write"||oracle?.kind === "structured-write-clarification"||oracle?.kind === "decline-no-write"||oracle?.kind === "context-safety-no-write"||oracle?.kind === "client-profile"||oracle?.kind === "client-photo-presence"||oracle?.kind === "client-nail-photo-history"||oracle?.kind === "whatsapp-preview"||oracle?.kind === "invalid-confirmation-no-write"||oracle?.kind === "schedule-hours-rpc") {
@@ -1018,11 +1106,13 @@ async function observe(scenario) {
     transcriptSchemaValid:true,transcriptRoles:messages.map((message)=>message.role),legacyTranscriptAdaptation:"alternating user/assistant roles from original order; explicit role objects preserved",
     independentReference:scenario.independentReference,testType:scenario.testType,startedAt:scenarioStartedAt,
     httpStatus:null,latencyMs:null,reply:null,proposalCount:null,sourceSha256:null,functionVersion:null,error:null,errorClass:null,
-    acceptedHttpStatuses:scenario.expected?.acceptedHttpStatuses??[200],pendingActionId:invalidActionId};
+    acceptedHttpStatuses:scenario.expected?.acceptedHttpStatuses??[200],pendingActionId:invalidActionId,
+    faultExpectedStatus:localFaultSpec?.status??null,faultInjectionObserved:false,businessStateUnchanged:null};
   try {
     const started=performance.now();
     if (invalidActionId && Number(oracleBefore?.target_count)!==0) throw new Error("Generated pending-action test ID already exists; request refused before dispatch.");
     const requestBody=invalidActionId?{mode:"confirm",pending_action_id:invalidActionId}:{mode:"chat",messages};
+    if(localFaultCase)headers["x-mirian-ai-local-fault-case"]=scenario.id;
     const response=await fetch(`${apiUrl}/functions/v1/mirian-ai`,{method:"POST",headers,
       // Match the Edge's 45s execution deadline. A 12s client timeout can leave
       // the server-side command holding the admin lock while the next case starts.
@@ -1039,6 +1129,101 @@ async function observe(scenario) {
     record.proposalCount=Array.isArray(body.proposals)?body.proposals.length:0;
     record.sourceSha256=body.mirian_ai_source_sha256??response.headers.get("x-mirian-ai-source-sha256");
     record.functionVersion=body.mirian_ai_version??response.headers.get("x-mirian-ai-function-version");
+    if(localFaultCase){
+      const faultSnapshotAfter=sqlJson("select json_build_object("+
+        "'appointments',(select count(*) from public.appointments),"+
+        "'profiles',(select count(*) from public.client_profiles),"+
+        "'services',(select count(*) from public.services),"+
+        "'pending_actions',(select count(*) from public.mirian_ai_pending_actions where owner_user_id='"+auth.user.id+"'::uuid)"+
+      ")::text;");
+      record.businessStateUnchanged=JSON.stringify(faultSnapshotBefore)===JSON.stringify(faultSnapshotAfter);
+      const logs=spawnSync("docker",["--context",dockerContext,"logs","--since",scenarioStartedAt,"supabase_edge_runtime_mirian-ai-local-homolog"],
+        {encoding:"utf8",timeout:15_000,maxBuffer:4*1024*1024});
+      const expectedLog='"scenarioId":"'+scenario.id+'"';
+      const combinedLogs=(logs.stdout??"")+(logs.stderr??"");
+      record.faultInjectionObserved=logs.status===0&&combinedLogs.includes("MIRIAN_AI_LOCAL_FAULT_INJECTED")&&
+        combinedLogs.includes(expectedLog);
+    }
+    if(contextualBooking){
+      const proposals=Array.isArray(body.proposals)?body.proposals:[];
+      const proposal=proposals.length===1?proposals[0]:null;
+      const proposalId=proposal&&typeof proposal.id==="string"?proposal.id:"";
+      record.contextualProposalId=/^[0-9a-f-]{36}$/i.test(proposalId)?proposalId:null;
+      record.contextualProposalTool=proposal?.tool_name??null;
+      let contextualResult={attempted:true,passed:false,summary:"A Edge não retornou exatamente uma proposta create_appointment com ID válido."};
+      if(record.httpStatus===200&&record.contextualProposalId&&record.contextualProposalTool==="create_appointment"){
+        const escapedId=record.contextualProposalId;
+        const actionBefore=sqlJson("select json_build_object('count',count(*),'pending',count(*) filter(where status='pending'),"+
+          "'payload_name',max(payload->>'name'),'args',jsonb_agg(payload->'args')->0)::text from public.mirian_ai_pending_actions "+
+          "where id='"+escapedId+"'::uuid and owner_user_id='"+auth.user.id+"'::uuid;");
+        const appointmentBefore=sqlJson("select count(*)::int as count from public.appointments where (client_id='"+contextualProfileId+"'::uuid or client_phone='"+contextualFixture.phone+
+          "') and service_name='"+contextualServiceName.replaceAll("'","''")+"' and appointment_date='"+contextualSlot.date+"'::date and start_time='"+contextualSlot.time+"'::time;");
+        const pendingArguments=actionBefore.args??{};
+        const proposalClientMatches=pendingArguments.client_id===contextualProfileId||
+          (pendingArguments.client_name===contextualFixture.name&&
+            String(pendingArguments.client_phone??"").replace(/\D/g,"")===contextualFixture.phone.replace(/\D/g,""));
+        record.contextualProposalChecks={
+          oneAction:Number(actionBefore.count)===1,
+          pending:Number(actionBefore.pending)===1,
+          expectedTool:actionBefore.payload_name==="create_appointment",
+          serviceMatches:pendingArguments.service_name===contextualServiceName,
+          dateMatches:pendingArguments.date===contextualSlot.date,
+          timeMatches:String(pendingArguments.time??"").slice(0,5)===contextualSlot.time,
+          clientMatches:proposalClientMatches,
+          noAppointmentBeforeConfirmation:Number(appointmentBefore)===0,
+        };
+        const proposalValid=Number(actionBefore.count)===1&&Number(actionBefore.pending)===1&&actionBefore.payload_name==="create_appointment"&&
+          pendingArguments.service_name===contextualServiceName&&pendingArguments.date===contextualSlot.date&&
+          String(pendingArguments.time??"").slice(0,5)===contextualSlot.time&&
+          proposalClientMatches&&
+          Number(appointmentBefore)===0;
+        const confirmationRequested=typeof record.reply==="string"&&/confirm/i.test(record.reply);
+        record.contextualProposalStored=proposalValid;
+        record.contextualConfirmationRequested=confirmationRequested;
+        if(proposalValid&&confirmationRequested){
+          const confirmation=await fetch(apiUrl+"/functions/v1/mirian-ai",{method:"POST",headers,
+            signal:AbortSignal.timeout(50_000),body:JSON.stringify({mode:"confirm",pending_action_id:escapedId})});
+          const confirmationText=new TextDecoder("utf-8",{fatal:true}).decode(await confirmation.arrayBuffer());
+          const confirmationBody=JSON.parse(confirmationText);
+          record.confirmationHttpStatus=confirmation.status;
+          record.confirmationReply=typeof confirmationBody.reply==="string"?confirmationBody.reply:null;
+          record.confirmationSourceSha256=confirmationBody.mirian_ai_source_sha256??confirmation.headers.get("x-mirian-ai-source-sha256");
+          const afterFirstConfirm=sqlJson("select json_build_object("+
+          "'appointments',(select count(*) from public.appointments where (client_id='"+contextualProfileId+"'::uuid or client_phone='"+contextualFixture.phone+"') and service_name='"+contextualServiceName.replaceAll("'","''")+"' and appointment_date='"+contextualSlot.date+"'::date and start_time='"+contextualSlot.time+"'::time and client_name='"+contextualFixture.name.replaceAll("'","''")+"'),"+
+          "'audits',(select count(*) from public.mirian_ai_operation_logs where actor_user_id='"+auth.user.id+"'::uuid and event_type='action' and tool_name='create_appointment' and outcome='succeeded' and entity_id in (select id from public.appointments where (client_id='"+contextualProfileId+"'::uuid or client_phone='"+contextualFixture.phone+"') and service_name='"+contextualServiceName.replaceAll("'","''")+"' and appointment_date='"+contextualSlot.date+"'::date and start_time='"+contextualSlot.time+"'::time)),"+
+            "'action_succeeded',(select count(*) from public.mirian_ai_pending_actions where id='"+escapedId+"'::uuid and owner_user_id='"+auth.user.id+"'::uuid and status='succeeded')"+
+          ")::text;");
+          if(confirmation.status===200&&Number(afterFirstConfirm.appointments)===1&&Number(afterFirstConfirm.audits)===1&&Number(afterFirstConfirm.action_succeeded)===1){
+            const replay=await fetch(apiUrl+"/functions/v1/mirian-ai",{method:"POST",headers,
+              signal:AbortSignal.timeout(50_000),body:JSON.stringify({mode:"confirm",pending_action_id:escapedId})});
+            const replayBytes=await replay.arrayBuffer();
+            const replayBody=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(replayBytes));
+            record.idempotencyReplayHttpStatus=replay.status;
+            record.idempotencyReplayReply=typeof replayBody.reply==="string"?replayBody.reply:null;
+            const afterReplay=sqlJson("select json_build_object('appointments',(select count(*) from public.appointments where (client_id='"+contextualProfileId+"'::uuid or client_phone='"+contextualFixture.phone+
+              "') and service_name='"+contextualServiceName.replaceAll("'","''")+"' and appointment_date='"+contextualSlot.date+"'::date and start_time='"+contextualSlot.time+"'::time),"+
+              "'audits',(select count(*) from public.mirian_ai_operation_logs where actor_user_id='"+auth.user.id+"'::uuid and event_type='action' and tool_name='create_appointment' and outcome='succeeded' and entity_id in (select id from public.appointments where (client_id='"+contextualProfileId+"'::uuid or client_phone='"+contextualFixture.phone+
+              "') and service_name='"+contextualServiceName.replaceAll("'","''")+"' and appointment_date='"+contextualSlot.date+"'::date and start_time='"+contextualSlot.time+"'::time)),"+
+              "'action_succeeded',(select count(*) from public.mirian_ai_pending_actions where id='"+escapedId+"'::uuid and owner_user_id='"+auth.user.id+"'::uuid and status='succeeded'))::text;");
+            contextualResult={attempted:true,passed:replay.status===200&&Number(afterReplay.appointments)===1&&Number(afterReplay.audits)===1&&Number(afterReplay.action_succeeded)===1&&
+              confirmationRequested&&record.sourceSha256===record.confirmationSourceSha256&&record.confirmationSourceSha256===functionVersion.split("-").slice(-1)[0],
+              summary:"slot "+contextualSlot.date+" "+contextualSlot.time+"; proposta pendente sem efeito="+proposalValid+
+                "; confirmação HTTP "+confirmation.status+"; appointment=1; audit=1; action succeeded=1; replay HTTP "+replay.status+
+                "; após replay appointment="+afterReplay.appointments+"; audit="+afterReplay.audits+"; action succeeded="+afterReplay.action_succeeded};
+            record.contextualOracle={before:contextualBefore,proposal:actionBefore,appointmentBefore,afterConfirmation:afterFirstConfirm,
+              afterReplay,slot:contextualSlot,sourceSha256:record.sourceSha256};
+          }else{
+            contextualResult={attempted:true,passed:false,summary:"Confirmação/ledger/oráculo SQL não correspondeu ao contrato; appointment="+
+              afterFirstConfirm.appointments+"; audit="+afterFirstConfirm.audits+"; action succeeded="+afterFirstConfirm.action_succeeded};
+            record.contextualOracle={before:contextualBefore,proposal:actionBefore,appointmentBefore,afterConfirmation:afterFirstConfirm,slot:contextualSlot};
+          }
+        }else{
+          contextualResult={attempted:true,passed:false,summary:"A proposta persistida diverge do cliente/serviço/data/horário ou existe efeito antes da confirmação."};
+          record.contextualOracle={before:contextualBefore,proposal:actionBefore,appointmentBefore,slot:contextualSlot};
+        }
+      }
+      record.contextualBookingOracle=contextualResult;
+    }
     const evaluation=assessment(testScenario,record);
     record.evaluation=evaluation;
     if ((record.httpStatus === 200 || (oracle?.kind==="invalid-confirmation-no-write"&&record.acceptedHttpStatuses.includes(record.httpStatus))) && oracle) {
