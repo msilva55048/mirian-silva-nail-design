@@ -1,7 +1,6 @@
 const READ_ONLY_TABLE_PATHS = new Set([
   "/auth/v1/user",
   "/rest/v1/appointments",
-  "/rest/v1/client_profiles",
   "/rest/v1/services",
 ]);
 

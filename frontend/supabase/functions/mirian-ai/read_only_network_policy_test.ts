@@ -7,13 +7,14 @@ function assertEquals(actual: unknown, expected: unknown) {
 }
 
 Deno.test("read-only allows GET and HEAD only on approved data routes", () => {
-  for (const path of ["/auth/v1/user", "/rest/v1/appointments", "/rest/v1/client_profiles", "/rest/v1/services"]) {
+  for (const path of ["/auth/v1/user", "/rest/v1/appointments", "/rest/v1/services"]) {
     assertEquals(isReadOnlyNetworkRequestAllowed("GET", path), true);
     assertEquals(isReadOnlyNetworkRequestAllowed("HEAD", path), true);
     assertEquals(isReadOnlyNetworkRequestAllowed("POST", path), false);
     assertEquals(isReadOnlyNetworkRequestAllowed("PATCH", path), false);
     assertEquals(isReadOnlyNetworkRequestAllowed("DELETE", path), false);
   }
+  assertEquals(isReadOnlyNetworkRequestAllowed("GET", "/rest/v1/client_profiles"), false);
 });
 
 Deno.test("read-only allows POST only for the explicit admin permission check", () => {

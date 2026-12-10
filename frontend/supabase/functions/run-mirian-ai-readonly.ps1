@@ -13,34 +13,51 @@ function Read-FrontendEnv([string] $name) {
 $supabaseUrl = Read-FrontendEnv "VITE_SUPABASE_URL"
 $publishableKey = Read-FrontendEnv "VITE_SUPABASE_PUBLISHABLE_KEY"
 $supabaseHost = ([uri]$supabaseUrl).Host
+$expectedSupabaseUrl = "https://gnayogtvonxzbmtpabbc.supabase.co"
+if ($supabaseUrl.TrimEnd('/') -ne $expectedSupabaseUrl) {
+    throw "Refusing to start: the configured Supabase destination is not the verified production project."
+}
+if ([string]::IsNullOrWhiteSpace($publishableKey)) { throw "The publishable key is missing." }
 $proxyUrl = $env:HTTPS_PROXY
 if (-not $proxyUrl) { $proxyUrl = $env:https_proxy }
-if (-not $proxyUrl) { throw "No HTTPS proxy is configured for this execution environment." }
-
-$proxyUri = [uri]$proxyUrl
-if ($proxyUri.Scheme -ne "http" -or -not $proxyUri.Port) {
-    throw "The configured HTTPS proxy must be an HTTP CONNECT proxy with an explicit port."
+$proxyUri = $null
+if ($proxyUrl) {
+    $proxyUri = [uri]$proxyUrl
+    if ($proxyUri.Scheme -ne "http" -or -not $proxyUri.Port) {
+        throw "The configured HTTPS proxy must be an HTTP CONNECT proxy with an explicit port."
+    }
 }
 
 $env:SUPABASE_URL = $supabaseUrl
 $env:SUPABASE_ANON_KEY = $publishableKey
-$env:HTTPS_PROXY = $proxyUrl
-$env:HTTP_PROXY = $proxyUrl
-$env:ALL_PROXY = $proxyUrl
-$env:NO_PROXY = if ($env:no_proxy) { $env:no_proxy } else { "localhost,127.0.0.1,::1" }
+if ($proxyUrl) {
+    $env:HTTPS_PROXY = $proxyUrl
+    $env:HTTP_PROXY = $proxyUrl
+    $env:ALL_PROXY = $proxyUrl
+    $env:NO_PROXY = if ($env:no_proxy) { $env:no_proxy } else { "localhost,127.0.0.1,::1" }
+} else {
+    Remove-Item Env:HTTPS_PROXY, Env:HTTP_PROXY, Env:ALL_PROXY -ErrorAction SilentlyContinue
+}
 $env:MIRIAN_AI_READ_ONLY_REAL_DATA_TEST = "true"
 $env:MIRIAN_AI_READ_ONLY_PORT = "8000"
-$env:MIRIAN_AI_FUNCTION_VERSION = "a8fea356-readonly-headcountfix-20261208"
+$repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..\..")).Path
+$fingerprintJson = & node (Join-Path $repoRoot "scripts\mirian-ai-source-fingerprint.mjs") --check
+if ($LASTEXITCODE -ne 0) { throw "The Edge source manifest does not match the current worktree." }
+$fingerprint = ($fingerprintJson | ConvertFrom-Json).digest
+$env:MIRIAN_AI_FUNCTION_VERSION = "worktree-a8fea356-$fingerprint"
 
-$allowedNetwork = "127.0.0.1:8000,$($proxyUri.Host):$($proxyUri.Port),$($supabaseHost):443"
+$allowedNetwork = "127.0.0.1:8000,$($supabaseHost):443"
+if ($proxyUri) { $allowedNetwork = "127.0.0.1:8000,$($proxyUri.Host):$($proxyUri.Port),$($supabaseHost):443" }
 $allowedEnvironment = @(
     "SUPABASE_URL", "SUPABASE_ANON_KEY", "MIRIAN_AI_READ_ONLY_REAL_DATA_TEST",
     "MIRIAN_AI_READ_ONLY_PORT", "MIRIAN_AI_FUNCTION_VERSION",
     "HTTPS_PROXY", "HTTP_PROXY", "ALL_PROXY", "NO_PROXY"
 ) -join ","
 
-Write-Host "Starting local Mirian AI Edge with read-only real-data mode and the configured HTTPS proxy."
-Write-Host "Only loopback, proxy $($proxyUri.Host):$($proxyUri.Port), and ${supabaseHost}:443 are permitted; no credentials are printed."
+Write-Host "Starting local Mirian AI Edge in read-only mode for the verified production project."
+if ($proxyUri) { Write-Host "Network is limited to loopback, the configured proxy, and ${supabaseHost}:443." }
+else { Write-Host "Network is limited to loopback and ${supabaseHost}:443; direct access is used." }
+Write-Host "Runtime version is derived from the current worktree fingerprint; credentials are not printed."
 
 Push-Location $PSScriptRoot
 try {

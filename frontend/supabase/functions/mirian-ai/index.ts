@@ -122,6 +122,7 @@ import {
   classifyUserValidationFailure,
 } from "../_shared/authClassification.ts";
 import { isReadOnlyNetworkRequestAllowed } from "../_shared/readOnlyNetworkPolicy.ts";
+import { isReadOnlyToolAllowed } from "../_shared/readOnlyToolPolicy.ts";
 import { transientInfrastructureStatus } from "../_shared/infrastructureFailure.ts";
 
 const allowedOrigins = new Set([
@@ -130,8 +131,10 @@ const allowedOrigins = new Set([
   "https://www.agendamentosmiriansilva.com.br",
   "http://localhost:5173",
   "http://localhost:5174",
+  "http://localhost:5180",
   "http://127.0.0.1:5173",
   "http://127.0.0.1:5174",
+  "http://127.0.0.1:5180",
 ]);
 const corsHeaders = {
   "Access-Control-Allow-Headers":
@@ -243,15 +246,11 @@ function safeJwtClaims(token: string) {
 async function authRequestDiagnostic(request: Request, token: string) {
   if (!READ_ONLY_REAL_DATA_TEST) return;
   const authorization = request.headers.get("authorization") ?? "";
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
-  const tokenFingerprint = [...new Uint8Array(digest)].slice(0, 8).map((value) => value.toString(16).padStart(2, "0")).join("");
   console.log("MIRIAN_AI_AUTH_REQUEST", JSON.stringify({
     method: request.method,
     origin: request.headers.get("origin"),
     authorizationPresent: Boolean(authorization),
     authorizationScheme: authorization.match(/^([^\s]+)/)?.[1]?.toLowerCase() ?? null,
-    bearerLength: token.length,
-    bearerFingerprint: tokenFingerprint,
     apiKeyPresent: Boolean(request.headers.get("apikey")),
     ...safeJwtClaims(token),
   }));
@@ -5835,7 +5834,7 @@ const handleRequest = async (request: Request) => {
   const responseJson = (body: unknown, status = 200) => {
     const version = effectiveRuntimeVersion;
     responseHeaders.set("X-Mirian-AI-Function-Version", version);
-    if (localSupabaseRuntime) {
+    if (localSupabaseRuntime || READ_ONLY_REAL_DATA_TEST) {
       responseHeaders.set(
         "X-Mirian-AI-Source-Identity-Status",
         MIRIAN_AI_SOURCE_IDENTITY_STATUS,
@@ -5846,7 +5845,7 @@ const handleRequest = async (request: Request) => {
     }
     responseHeaders.set(
       "Access-Control-Expose-Headers",
-      "X-Mirian-AI-Function-Version, X-Mirian-AI-Source-SHA256",
+      "X-Mirian-AI-Function-Version, X-Mirian-AI-Source-SHA256, X-Mirian-AI-Source-Identity-Status",
     );
     const taggedBody = body && typeof body === "object" && !Array.isArray(body)
       ? {
@@ -6033,6 +6032,11 @@ const handleRequest = async (request: Request) => {
     }
 
     if (READ_ONLY_REAL_DATA_TEST) {
+      if (body.mode === "auth_probe") {
+        return isAdmin
+          ? responseJson({ authenticated: true, administrator: true })
+          : responseJson({ error: "Sua conta não tem permissão administrativa." }, 403);
+      }
       const messages = Array.isArray(body.messages) ? body.messages as ChatMessage[] : [];
       const attachments = Array.isArray(body.attachments) ? body.attachments : [];
       const plan = body.mode === "chat" && attachments.length === 0
@@ -6041,7 +6045,7 @@ const handleRequest = async (request: Request) => {
       if (!isAdmin) {
         return responseJson({ error: "Sua conta não tem permissão administrativa." }, 403);
       }
-      if (!plan || !["list_appointments", "query_clients", "get_services"].includes(plan.name)) {
+      if (!plan || !isReadOnlyToolAllowed(plan.name)) {
         return responseJson({ error: "A consulta não está na lista de leitura real permitida para este teste." }, 400);
       }
       diagnosticStage = "readonly_tool_execution";
