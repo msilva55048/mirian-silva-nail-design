@@ -1,0 +1,14 @@
+{
+  "observedAtUtc": "2026-12-10T23:47:34Z",
+  "scope": "isolated local homologation only",
+  "edgeContainer": "supabase_edge_runtime_mirian-ai-local-homolog",
+  "edgeStatus": "running",
+  "restartCount": 0,
+  "hostBindMount": "C:/Users/Notebook/AppData/Local/Temp/mirian-ai-local-functional/supabase/functions",
+  "mountMode": "read-only",
+  "worktreeManifestSha256": "69835d7c451bf2e23c5bb3b2dbe4dee2d4edb1f144777034859de1d3e43cdf72",
+  "mountedHostDirectoryManifestSha256": "69835d7c451bf2e23c5bb3b2dbe4dee2d4edb1f144777034859de1d3e43cdf72",
+  "runtimeProbe": {"method":"GET","endpoint":"http://127.0.0.1:54321/functions/v1/mirian-ai","httpStatus":405,"identityStatus":"verified-manifest-runtime-computed","identitySha256":"69835d7c451bf2e23c5bb3b2dbe4dee2d4edb1f144777034859de1d3e43cdf72","digestInResponseBody":true},
+  "confidence": "high that the loaded runtime manifest corresponds to the synchronized mounted source; not independent raw-byte attestation by Deno runtime",
+  "productionTouched": false
+}

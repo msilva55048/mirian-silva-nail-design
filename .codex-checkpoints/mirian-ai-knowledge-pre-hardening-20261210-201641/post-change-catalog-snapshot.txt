@@ -1,0 +1,19 @@
+Capture UTC: 2026-12-10T23:47:34Z (session observation)
+Target container: supabase_db_mirian-ai-local-homolog
+Project label: mirian-ai-local-homolog
+Migration explicitly applied: frontend/supabase/migrations/20261210190000_mirian_ai_knowledge_privilege_hardening.sql
+Migration history catalog: supabase_migrations.schema_migrations absent; no migration-history row asserted.
+
+Effective table privileges (has_table_privilege):
+- anon: SELECT/INSERT/UPDATE/DELETE/TRUNCATE/REFERENCES/TRIGGER/MAINTAIN all false.
+- authenticated: SELECT/INSERT/UPDATE/DELETE true; TRUNCATE/REFERENCES/TRIGGER/MAINTAIN false.
+- service_role: all listed privileges true (role is service credential and not tested as a client identity).
+- postgres: all listed privileges true (owner/admin role).
+
+Policies (unchanged):
+- mirian_ai_knowledge_admin_write | ALL | authenticated | USING is_admin() | WITH CHECK is_admin()
+- mirian_ai_knowledge_read_scoped | SELECT | authenticated | public OR client when auth.uid() IS NOT NULL OR admin when is_admin()
+
+RLS/grant regression: scripts/test-mirian-ai-knowledge-rls-isolated.ps1 -AssumeApplied passed; transaction rollback confirmed generated users/rows absent. The default script also passed by applying the exact migration in a transaction then rolling back.
+No production database was accessed or changed.
+

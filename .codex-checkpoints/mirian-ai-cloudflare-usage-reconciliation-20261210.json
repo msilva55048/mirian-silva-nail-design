@@ -1,0 +1,17 @@
+{
+  "observedAtUtc": "2026-12-10T23:45:00Z",
+  "source": "Authenticated Cloudflare dashboard UI; Workers AI usage and Billing/Spend Limits inspected read-only",
+  "plan": "Workers Free",
+  "dailyAllowanceNeurons": 10000,
+  "dailyUsageUiRounded": "1.95k/10k",
+  "last24HoursTextGenerationNeuronsUiRounded": "1.95k",
+  "last24HoursEmbeddingNeuronsUi": 0,
+  "paidSubscription": false,
+  "paymentMethodOnFile": false,
+  "paidFallbackEnabled": false,
+  "ledgerBefore": {"dateUtc":"2026-12-10","reserved":59,"actual":2002,"requests":115,"estimatedTotal":2061,"internalLimit":7000},
+  "ledgerAfter": {"dateUtc":"2026-12-10","reserved":59,"actual":2142,"requests":132,"estimatedTotal":2201,"internalLimit":7000},
+  "delta": {"actualNeurons":140,"providerReservationRows":17},
+  "reconciliation": "not reconciled: Cloudflare UI remained at 1.95k with 0 embedding usage while local ledger increased; exact discrepancy cause unknown. No ledger rewrite or further provider request made.",
+  "secretsRecorded": false
+}

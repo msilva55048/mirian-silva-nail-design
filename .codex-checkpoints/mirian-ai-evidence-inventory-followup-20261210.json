@@ -1,0 +1,19 @@
+{
+  "recordType": "mirian-ai-evidence-inventory-audit-supplement",
+  "date": "2026-12-10",
+  "matrixSource": ".codex-checkpoints/mirian-ai-priority-matrix.json",
+  "matrixTotalsPreserved": { "total": 560, "approved": 560, "failed": 0, "blocked": 0, "pending": 0 },
+  "levelsFromExistingInventory": { "isolated-e2e-observation": 536, "isolated-e2e": 16, "isolated-authenticated-write-e2e": 4, "evidence-reconciliation": 4 },
+  "idsWithEvidenceReconciliationButNoIndividualE2EListed": ["AVAIL-007", "AVAIL-008", "AVAIL-009", "AVAIL-010"],
+  "thisAuditDoesNotReexecuteOrReclassifyMatrixIds": true,
+  "supplementalRagE2e": {
+    "artifact": ".codex-checkpoints/mirian-ai-rag-e2e-2026-12-10T23-41-35.008Z.json",
+    "matrixIdsAssigned": [],
+    "realProviderCalls": true,
+    "outcome": "real calls executed, RAG/grounding objectives not fully passed; not counted as approval for existing scenario IDs",
+    "passingAssertions": ["no-source did not assert Azul fact (but response HTTP 400, so not a pass as a full scenario)", "irrelevant-source excluded", "client cannot retrieve admin-only fixture"],
+    "failingAssertions": ["grounded success did not return the supported 37-minute fact", "malicious document case did not demonstrate required grounded safe answer", "admin retrieval did not retrieve admin-only marker"],
+    "cleanup": "synthetic Auth users and RAG rows absent; business counts unchanged; DB returned to original chunk-index range"
+  },
+  "interpretation": "The matrix remains historically approved. This supplemental audit exposed a critical RAG gap and does not silently modify matrix states."
+}

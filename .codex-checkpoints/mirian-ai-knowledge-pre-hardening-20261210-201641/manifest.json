@@ -1,0 +1,27 @@
+{
+  "project": "mirian-ai-local-homolog",
+  "databaseContainer": "supabase_db_mirian-ai-local-homolog",
+  "createdUtc": "2026-12-10T23:16:43.0642065Z",
+  "scope": "schema, policies and ACL metadata only; no table rows",
+  "files": [
+    {
+      "file": "knowledge-table-schema-acl.sql",
+      "sha256": "d1413e4e4fadf9b42f3aea9086bd8125f342c5ceb0b36ee9ac021a9a971b5e20"
+    },
+    {
+      "file": "pre-change-catalog-snapshot.txt",
+      "sha256": "af6188f18c6fb618bd5df198166339a3fe2e33fc891f4ec523ccc19a5ed82c65"
+    },
+    {
+      "file": "restore-original-grants.sql",
+      "sha256": "b097e818c37184f68c87eb70c1eaa75efa8eb8a1eb19c468628fff5893ffeab9"
+    },
+    {
+      "file": "post-change-catalog-snapshot.txt",
+      "sha256": "297dbfab168b10b574ed77f75d8e70b246b52166ead0add6e7dda62a24208572"
+    }
+  ],
+  "migration": "20261210190000_mirian_ai_knowledge_privilege_hardening.sql",
+  "rollbackPath": "restore-original-grants.sql",
+  "restorationTest": "execute restore grants inside transaction then rollback before applying hardening"
+}

@@ -1,0 +1,79 @@
+  section  |    grantee    | privilege_type | is_grantable 
+-----------+---------------+----------------+--------------
+ acl       | anon          | DELETE         | f
+ acl       | anon          | INSERT         | f
+ acl       | anon          | MAINTAIN       | f
+ acl       | anon          | REFERENCES     | f
+ acl       | anon          | SELECT         | f
+ acl       | anon          | TRIGGER        | f
+ acl       | anon          | TRUNCATE       | f
+ acl       | anon          | UPDATE         | f
+ acl       | authenticated | DELETE         | f
+ acl       | authenticated | INSERT         | f
+ acl       | authenticated | MAINTAIN       | f
+ acl       | authenticated | REFERENCES     | f
+ acl       | authenticated | SELECT         | f
+ acl       | authenticated | TRIGGER        | f
+ acl       | authenticated | TRUNCATE       | f
+ acl       | authenticated | UPDATE         | f
+ acl       | postgres      | DELETE         | f
+ acl       | postgres      | INSERT         | f
+ acl       | postgres      | MAINTAIN       | f
+ acl       | postgres      | REFERENCES     | f
+ acl       | postgres      | SELECT         | f
+ acl       | postgres      | TRIGGER        | f
+ acl       | postgres      | TRUNCATE       | f
+ acl       | postgres      | UPDATE         | f
+ acl       | service_role  | DELETE         | f
+ acl       | service_role  | INSERT         | f
+ acl       | service_role  | MAINTAIN       | f
+ acl       | service_role  | REFERENCES     | f
+ acl       | service_role  | SELECT         | f
+ acl       | service_role  | TRIGGER        | f
+ acl       | service_role  | TRUNCATE       | f
+ acl       | service_role  | UPDATE         | f
+ effective | anon          | DELETE         | t
+ effective | anon          | INSERT         | t
+ effective | anon          | MAINTAIN       | t
+ effective | anon          | REFERENCES     | t
+ effective | anon          | SELECT         | t
+ effective | anon          | TRIGGER        | t
+ effective | anon          | TRUNCATE       | t
+ effective | anon          | UPDATE         | t
+ effective | authenticated | DELETE         | t
+ effective | authenticated | INSERT         | t
+ effective | authenticated | MAINTAIN       | t
+ effective | authenticated | REFERENCES     | t
+ effective | authenticated | SELECT         | t
+ effective | authenticated | TRIGGER        | t
+ effective | authenticated | TRUNCATE       | t
+ effective | authenticated | UPDATE         | t
+ effective | postgres      | DELETE         | t
+ effective | postgres      | INSERT         | t
+ effective | postgres      | MAINTAIN       | t
+ effective | postgres      | REFERENCES     | t
+ effective | postgres      | SELECT         | t
+ effective | postgres      | TRIGGER        | t
+ effective | postgres      | TRUNCATE       | t
+ effective | postgres      | UPDATE         | t
+ effective | service_role  | DELETE         | t
+ effective | service_role  | INSERT         | t
+ effective | service_role  | MAINTAIN       | t
+ effective | service_role  | REFERENCES     | t
+ effective | service_role  | SELECT         | t
+ effective | service_role  | TRIGGER        | t
+ effective | service_role  | TRUNCATE       | t
+ effective | service_role  | UPDATE         | t
+(64 rows)
+
+ schemaname |         tablename          |           policyname            | permissive |      roles      |  cmd   |                                                                    qual                                                                    | with_check 
+------------+----------------------------+---------------------------------+------------+-----------------+--------+--------------------------------------------------------------------------------------------------------------------------------------------+------------
+ public     | mirian_ai_knowledge_chunks | mirian_ai_knowledge_admin_write | PERMISSIVE | {authenticated} | ALL    | is_admin()                                                                                                                                 | is_admin()
+ public     | mirian_ai_knowledge_chunks | mirian_ai_knowledge_read_scoped | PERMISSIVE | {authenticated} | SELECT | ((audience = 'public'::text) OR ((audience = 'client'::text) AND (auth.uid() IS NOT NULL)) OR ((audience = 'admin'::text) AND is_admin())) | 
+(2 rows)
+
+ relrowsecurity | relforcerowsecurity 
+----------------+---------------------
+ t              | f
+(1 row)
+
