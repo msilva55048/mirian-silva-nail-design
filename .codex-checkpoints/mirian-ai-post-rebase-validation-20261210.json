@@ -1,0 +1,87 @@
+{
+  "recordedAt": "2026-12-10T10:43:01-03:00",
+  "worktree": "homolog/mirian-ai-functional",
+  "baseRemote": "1def35b676084a91b0bac8d12a2ab8a3412b97a7",
+  "prePushHead": "51ba558",
+  "matrix": {
+    "total": 560,
+    "approved": 549,
+    "failed": 0,
+    "blocked": 5,
+    "pending": 6,
+    "changed": false
+  },
+  "postRebaseRegressions": {
+    "deno": {
+      "command": "deno test --allow-read --config supabase/functions/deno.json supabase/functions/mirian-ai",
+      "passed": 127,
+      "failed": 0
+    },
+    "node": {
+      "command": "node --test tests/*.test.mjs",
+      "passed": 403,
+      "failed": 0
+    },
+    "build": {
+      "result": "passed",
+      "output": ".codex-checkpoints/build-validation-final-20261210",
+      "supabaseUrl": "http://127.0.0.1:54321",
+      "warning": "bootstrap JS chunk >500 kB; build completed"
+    }
+  },
+  "edge": {
+    "sync": "scripts/sync-mirian-ai-edge-isolated.ps1",
+    "container": "supabase_edge_runtime_mirian-ai-local-homolog",
+    "backup": ".codex-checkpoints/mirian-ai-edge-before-ac-campaign-20261210-103948",
+    "backupSha256": "21b03b9994e85c9cde32b57ba13e6c54050cf774334efc4b1d5883a746526f8f",
+    "worktreeAndMountSha256": "7cf5e4efd0db4b96ebbfd24449652e2fc7e9e04e838d76b67bb5d4b936283ed0",
+    "runtimeProbe": {
+      "method": "GET",
+      "status": 405,
+      "identity": "verified-manifest-runtime-computed",
+      "headerSha256": "7cf5e4efd0db4b96ebbfd24449652e2fc7e9e04e838d76b67bb5d4b936283ed0",
+      "bodySha256": "7cf5e4efd0db4b96ebbfd24449652e2fc7e9e04e838d76b67bb5d4b936283ed0",
+      "version": "worktree-a8fea356-7cf5e4efd0db4b96ebbfd24449652e2fc7e9e04e838d76b67bb5d4b936283ed0",
+      "readOnly": true
+    },
+    "onlyEdgeRestarted": true,
+    "databaseOrAuthRestarted": false
+  },
+  "browser": {
+    "url": "http://127.0.0.1:5174/admin",
+    "state": "login screen left open; no credentials entered"
+  },
+  "providerCalls": 0,
+  "fixturesCreated": false,
+  "productionTouched": false,
+  "migrationsApplied": false,
+  "additionalCostBRL": 0,
+  "remaining": {
+    "blocked": {
+      "ids": [
+        "SEC-041",
+        "SEC-042",
+        "SEC-043",
+        "SEC-044",
+        "SEC-045"
+      ],
+      "reason": "no concrete read target/faulted dependency specified in catalog"
+    },
+    "pending": {
+      "ids": [
+        "CTX-021",
+        "CTX-022",
+        "CTX-023",
+        "CTX-024",
+        "CTX-025",
+        "CTX-026"
+      ],
+      "reason": "CTX-021..025 need original initial request/customer identity; CTX-026 remains indeterminate and untouched"
+    }
+  },
+  "git": {
+    "rebase": "completed onto origin/homolog/mirian-ai-functional; remote non-conflicting edits retained and local sides chosen for conflicting hunks",
+    "commitToBeCreated": true,
+    "pushTo": "homolog/mirian-ai-functional"
+  }
+}

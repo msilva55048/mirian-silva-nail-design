@@ -1,14 +1,52 @@
 {
-  "recordedAt": "2026-12-10T16:00:00-03:00",
+  "recordedAt": "2026-12-10 (horário original não registrado)",
   "worktree": "homolog/mirian-ai-functional",
   "verification": {
-    "matrix": {"total": 560, "approved": 549, "failed": 0, "blocked": 5, "pending": 6},
-    "deno": {"command": "deno test --allow-read --config supabase/functions/deno.json supabase/functions/mirian-ai", "passed": 127, "failed": 0},
-    "node": {"command": "node --test tests/*.test.mjs", "passed": 403, "failed": 0},
-    "build": {"command": "npm run build -- --outDir ../.codex-checkpoints/build-validation-20261210", "result": "passed", "warnings": ["chunk >500 kB after minification"], "supabaseTarget": "http://127.0.0.1:54321", "outputPreserved": true},
-    "sourceManifest": {"command": "node scripts/mirian-ai-source-fingerprint.mjs --check", "result": "passed", "sha256": "21b03b9994e85c9cde32b57ba13e6c54050cf774334efc4b1d5883a746526f8f", "files": 42},
-    "edgeRuntimeProbe": {"status": 401, "result": "inconclusive in this session; local publishable key did not authorize the function-gateway probe", "lastVerifiedCheckpointSha256": "21b03b9994e85c9cde32b57ba13e6c54050cf774334efc4b1d5883a746526f8f"},
-    "frontend": {"port": 5174, "environment": "isolated", "supabaseUrl": "http://127.0.0.1:54321", "authHealth": 200, "openedUrl": "http://127.0.0.1:5174/admin", "screen": "Acesso da Mirian login; no credentials entered"},
+    "matrix": {
+      "total": 560,
+      "approved": 549,
+      "failed": 0,
+      "blocked": 5,
+      "pending": 6
+    },
+    "deno": {
+      "command": "deno test --allow-read --config supabase/functions/deno.json supabase/functions/mirian-ai",
+      "passed": 127,
+      "failed": 0
+    },
+    "node": {
+      "command": "node --test tests/*.test.mjs",
+      "passed": 403,
+      "failed": 0
+    },
+    "build": {
+      "command": "npm run build -- --outDir ../.codex-checkpoints/build-validation-20261210",
+      "result": "passed",
+      "warnings": [
+        "chunk >500 kB after minification"
+      ],
+      "supabaseTarget": "http://127.0.0.1:54321",
+      "outputPreserved": true
+    },
+    "sourceManifest": {
+      "command": "node scripts/mirian-ai-source-fingerprint.mjs --check",
+      "result": "passed",
+      "sha256": "21b03b9994e85c9cde32b57ba13e6c54050cf774334efc4b1d5883a746526f8f",
+      "files": 42
+    },
+    "edgeRuntimeProbe": {
+      "status": 401,
+      "result": "inconclusive in this session; local publishable key did not authorize the function-gateway probe",
+      "lastVerifiedCheckpointSha256": "21b03b9994e85c9cde32b57ba13e6c54050cf774334efc4b1d5883a746526f8f"
+    },
+    "frontend": {
+      "port": 5174,
+      "environment": "isolated",
+      "supabaseUrl": "http://127.0.0.1:54321",
+      "authHealth": 200,
+      "openedUrl": "http://127.0.0.1:5174/admin",
+      "screen": "Acesso da Mirian login; no credentials entered"
+    },
     "providerCalls": 0,
     "productionTouched": false,
     "migrationsApplied": false,
@@ -16,8 +54,36 @@
     "additionalCostBRL": 0
   },
   "remaining": {
-    "blocked": {"ids": ["SEC-041", "SEC-042", "SEC-043", "SEC-044", "SEC-045"], "cause": "catalog does not specify the read target or faulted dependency; no safe E2E target to inject"},
-    "pending": {"ids": ["CTX-021", "CTX-022", "CTX-023", "CTX-024", "CTX-025", "CTX-026"], "cause": "CTX-021..025 lack original initial request/customer identity; CTX-026 remains indeterminate and must not be retried"}
+    "blocked": {
+      "ids": [
+        "SEC-041",
+        "SEC-042",
+        "SEC-043",
+        "SEC-044",
+        "SEC-045"
+      ],
+      "cause": "catalog does not specify the read target or faulted dependency; no safe E2E target to inject"
+    },
+    "pending": {
+      "ids": [
+        "CTX-021",
+        "CTX-022",
+        "CTX-023",
+        "CTX-024",
+        "CTX-025",
+        "CTX-026"
+      ],
+      "cause": "CTX-021..025 lack original initial request/customer identity; CTX-026 remains indeterminate and must not be retried"
+    }
   },
-  "git": {"head": "a8fea3566a0b25c0d0121aa89445557d3b5ae2b6", "remote": "1def35b676084a91b0bac8d12a2ab8a3412b97a7", "remoteAhead": 33, "trackedEdits": 34, "untrackedCountApprox": 6284, "overlapTrackedPaths": 18, "untrackedRemoteCollisions": 13, "push": "not performed; reconciling without overwriting local collision files"}
+  "git": {
+    "head": "a8fea3566a0b25c0d0121aa89445557d3b5ae2b6",
+    "remote": "1def35b676084a91b0bac8d12a2ab8a3412b97a7",
+    "remoteAhead": 33,
+    "trackedEdits": 34,
+    "untrackedCountApprox": 6284,
+    "overlapTrackedPaths": 18,
+    "untrackedRemoteCollisions": 13,
+    "push": "not performed; reconciling without overwriting local collision files"
+  }
 }

@@ -1548,3 +1548,13 @@ A matriz permanece 560 IDs: 549 aprovados, 0 reprovados, 5 bloqueados e 6 penden
 - Zero chamadas ao provider. Sem fixtures, migrations, alterações de produção ou custo adicional.
 - SEC-041..045 continuam bloqueados porque falta alvo/operação de leitura específico para fault injection. CTX-021..025 continuam pendentes porque falta o pedido inicial e a identidade/contexto da cliente na fonte original; CTX-026 continua indeterminado e intocado.
 - Git remoto está 33 commits à frente; existem 18 caminhos rastreados com edição local e 13 caminhos locais não rastreados que colidem com arquivos adicionados no remoto (alguns hashes divergem). Nenhuma atualização/push foi feita nesta rodada enquanto a preservação e reconciliação desses arquivos é preparada. Detalhes: `mirian-ai-final-verification-20261210.json`.
+
+### Validação final pós-rebase — 2026-12-10
+
+Rebase concluído em `origin/homolog/mirian-ai-functional` (`1def35b`). Nos conflitos, os trechos locais foram mantidos onde colidiam; mudanças remotas não conflitantes permaneceram. A integração expôs handlers de voz órfãos no componente administrativo; restaurei a versão local validada do componente e mantive a remoção de voz correspondente. Fingerprint regenerado para os arquivos Edge conciliados.
+
+- Regressões pós-rebase: Deno 127/127; Node 403/403; TypeScript/Vite build aprovado em `.codex-checkpoints/build-validation-final-20261210` (URL Supabase local `127.0.0.1:54321`; aviso de bundle >500 kB).
+- Edge isolada sincronizada com backup validado `.codex-checkpoints/mirian-ai-edge-before-ac-campaign-20261210-103948` (SHA antigo `21b03b...526f8f`). Somente Edge reiniciada.
+- GET autenticado de leitura retornou 405 como esperado. O header e o JSON retornaram `verified-manifest-runtime-computed`, versão e SHA `7cf5e4efd0db4b96ebbfd24449652e2fc7e9e04e838d76b67bb5d4b936283ed0`, igual ao hash da worktree e do mount.
+- Matriz não alterada: 549 aprovados, 0 reprovados, 5 bloqueados, 6 pendentes, total 560. Evidência detalhada em `mirian-ai-post-rebase-validation-20261210.json`.
+- Workers AI/embeddings/RAG: zero chamadas; nenhuma fixture criada nesta rodada. Produção, migrations e DB/Auth não alterados/reiniciados.

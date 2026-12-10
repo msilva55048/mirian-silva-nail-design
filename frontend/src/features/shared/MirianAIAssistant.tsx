@@ -49,34 +49,6 @@ export default function MirianAIAssistant({initiallyVisible = false}: {initially
   const commandAbortRef = useRef<AbortController | null>(null);
   const commandIdRef = useRef<string | null>(null);
 
-  function stopSpeech() {
-    speechGeneration.current += 1;
-    window.speechSynthesis?.cancel();
-    setSpeaking(null);
-  }
-
-  function speak(text: string, index: number) {
-    if (!window.speechSynthesis || !voices.length || recognitionRef.current || voicePhase !== "idle") return;
-    if (speaking === index) { stopSpeech(); return; }
-    stopSpeech();
-    const generation = speechGeneration.current;
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = "pt-BR";
-    utterance.voice = voices.find((voice) => voice.voiceURI === selectedVoice) ?? voices.find((voice) => /fem|female|maria|francisca/i.test(voice.name)) ?? voices[0];
-    utterance.onend = utterance.onerror = () => { if (speechGeneration.current === generation) setSpeaking(null); };
-    setSpeaking(index);
-    window.speechSynthesis.speak(utterance);
-  }
-
-  useEffect(() => {
-    const synth = window.speechSynthesis;
-    if (!synth) return;
-    const update = () => setVoices(synth.getVoices().filter((voice) => voice.localService && /^pt[-_]BR$/i.test(voice.lang)));
-    update();
-    synth.addEventListener("voiceschanged", update);
-    return () => { synth.removeEventListener("voiceschanged", update); synth.cancel(); };
-  }, []);
-
   useEffect(() => { attachmentsRef.current = attachments; }, [attachments]);
 
   const applySessionUser = useCallback((userId: string | null) => {
@@ -369,10 +341,6 @@ export default function MirianAIAssistant({initiallyVisible = false}: {initially
           </div>}
           <input ref={imageInputRef} className="mirian-ai-file-input" type="file" accept="image/jpeg,image/png,image/webp" multiple disabled={busy} onChange={(event) => void addImages(event.currentTarget.files)} aria-label="Anexar imagens" />
             <button type="button" className="mirian-ai-secondary" onClick={() => imageInputRef.current?.click()} disabled={busy || attachments.length >= MAX_ASSISTANT_IMAGES}>Anexar foto</button>
-          {voices.length > 0 && <div className="mirian-ai-controls">
-            <label><input type="checkbox" checked={autoSpeech} onChange={(event) => { setAutoSpeech(event.target.checked); localStorage.setItem("mirian-ai-auto-speech", String(event.target.checked)); if (!event.target.checked) stopSpeech(); }} /> Respostas por voz</label>
-            <label>Voz <select value={selectedVoice} onChange={(event) => { setSelectedVoice(event.target.value); localStorage.setItem("mirian-ai-speech-voice", event.target.value); }}><option value="">Automática</option>{voices.map((voice) => <option value={voice.voiceURI} key={voice.voiceURI}>{voice.name}</option>)}</select></label>
-          </div>}
           <div className="mirian-ai-controls">
             <button type="submit" disabled={busy || !draft.trim()}>{busy ? "Aguarde…" : "Enviar"}</button>
           </div>
