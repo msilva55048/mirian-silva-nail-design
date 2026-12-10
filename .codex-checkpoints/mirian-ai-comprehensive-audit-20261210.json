@@ -1,0 +1,127 @@
+{
+  "recordType": "mirian-ai-comprehensive-audit",
+  "recordedAt": "2026-12-10T23:07:01.1475453Z",
+  "worktree": "homolog/mirian-ai-functional",
+  "baseCommit": "ac339837d670c4d624902c6622b9154fc03b8d2f",
+  "head": "ac339837d670c4d624902c6622b9154fc03b8d2f",
+  "remoteHead": "ac339837d670c4d624902c6622b9154fc03b8d2f",
+  "matrix": {
+    "source": ".codex-checkpoints/mirian-ai-priority-matrix.json",
+    "sha256": "3c549a086e245cd7fcb2b0a6fb761e4c57ee9f464a9171e3c839957f47a2dd2a",
+    "total": 560,
+    "approved": 560,
+    "failed": 0,
+    "blocked": 0,
+    "pending": 0,
+    "evidenceLevels": {
+      "isolatedE2EObservation": 536,
+      "isolatedE2E": 16,
+      "authenticatedWriteE2E": 4,
+      "evidenceReconciliation": 4
+    },
+    "reconciliationOnlyIds": [
+      "AVAIL-007",
+      "AVAIL-008",
+      "AVAIL-009",
+      "AVAIL-010"
+    ],
+    "priorCheckpointCounts": {
+      "approved": 549,
+      "blocked": 5,
+      "failed": 0,
+      "pending": 6
+    },
+    "residualIds": [
+      "CTX-021",
+      "CTX-022",
+      "CTX-023",
+      "CTX-024",
+      "CTX-025",
+      "CTX-026",
+      "SEC-041",
+      "SEC-042",
+      "SEC-043",
+      "SEC-044",
+      "SEC-045"
+    ]
+  },
+  "evidenceInventory": {
+    "path": ".codex-checkpoints/mirian-ai-evidence-inventory-20261210.json",
+    "sha256": "62df601f49fff627ce14ce811d796c34a46b80107f484355b2b0a0ee69644a7b"
+  },
+  "provider": {
+    "callsThisAudit": 0,
+    "freeAndNoBillingConfirmed": false,
+    "dashboardUsage": "1.63k/10k rounded",
+    "models": [
+      "@cf/zai-org/glm-4.7-flash",
+      "@cf/baai/bge-m3"
+    ],
+    "ragE2E": "not-run-provider-gate-unconfirmed",
+    "embeddingE2E": "not-run-provider-gate-unconfirmed",
+    "plannedMaxNeurons": 1750,
+    "localLedgerReserved": 59,
+    "localLedgerActual": 2002,
+    "localLedgerEstimated": 2061,
+    "internalDailyLimit": 7000,
+    "externalDisplayedLimit": 10000,
+    "externalLedgerReconciled": false
+  },
+  "rls": {
+    "localRLS": true,
+    "broadDefaultAclObserved": true,
+    "fixMigration": "frontend/supabase/migrations/20261210190000_mirian_ai_knowledge_privilege_hardening.sql",
+    "migrationApplied": false,
+    "reason": "canonical migration history unconfirmed; migrations disabled in stack config",
+    "syntheticTransactionalTests": "passed-rolled-back",
+    "productionTouched": false
+  },
+  "edge": {
+    "sourceManifestSha256": "69835d7c451bf2e23c5bb3b2dbe4dee2d4edb1f144777034859de1d3e43cdf72",
+    "fileCount": 47,
+    "runtimeIdentity": "verified-manifest-runtime-computed",
+    "rawMountedBytesIndependentlyHashedByRuntime": false,
+    "backup": ".codex-checkpoints/mirian-ai-edge-before-ac-campaign-20261210-194437",
+    "backupSha256": "d75dd49bab2c76f2fdcfd1ab16d6960b022268767ce829edccfd4d8564e424b8",
+    "rollbackWhatIf": "passed",
+    "dbAuthRestarted": false
+  },
+  "vector": {
+    "restarting": true,
+    "restartCount": 2278,
+    "cause": "Docker API IPv6 network unreachable; log pipeline",
+    "pgvectorSeparate": true
+  },
+  "mcp": {
+    "protocolServerFound": false,
+    "toolSchemas": 50,
+    "adminTools": 42,
+    "clientTools": 15,
+    "mutatingTools": 27
+  },
+  "tests": {
+    "deno": {
+      "passed": 72,
+      "failed": 0
+    },
+    "providerUnit": {
+      "passed": 2,
+      "failed": 0
+    },
+    "rlsIsolatedTransactional": "passed",
+    "neuronBudgetIsolatedTransactional": "passed",
+    "fingerprintCheck": "passed",
+    "full560CampaignReexecuted": false
+  },
+  "restrictions": {
+    "productionTouched": false,
+    "mainTouched": false,
+    "deploy": false,
+    "merge": false,
+    "productionMigration": false,
+    "providerCalls": false,
+    "businessWrites": false,
+    "costBRL": 0,
+    "localChangesPreserved": true
+  }
+}
