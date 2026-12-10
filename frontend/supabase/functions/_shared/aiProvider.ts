@@ -140,13 +140,16 @@ function createCloudflareClient(
       signal,
     });
     if (!response.ok) {
-      const detail = await response.text().catch(() => "");
+      // Provider error bodies can contain account or request details. Keep only
+      // the HTTP status needed by the quota/circuit classifier; never surface
+      // the response body in application logs or error messages.
+      try {
+        await response.body?.cancel();
+      } catch {
+        // Draining a failed response is best-effort and must not mask its status.
+      }
       throw Object.assign(
-        new Error(
-          `Cloudflare Workers AI respondeu HTTP ${response.status}${
-            detail ? `: ${detail}` : ""
-          }`,
-        ),
+        new Error(`Cloudflare Workers AI respondeu HTTP ${response.status}.`),
         { status: response.status },
       );
     }

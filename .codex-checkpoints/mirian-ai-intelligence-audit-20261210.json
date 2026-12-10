@@ -1,0 +1,65 @@
+{
+  "recordType": "technical-intelligence-audit",
+  "recordedAt": "2026-12-10T22:16:54Z",
+  "worktree": "homolog/mirian-ai-functional",
+  "headAtStart": "c399786a68c0444099269e8167c0de8e159d569d",
+  "matrix": {
+    "path": ".codex-checkpoints/mirian-ai-priority-matrix.json",
+    "generatedAt": "2026-12-10T20:28:53.053Z",
+    "total": 560,
+    "uniqueIds": 560,
+    "approved": 560,
+    "failed": 0,
+    "blocked": 0,
+    "pending": 0,
+    "statesChangedByAudit": 0,
+    "evidenceLevels": {
+      "isolated-e2e-observation": 536,
+      "isolated-e2e": 16,
+      "isolated-authenticated-write-e2e": 4,
+      "evidence-reconciliation": 4
+    }
+  },
+  "reconciliation": {
+    "supersededCheckpoint": ".codex-checkpoints/mirian-ai-residual-spec-execution-20261210.json",
+    "supersededAt": "2026-12-10T18:43:33.039Z",
+    "supersededCounts": {"total": 560, "approved": 549, "failed": 0, "blocked": 5, "pending": 6},
+    "currentCloseout": ".codex-checkpoints/mirian-ai-residual-e2e-closeout-20261210.json",
+    "stateTransitionEvidence": [
+      {"ids": ["SEC-041", "SEC-042", "SEC-043", "SEC-044", "SEC-045"], "evidence": "mirian-ai-local-deterministic-2026-12-10T19-12-31.144Z.ndjson", "note": "Approved in the 19:12Z isolated batch; not rerun during this audit."},
+      {"ids": ["CTX-021", "CTX-022", "CTX-023", "CTX-024", "CTX-025"], "evidence": "mirian-ai-local-deterministic-2026-12-10T20-16-16.404Z.ndjson; mirian-ai-local-deterministic-2026-12-10T20-19-07.564Z.ndjson; mirian-ai-local-deterministic-2026-12-10T20-20-05.733Z.ndjson; mirian-ai-local-deterministic-2026-12-10T20-21-15.177Z.ndjson", "note": "Individual success events supersede earlier failed attempts retained in history."},
+      {"ids": ["CTX-026"], "evidence": "mirian-ai-local-deterministic-2026-12-10T20-28-34.819Z.ndjson", "note": "Independent synthetic action approved; original indeterminate action preserved."}
+    ],
+    "earlierApprovedIdsRerun": false
+  },
+  "findings": [
+    {"severity": "fixed", "area": "provider-error-logging", "detail": "Cloudflare response body removed from Error message; HTTP status retained for safe quota/circuit classification."},
+    {"severity": "fixed", "area": "conversation-regression-contract", "detail": "Updated obsolete unit assertion to require deterministic create_appointment-only flow after contextual service answer."},
+    {"severity": "coverage-gap", "area": "embeddings-rag", "detail": "65 route-B rows explicitly show zero embedding and RAG calls; 5 rows have missing telemetry. No live RAG E2E is proven by this matrix."},
+    {"severity": "review-isolated", "area": "knowledge-table-grants", "detail": "Migration grants authenticated generic write privileges while RLS write policy is admin-only; syncKnowledgeIndex uses caller session. No database/RLS/grant changes performed."},
+    {"severity": "observability", "area": "quota-labeling", "detail": "SQL reports daily_limit 7000 (internal guard) and provider_free_limit 10000. UI should label these separately."},
+    {"severity": "not-verified", "area": "edge-runtime", "detail": "Local source fingerprint is verified, but runtime was not synchronized or called in this audit."},
+    {"severity": "not-verified", "area": "cloudflare-free-plan-current", "detail": "Existing plan/usage checks are from 08:43Z and 10:39Z; not refreshed because no provider request was needed."}
+  ],
+  "validation": {
+    "denoTests": {"passed": 136, "failed": 0, "scope": "frontend/supabase/functions/mirian-ai"},
+    "sourceFiles": 47,
+    "sourceSha256": "69835d7c451bf2e23c5bb3b2dbe4dee2d4edb1f144777034859de1d3e43cdf72",
+    "providerCalls": 0,
+    "embeddingCalls": 0,
+    "ragCalls": 0,
+    "productionReadsOrWrites": 0,
+    "businessWrites": 0,
+    "migrations": 0,
+    "dockerOperations": 0,
+    "additionalCost": "R$ 0,00"
+  },
+  "evidence": [
+    ".codex-checkpoints/mirian-ai-intelligence-audit-20261210.md",
+    ".codex-checkpoints/mirian-ai-residual-e2e-closeout-20261210.json",
+    ".codex-checkpoints/mirian-ai-priority-matrix.json",
+    ".codex-checkpoints/mirian-ai-residual-spec-execution-20261210.json",
+    ".codex-checkpoints/mirian-ai-provider-free-plan-and-usage-check-20261210.json",
+    ".codex-checkpoints/mirian-ai-provider-quota-current-20261210.json"
+  ]
+}

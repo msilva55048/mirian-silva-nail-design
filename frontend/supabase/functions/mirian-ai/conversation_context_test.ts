@@ -12,35 +12,23 @@ const denoTest = (globalThis as typeof globalThis & {
   Deno: { test(name: string, test: () => void): void };
 }).Deno;
 
-denoTest.test("a service answer retains the pending appointment request", () => {
+denoTest.test("a service answer retains the booking intent for the deterministic create flow", () => {
   const request = activeClarificationRequest([
     { role: "user", content: "Agende Cliente Teste dia 18 de fevereiro às 11h." },
     { role: "assistant", content: "Qual serviço deseja agendar para Cliente Teste?" },
     { role: "user", content: "Esmaltação em gel." },
   ]);
-  const allowed = [
-    "search_clients",
-    "get_services",
-    "get_available_times",
-    "create_appointment",
-  ];
+  const allowed = ["search_clients", "get_services", "get_available_times", "create_appointment"];
   const selected = selectToolNames(request, allowed);
   if (!hasOperationalIntent(request) || !isExplicitMutationRequest(request)) {
     throw new Error(
       "The clarification answer lost the original action intent.",
     );
   }
-  for (
-    const expected of [
-      "search_clients",
-      "get_services",
-      "get_available_times",
-      "create_appointment",
-    ]
-  ) {
-    if (!selected.includes(expected)) {
-      throw new Error(`Pending appointment flow omitted ${expected}.`);
-    }
+  if (selected.length !== 1 || selected[0] !== "create_appointment") {
+    throw new Error(
+      "A booking clarification must use the guarded create flow, which resolves the client, service and availability before proposal.",
+    );
   }
 });
 

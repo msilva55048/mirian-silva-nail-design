@@ -1659,3 +1659,11 @@ Pré-flight local confirmado: API 54321; DB 54322; Auth saudável; Edge 405 e ve
 - Matriz atualizada por ID: 560 aprovados, 0 reprovados, 0 bloqueados, 0 pendentes. Nenhum dos 549 casos previamente aprovados foi reexecutado.
 - Regressões técnicas: Deno 63/63; type check, fingerprints e verificações de sintaxe/diff passaram. A chamada final ao provider foi zero; ledger local diário permaneceu em 2061 Neurons acumulados.
 - Resumo estruturado: mirian-ai-residual-e2e-closeout-20261210.json.
+
+## Auditoria técnica de inteligência — 2026-12-10
+- Relatório: `.codex-checkpoints/mirian-ai-intelligence-audit-20261210.md`; resumo estruturado: `.codex-checkpoints/mirian-ai-intelligence-audit-20261210.json`.
+- Matriz reconciliada: 560 IDs únicos e aprovados (560/0/0/0), somando 560. O checkpoint de 18:43Z (549/0/5/6) é anterior às evidências de sucesso individuais entre 19:12Z e 20:28Z; preservado como histórico. Esta auditoria não alterou estados nem reexecutou IDs aprovados.
+- Regressão Edge Deno passou 136/136; fingerprint local atualizado e verificado: `69835d7c451bf2e23c5bb3b2dbe4dee2d4edb1f144777034859de1d3e43cdf72` (47 arquivos). Runtime não sincronizado nem consultado.
+- Corrigido vazamento potencial de body Cloudflare em mensagens/logs de falha; corrigido teste de contexto obsoleto para o contrato atual de criação determinística. Novos testes cobrem status 503 sanitizado e classificação HTTP 429. Nenhuma lógica de negócio foi modificada.
+- Lacunas/observações: RAG/embeddings não têm E2E matricial comprovado (65 linhas B dizem zero; 5 não têm telemetria); grants genéricos de escrita authenticated na tabela knowledge dependem de RLS admin-only e o sync usa sessão corrente; UI deve diferenciar guarda 7k da quota Free 10k. Sem mudança de schema/security.
+- Sem consultas à produção, escritas, migrations, provider, Docker ou deploy. Custo adicional R$ 0,00.
