@@ -33,30 +33,19 @@ const png = Buffer.concat([
     pngChunk("IEND", Buffer.alloc(0)),
 ]);
 
-const browser = await chromium.launch({channel: "chrome", headless: true, args: ["--no-sandbox", "--disable-crash-reporter", "--disable-breakpad", "--no-proxy-server", "--use-fake-device-for-media-stream"]});
+const browser = await chromium.launch({channel: "chrome", headless: true, args: ["--no-sandbox", "--disable-crash-reporter", "--disable-breakpad", "--no-proxy-server"]});
 const scenarios = [
-    {viewport: {width: 1440, height: 900}, mobile: false, voice: false},
-    {viewport: {width: 390, height: 844}, mobile: true, voice: true},
+    {viewport: {width: 1440, height: 900}, mobile: false},
+    {viewport: {width: 390, height: 844}, mobile: true},
 ];
 const results = [];
 const origin = "http://localhost";
 try {
     for (const scenario of scenarios) {
         const context = await browser.newContext({viewport: scenario.viewport, isMobile: scenario.mobile, hasTouch: scenario.mobile, serviceWorkers: "block"});
-        await context.grantPermissions(["microphone"], {origin});
-        await context.addInitScript(({storageKey, token, user, useVoice}) => {
+        await context.addInitScript(({storageKey, token, user}) => {
             localStorage.setItem(storageKey, JSON.stringify({access_token: token, refresh_token: "test-only", expires_at: Math.floor(Date.now()/1000)+3600, expires_in: 3600, token_type: "bearer", user}));
-            if (useVoice) window.SpeechRecognition = class {
-                start() {
-                    this.onstart?.();
-                    this.onaudiostart?.();
-                    this.onspeechstart?.();
-                    this.onresult?.({results: [[{transcript: "substitua a foto do meu perfil usando a imagem anexada", isFinal: true}]]});
-                    this.onend?.();
-                }
-                stop() { this.onend?.(); }
-            };
-        }, {storageKey, token, user, useVoice: scenario.voice});
+        }, {storageKey, token, user});
         const calls = [];
         await context.route("**/*", async (route) => {
             const request = route.request();
@@ -86,17 +75,8 @@ try {
         await page.locator('input[type="file"]').setInputFiles({name: "unha.png", mimeType: "image/png", buffer: png});
         try { await page.getByAltText("Anexo unha.png").waitFor(); }
         catch (error) { console.error(JSON.stringify({body: await page.locator("body").innerText(), pageErrors, files: await page.locator('input[type="file"]').evaluate((input) => [...input.files].map((file) => ({name: file.name, type: file.type, size: file.size})))})); throw error; }
-        if (scenario.voice) {
-            await page.getByRole("button", {name: "Falar comando"}).click();
-            await page.getByRole("textbox", {name: "Comando para Mirian AI"}).waitFor({state: "visible"});
-            await page.getByRole("textbox", {name: "Comando para Mirian AI"}).waitFor({state: "attached"});
-            await page.waitForFunction(() => document.querySelector('textarea[aria-label="Comando para Mirian AI"]')?.value === "substitua a foto do meu perfil usando a imagem anexada");
-            assert.equal(calls.length, 0, "a final transcript is reviewable and is not sent automatically");
-            await page.getByRole("button", {name: "Enviar"}).click();
-        } else {
-            await page.getByRole("textbox", {name: "Comando para Mirian AI"}).fill("Substitua a foto do meu perfil pela imagem anexada.");
-            await page.getByRole("button", {name: "Enviar"}).click();
-        }
+        await page.getByRole("textbox", {name: "Comando para Mirian AI"}).fill("Substitua a foto do meu perfil pela imagem anexada.");
+        await page.getByRole("button", {name: "Enviar"}).click();
         try {
             await page.getByText("Substituir foto de teste", {exact: true}).waitFor();
         } catch (error) {
@@ -115,7 +95,7 @@ try {
         assert.equal(Buffer.from(confirmation.body.attachments[0].data_base64, "base64")[0], 0xff, "confirmation carries an actual JPEG created by browser compression");
         assert.equal(await page.locator(".mirian-ai-attachment").count(), 0, "consumed image is released after successful completion");
         assert.deepEqual(pageErrors, []);
-        results.push({viewport: scenario.viewport, voice: scenario.voice, fileSelection: true, confirmationOnlyUpload: true, browserErrors: pageErrors});
+        results.push({viewport: scenario.viewport, fileSelection: true, confirmationOnlyUpload: true, browserErrors: pageErrors});
         await context.close();
     }
 } finally {

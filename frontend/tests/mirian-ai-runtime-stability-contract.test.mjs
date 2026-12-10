@@ -7,6 +7,35 @@ import {fileURLToPath} from "node:url";
 const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const e2ePath = path.join(repositoryRoot, "scripts/mirian-ai-next-appointment-e2e.mjs");
 const diagnosticPath = path.join(repositoryRoot, "scripts/mirian-ai-runtime-diagnostic.mjs");
+const edgePath = path.join(repositoryRoot, "frontend/supabase/functions/mirian-ai/index.ts");
+const recoveryPath = path.join(repositoryRoot, "scripts/restore-mirian-ai-isolated-stack.ps1");
+
+test("authenticated E2E proves the loaded Edge source tree against the worktree digest", async () => {
+  const [edge, e2e, recovery] = await Promise.all([
+    readFile(edgePath, "utf8"),
+    readFile(e2ePath, "utf8"),
+    readFile(recoveryPath, "utf8"),
+  ]);
+  const identity = await readFile(path.join(repositoryRoot, "frontend/supabase/functions/_shared/sourceIdentity.ts"), "utf8");
+  const fingerprint = await readFile(path.join(repositoryRoot, "frontend/supabase/functions/sourceFingerprint.ts"), "utf8");
+  assert.match(edge, /localSupabaseRuntime/);
+  assert.match(edge, /digestMirianAiSourceRows\(/);
+  assert.match(edge, /MIRIAN_AI_SOURCE_MANIFEST\.split\("\\n"\)/);
+  assert.match(edge, /runtimeManifestDigest !== MIRIAN_AI_SOURCE_FINGERPRINT_SHA256/);
+  assert.match(edge, /verified-manifest-runtime-computed/);
+  assert.match(identity, /local-source-unverified/);
+  assert.match(edge, /MIRIAN_AI_SOURCE_MANIFEST/);
+  assert.match(identity, /crypto\.subtle\.digest\("SHA-256"/);
+  assert.match(fingerprint, /MIRIAN_AI_SOURCE_MANIFEST/);
+  assert.match(fingerprint, /MIRIAN_AI_SOURCE_FINGERPRINT_SHA256/);
+  assert.match(edge, /X-Mirian-AI-Source-SHA256/);
+  assert.match(edge, /mirian_ai_source_sha256/);
+  assert.match(e2e, /computeSourceDigest\(functionsRoot\)/);
+  assert.match(e2e, /headerSourceDigest === expectedSourceDigest/);
+  assert.match(e2e, /sourceSha256: record\.sourceSha256/);
+  assert.match(recovery, /runtimeSourceDigestReportedByFunctionalRequest/);
+  assert.match(recovery, /exact source tree SHA-256/);
+});
 
 test("stability E2E performs ten sequential authenticated reads without retrying failed queries", async () => {
   const source = await readFile(e2ePath, "utf8");

@@ -18,6 +18,17 @@ function money(cents: unknown) {
     .format(Number(cents ?? 0) / 100).replace(/[\u00a0\u202f]/g, " ");
 }
 
+function monthLabel(period: unknown) {
+  if (!period || typeof period !== "object") return null;
+  const from = (period as Record<string, unknown>).from;
+  if (typeof from !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(from)) return null;
+  return new Intl.DateTimeFormat("pt-BR", {
+    month: "long",
+    year: "numeric",
+    timeZone: "America/Sao_Paulo",
+  }).format(new Date(`${from}T12:00:00Z`));
+}
+
 export function formatNextAppointment(appointment: Record<string, unknown> | null) {
   if (!appointment) return "Não há próximas clientes.";
   const name = appointment.client_name;
@@ -73,6 +84,32 @@ export function formatConciseVerifiedReadReply(
     ? value as Record<string, unknown>
     : null;
   const focus = args.response_focus;
+
+  if (name === "get_finance_comparison" && data) {
+    const current = data.current && typeof data.current === "object"
+      ? data.current as Record<string, unknown>
+      : null;
+    const previous = data.previous && typeof data.previous === "object"
+      ? data.previous as Record<string, unknown>
+      : null;
+    if (!current || !previous) return null;
+    if (current.truncated === true || previous.truncated === true) {
+      return "A comparação financeira excedeu o limite; não consegui confirmar os valores.";
+    }
+    const currentMonth = monthLabel(current.period);
+    const previousMonth = monthLabel(previous.period);
+    if (!currentMonth || !previousMonth) return null;
+    const periodSummary = (period: Record<string, unknown>) => {
+      const count = Number(period.count);
+      if (!Number.isInteger(count) || count < 0) return null;
+      const average = period.average_ticket_cents;
+      return `${money(period.revenue_cents)} em ${count} ${count === 1 ? "atendimento concluído" : "atendimentos concluídos"}; ticket médio ${average === null ? "indisponível sem atendimentos concluídos" : money(average)}`;
+    };
+    const currentSummary = periodSummary(current);
+    const previousSummary = periodSummary(previous);
+    if (!currentSummary || !previousSummary) return null;
+    return `Faturamento de ${currentMonth}: ${currentSummary}. Mês anterior (${previousMonth}): ${previousSummary}.`;
+  }
 
   if (name === "count_clients" && data && Number.isFinite(Number(data.count))) {
     const count = Number(data.count);
@@ -177,6 +214,14 @@ export function formatConciseVerifiedReadReply(
     }
   }
 
+  if (name === "get_client_data_quality" && data) {
+    if (data.truncated === true) return "A auditoria de cadastros excedeu o limite seguro; não consegui confirmar os totais.";
+    const duplicateGroups = Number(data.duplicate_groups);
+    const incompleteProfiles = Number(data.incomplete_profiles);
+    if (!Number.isInteger(duplicateGroups) || duplicateGroups < 0 || !Number.isInteger(incompleteProfiles) || incompleteProfiles < 0) return null;
+    return `Cadastros: ${duplicateGroups} grupos duplicados e ${incompleteProfiles} incompletos.`;
+  }
+
   if (name === "list_appointments" && data) {
     const appointment = data.appointment && typeof data.appointment === "object"
       ? data.appointment as Record<string, unknown>
@@ -199,6 +244,9 @@ export function formatConciseVerifiedReadReply(
       }
       if (!Number.isFinite(Number(data.count))) return null;
       const count = Number(data.count);
+      if (focus === "appointment_count" && args.status === "confirmed") {
+        return `Você tem ${count} ${count === 1 ? "agendamento confirmado" : "agendamentos confirmados"}.`;
+      }
       const subject = focus === "client_count" ? "cliente" : "atendimento";
       const plural = count === 1
         ? subject
@@ -223,6 +271,11 @@ export function formatConciseVerifiedReadReply(
   }
 
   if (name === "get_finance_summary" && data) {
+    if (focus === "pending_all_time") {
+      if (data.truncated === true) return "O total pendente excedeu o limite seguro e não consegui confirmá-lo.";
+      if (!Number.isFinite(Number(data.pending_total_cents))) return null;
+      return `${money(data.pending_total_cents)} pendentes.`;
+    }
     const completed = data.completed as Record<string, unknown> | undefined;
     const scheduled = data.scheduled as Record<string, unknown> | undefined;
     if (!completed || !scheduled) return null;
@@ -305,6 +358,22 @@ export function formatConciseVerifiedReadReply(
 
   if (name === "get_schedule" && data) {
     if (typeof data.clarification_required === "string") return data.clarification_required;
+    if (focus === "hours" && Array.isArray(data.base_hours)) {
+      const rows = data.base_hours as Array<Record<string, unknown>>;
+      const lines = rows.map((row) => {
+        if (typeof row.date !== "string" || !Array.isArray(row.starts)) return null;
+        const day = new Intl.DateTimeFormat("pt-BR", {weekday:"long", timeZone:"America/Sao_Paulo"})
+          .format(new Date(`${row.date}T12:00:00Z`));
+        const times = row.starts.filter((value): value is string => typeof value === "string" && /^\d{2}:\d{2}$/.test(value));
+        return `${day}: ${times.length ? times.join(", ") : "fechado"}`;
+      }).filter((line): line is string => Boolean(line));
+      const exceptions = data.exceptions as Record<string, unknown> | undefined;
+      if (!lines.length) return null;
+      const note = exceptions && Object.values(exceptions).some((value) => Number(value) > 0)
+        ? "Há exceções na agenda; estes são apenas os horários-base."
+        : "Estes são os horários-base; a disponibilidade depende da agenda e de exceções.";
+      return `Horários-base da próxima semana:\n${lines.join("\n")}\n${note}`;
+    }
     if (focus === "block_count" && Number.isFinite(Number(data.count))) {
       const count = Number(data.count);
       return `${count} ${count === 1 ? "bloqueio" : "bloqueios"}.`;
@@ -340,6 +409,17 @@ export function formatConciseVerifiedReadReply(
   }
 
   if (name === "get_services" && Array.isArray(value)) {
+    if (focus === "list") {
+      const services = value.map((raw) => raw as Record<string, unknown>)
+        .filter((item) => typeof item.name === "string");
+      if (!services.length) return "Não há serviços cadastrados.";
+      if (args.include_inactive === true) {
+        return `Serviços cadastrados: ${services.map((item) =>
+          `${String(item.name)} — ${item.is_active === true ? "ativo" : "inativo"}`
+        ).join(", ")}.`;
+      }
+      return `Serviços cadastrados: ${services.map((item) => String(item.name)).join(", ")}.`;
+    }
     if (!value.length) return "Não encontrei esse serviço.";
     if (
       value.length > 1 &&
@@ -372,6 +452,11 @@ export function formatConciseVerifiedReadReply(
   }
 
   if (name === "get_waitlist") {
+    if (data?.focus === "integrity") {
+      const active=Number(data.active_count), expired=Number(data.expired_count), duplicates=Number(data.duplicate_groups);
+      if (![active,expired,duplicates].every(Number.isInteger) || active<0 || expired<0 || duplicates<0) return null;
+      return `Lista de espera: ${active} solicitações ativas, ${expired} expiradas e ${duplicates} duplicidades. A ordem ativa segue semana, data solicitada e criação.`;
+    }
     if (data && Number.isFinite(Number(data.count))) {
       const count = Number(data.count);
       return `${count} ${
@@ -424,6 +509,14 @@ export function formatConciseVerifiedReadReply(
         ? "Nenhum dispositivo da administradora está inscrito no Web Push."
         : `${count} ${count === 1 ? "dispositivo inscrito" : "dispositivos inscritos"}.`;
     }
+    if (focus === "opportunities" && Number.isFinite(Number(data.count))) {
+      const count = Number(data.count);
+      return `${count} ${count === 1 ? "oportunidade de agendamento na fila" : "oportunidades de agendamento na fila"}.`;
+    }
+    if (focus === "pending" && Number.isFinite(Number(data.count))) {
+      const count = Number(data.count);
+      return `${count} ${count === 1 ? "notificação Web Push pendente" : "notificações Web Push pendentes"}.`;
+    }
     if (focus === "events" && Array.isArray(data.events)) {
       if (!data.events.length) return "Nenhum evento de Web Push nesse período.";
       return data.events.map((raw) => {
@@ -457,7 +550,9 @@ export function formatConciseVerifiedReadReply(
       const eventFailures = Array.isArray(data.event_failures) ? data.event_failures.length : 0;
       const dispatchFailures = Array.isArray(data.dispatch_failures) ? data.dispatch_failures.length : 0;
       const total = eventFailures + dispatchFailures;
-      return total === 0 ? "Nenhuma falha de Web Push nesse período." : `${total} falhas de Web Push.`;
+      const duplicates = Number(data.duplicate_dispatch_groups ?? 0);
+      if (duplicates === 0 && total === 0) return "Nenhuma duplicação de dispatch ou falha de Web Push nesse período.";
+      return `${duplicates} duplicações de dispatch e ${total} falhas de Web Push nesse período.`;
     }
     if (focus === "reminders") {
       if (Array.isArray(data.reminders)) {
@@ -487,9 +582,10 @@ export function formatConciseVerifiedReadReply(
         processed: "processados",
         failed: "com falha",
       };
-      const counts = Object.entries(statuses)
-        .filter(([, count]) => Number.isFinite(Number(count)) && Number(count) > 0)
-        .map(([status, count]) => `${Number(count)} ${labels[status] ?? status}`);
+      const statusOrder = ["pending", "processing", "processed", "failed"];
+      const counts = [...new Set([...statusOrder, ...Object.keys(statuses)])]
+        .filter((status) => Number.isFinite(Number(statuses[status])) && Number(statuses[status]) > 0)
+        .map((status) => `${Number(statuses[status])} ${labels[status] ?? status}`);
       return counts.length ? `Lembretes: ${counts.join(", ")}.` : "Não há lembretes nesse período.";
     }
     if (focus === "summary") {

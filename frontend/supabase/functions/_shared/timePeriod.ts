@@ -43,10 +43,10 @@ export function inferBusinessPeriod(message: string): BusinessPeriod | null {
   if (/\b(hoje|hj|neste dia)\b/.test(value)) return "today";
   if (/\b(semana passada|semana anterior|semana retrasada)\b/.test(value)) return "last_week";
   if (/\b(semana que vem|proxim\w* semana|semana seguinte)\b/.test(value)) return "next_week";
-  if (/\b(esta semana|essa semana|nesta semana|essa seman)\b/.test(value)) return "this_week";
+  if (/\b(esta semana|essa semana|nesta semana|desta semana|dessa semana)\b/.test(value)) return "this_week";
   if (/\b(mes que vem|proxim\w* mes|mes seguinte)\b/.test(value)) return "next_month";
   if (/\b(mes passado|mes anterior|ultimo mes)\b/.test(value)) return "last_month";
-  if (/\b(este mes|esse mes|neste mes|mes atual)\b/.test(value)) return "this_month";
+  if (/\b(este mes|esse mes|neste mes|deste mes|desse mes|mes atual)\b/.test(value)) return "this_month";
   if (/\b(proxim\w*|seguinte)\b/.test(value)) return "upcoming";
   return null;
 }

@@ -65,8 +65,10 @@ jobs:
         working-directory: frontend
       - name: TypeScript and production bundle
         env:
-          VITE_SUPABASE_URL: https://homolog.invalid
-          VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_homologation_build_only
+          VITE_MIRIAN_AI_ENVIRONMENT: isolated
+          VITE_MIRIAN_AI_FRONTEND_VERSION: ${{ github.sha }}
+          VITE_SUPABASE_URL: http://127.0.0.1:54321
+          VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_isolated_build_only
           VITE_WEB_PUSH_VAPID_PUBLIC_KEY: BGsX0fLhLEJH-Lzm5WOkQPJ3A32BLeszoPShOUXYmMKWT-NC4v4af5uO5-tKfA-eFivOM1drMV7Oy7ZAaDe_UfU
         run: npm run build
         working-directory: frontend
@@ -155,6 +157,11 @@ jobs:
             kill "$(cat "$RUNNER_TEMP/mirian-ai-edge-smoke.pid")" >/dev/null 2>&1 || true
           fi
       - name: Build app with isolated Supabase credentials
+        env:
+          VITE_MIRIAN_AI_ENVIRONMENT: isolated
+          VITE_MIRIAN_AI_FRONTEND_VERSION: ${{ github.sha }}
+          VITE_SUPABASE_URL: http://127.0.0.1:54321
+          VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_isolated_build_only
         run: npm run build
         working-directory: frontend
       - name: Serve production bundle on the hosted runner

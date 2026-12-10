@@ -11,7 +11,10 @@ const businessClock = new Intl.DateTimeFormat("en-GB", {
 });
 
 export function asksNextAppointment(message: string) {
-  const text = message.normalize("NFC").toLocaleLowerCase("pt-BR").trim();
+  const text = message.normalize("NFD").replace(/\p{M}/gu, "")
+    .toLocaleLowerCase("pt-BR").trim()
+    .replace(/^(?:voce pode me dizer|me informe|quero saber|poderia me dizer|poderia me informar)\s+/, "")
+    .replace(/\s+/g, " ");
   return /^(?:(?:qual|quem)(?: que)?(?: é| e| será| sera)?\s+)?(?:[ao] )?(?:minha |meu )?pr[oó]xim[ao] (?:cliente|atendimento|agendamento)(?:,? por favor)?[?!.]*$/
     .test(text);
 }

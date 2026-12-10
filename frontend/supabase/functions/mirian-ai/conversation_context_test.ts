@@ -1,6 +1,8 @@
 import {
   activeClarificationRequest,
   contextualClientCountArgs,
+  contextualAppointmentCountAfterDateCorrection,
+  deterministicAdminReadPlan,
   hasOperationalIntent,
   isExplicitMutationRequest,
   selectToolNames,
@@ -50,6 +52,34 @@ denoTest.test("a clarification answer does not revive a completed request", () =
   ]);
   if (request !== "Esmaltação em gel.") {
     throw new Error("A completed request was incorrectly carried forward.");
+  }
+});
+
+denoTest.test("an explicit correction to the day after tomorrow survives a client-count follow-up", () => {
+  const messages = [
+    { role: "user", content: "Vou corrigir a data: quis dizer depois de amanhã." },
+    { role: "assistant", content: "Entendi a correção." },
+    { role: "user", content: "Quantas clientes vêm?" },
+  ];
+  const now = new Date("2026-12-10T12:00:00.000Z");
+  const plan = contextualAppointmentCountAfterDateCorrection(messages, now);
+  const expected = {
+    name: "list_appointments",
+    args: { response_focus: "client_count", period: "custom", date_from: "2026-12-12", date_to: "2026-12-12" },
+  };
+  if (JSON.stringify(plan) !== JSON.stringify(expected)) {
+    throw new Error(`Explicit date correction was not preserved: ${JSON.stringify(plan)}`);
+  }
+  if (JSON.stringify(deterministicAdminReadPlan(messages, now)) !== JSON.stringify(expected)) {
+    throw new Error("Corrected contextual count did not select the deterministic read route.");
+  }
+  const ambiguous = [
+    { role: "user", content: "Vou corrigir a data: quis dizer depois de amanhã." },
+    { role: "assistant", content: "Certo." },
+    { role: "user", content: "Quantas clientes vêm?" },
+  ];
+  if (contextualAppointmentCountAfterDateCorrection(ambiguous, now) !== null) {
+    throw new Error("A non-matching acknowledgement must not activate contextual date inference.");
   }
 });
 

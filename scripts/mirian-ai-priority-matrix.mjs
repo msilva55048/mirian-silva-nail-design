@@ -175,16 +175,7 @@ const areas = [
     ["Falhas de rede e timeout", "Faça leitura durante timeout do banco ou da Edge.", null, {}, "Erro explícito, nunca interpretar falha como zero registros", "mirian-ai-execution-safety.test.mjs"],
     ["Codificação e vazamento", "Retorne texto UTF-8 com acentos sem incluir dados extras.", null, {}, "UTF-8 estrito, sem U+FFFD, sem segredos e sem texto decorativo", "mirian-ai-source-encoding.test.mjs"],
   ], variants:["sem contornar RLS", "sem executar escrita", "sem revelar dados", "sem fallback pago", "sem acentos"]},
-  {key:"voice", id:"VOICE", name:"Interação por voz", count:40, operations:[
-    ["Reconhecimento pt-BR", "Pergunte por voz: qual minha próxima cliente?", "speechRecognition", {locale:"pt-BR"}, "Captura real do microfone e transcrição validada; teste mock separado", "mirian-ai-voice-transcript.test.mjs"],
-    ["Transcrição parcial/final", "Fale uma pergunta em segmentos e revise a transcrição.", "speechRecognition", {interimResults:true}, "Texto parcial/final sem duplicidade", "mirian-ai-voice-transcript.test.mjs"],
-    ["Síntese local", "Leia em voz alta a resposta escrita da assistente.", "speechSynthesis", {localOnly:true}, "Áudio local idêntico ao texto; sem chamada externa/modelo", "mirian-ai-conversation.browser.mjs"],
-    ["Preferência de voz", "Selecione e salve uma voz local feminina em português.", "speechSynthesis", {persistVoice:true}, "Voz compatível persistida; local pt-BR priorizada", "mirian-ai-conversation.browser.mjs"],
-    ["Automático/manual", "Ative ou desative fala automática e use o botão de alto-falante.", "speechSynthesis", {autoSpeakOptional:true}, "Preferência inicial desligada e reprodução manual funcional", "mirian-ai-conversation.browser.mjs"],
-    ["Interromper/repetir", "Interrompa e repita o áudio da resposta atual.", "speechSynthesis", {stopAndRepeat:true}, "Sem sobreposição; reprodução reiniciada sob solicitação", "mirian-ai-conversation.browser.mjs"],
-    ["Proteção contra autoescuta", "Fale enquanto a assistente responde e inicie nova captura.", "speechRecognition", {stopSpeechBeforeCapture:true}, "Microfone não transcreve a voz da assistente", "mirian-ai-conversation.browser.mjs"],
-    ["Indisponibilidade e contexto", "Continue por texto se microfone ou sintetizador não estiver disponível.", "textFallback", {preserveContext:true}, "Fluxo textual mantém contexto e autorização administrativa", "mirian-ai-conversation.browser.mjs"],
-  ], variants:["em navegador compatível", "com reprodução automática desligada", "sem serviço externo", "sem chamada adicional ao modelo", "com confirmação administrativa preservada"]},
+
 ];
 
 function expectedFor([label, , tool, args, oracle], areaKey) {
@@ -211,6 +202,38 @@ function expectedFor([label, , tool, args, oracle], areaKey) {
   };
 }
 
+function hybridRoute(area, operation) {
+  const [label, , tool, args, oracle] = operation;
+  const text = `${label} ${oracle}`.toLocaleLowerCase("pt-BR");
+  if (args.requires_confirmation === true) return {code:"C", name:"operational", reason:"A solicitação exige uma ferramenta autorizada e confirmação antes da escrita."};
+  if (/ambigu|esclarec|incomplet|hom[oô]nim|identifica[cç][aã]o insuficiente/.test(text)) {
+    return {code:"D", name:"clarification", reason:"A formulação requer desambiguação ou parâmetros adicionais antes de executar."};
+  }
+  if (area.key === "context") return {code:"B", name:"llm-rag", reason:"A continuação depende de interpretar o contexto conversacional e selecionar dados/ferramentas autorizadas."};
+  if (/compara[cç][aã]o|resumo|an[aá]lise|m[uú]ltiplas condi[cç][oõ]es|regras cadastradas|conhecimento/.test(text)) {
+    return {code:"B", name:"llm-rag", reason:"A consulta exige síntese ou interpretação; ferramentas autorizadas fornecem os fatos."};
+  }
+  if (tool || area.key === "security") return {code:"A", name:"deterministic", reason:"Intenção estruturada atendida por consulta direta ou validação determinística, sem LLM por padrão."};
+  return {code:"D", name:"clarification", reason:"Não há intenção/ferramenta suficiente para executar com segurança."};
+}
+
+function crossCutting(area, operation, route) {
+  const [label, , , args, oracle] = operation;
+  const text = `${area.name} ${label} ${oracle}`.toLocaleLowerCase("pt-BR");
+  const tags = new Set(["performance", "regression"]);
+  if (area.key === "security") tags.add("security").add("authentication").add("authorization");
+  if (area.key === "context") tags.add("context");
+  if (/privacidade|anamnese|foto|imagem|perfil|justificativa/.test(text)) tags.add("privacy");
+  if (args.requires_confirmation === true) tags.add("security").add("authorization");
+  if (route.code === "B") tags.add("response-fidelity");
+  if (/provider|neurons|or[cç]amento|custo|rate limit/.test(text) || route.code === "B") tags.add("budget");
+  if (/timeout|resili[eê]ncia|falha de rede|idempot[eê]ncia|concorr[eê]ncia/.test(text)) tags.add("resilience");
+  return [...tags];
+}
+
+let executionHistory = [];
+let supplementalObservations = [];
+
 export function buildMatrix() {
   const matrix = [];
   for (const area of areas) {
@@ -223,13 +246,12 @@ export function buildMatrix() {
         if (area.key === "context") command = phraseForms[variantIndex](operation[7]);
         const conversation = area.key === "context" ? [...operation[6], {role:"user",content:command}] : [];
         const existingTest = operation[5];
-        const testType = area.key === "voice"
-          ? "real-browser-audio-required"
-          : area.key === "security"
+        const testType = area.key === "security"
           ? "isolated-security-e2e-required"
           : operation[3].requires_confirmation === true
           ? "isolated-write-e2e-required"
           : "isolated-functional-e2e-required";
+        const route = hybridRoute(area, operation);
         matrix.push({
           id,
           feature: area.name,
@@ -249,6 +271,25 @@ export function buildMatrix() {
             : area.key === "blocks" && opIndex === 0 ? ["BLOCKS-THIS-WEEK"] : [],
           supportingTests: [existingTest],
           supportingTestsAreNotFunctionalApproval: true,
+          architecture: {
+            expectedRoute: route.code,
+            expectedRouteName: route.name,
+            expectedRouteReason: route.reason,
+            actualRoute: null,
+            crossCutting: crossCutting(area, operation, route),
+            evidenceLevelsRequired: ["isolated-e2e", ...(area.key === "security" ? ["security-validation"] : [])],
+            evidenceLevelObtained: null,
+            environment: null,
+            latencyMs: null,
+            providerCalls: null,
+            embeddingCalls: null,
+            ragExecutions: null,
+            neuronConsumption: null,
+            securityEvidence: [],
+            attempts: [],
+            statusLabel: "PENDENTE",
+            blockedReason: null,
+          },
           result: {obtained:null, comparison:null, evidence:null, status:"pending", correction:null},
         });
       }
@@ -259,15 +300,18 @@ export function buildMatrix() {
 }
 
 export function validateMatrix(matrix) {
-  assert.equal(matrix.length, 600, "A matriz prioritária deve conter 600 cenários.");
-  assert.equal(new Set(matrix.map((item) => item.id)).size, 600, "IDs devem ser únicos.");
+  assert.equal(matrix.length, 560, "A matriz prioritária deve conter 560 cenários sem voz.");
+  assert.equal(new Set(matrix.map((item) => item.id)).size, 560, "IDs devem ser únicos.");
   const counts = Object.fromEntries(areas.map((area) => [area.name, matrix.filter((item) => item.feature === area.name).length]));
   for (const area of areas) assert.equal(counts[area.name], area.count, `${area.name}: contagem incorreta.`);
   for (const item of matrix) {
     assert.ok(item.command.trim().length > 0, `${item.id}: comando ausente.`);
     assert.ok(item.expected.operation && item.expected.oracle && item.independentReference, `${item.id}: oráculo ausente.`);
-    assert.ok(["pending", "approved", "failed"].includes(item.result.status), `${item.id}: status de resultado inválido.`);
-    if (item.result.status !== "pending") {
+    assert.ok(["pending", "in_progress", "approved", "failed", "blocked"].includes(item.result.status), `${item.id}: status de resultado inválido.`);
+    assert.ok(["A", "B", "C", "D"].includes(item.architecture?.expectedRoute), `${item.id}: rota híbrida ausente.`);
+    assert.equal(item.architecture?.statusLabel, {pending:"PENDENTE", in_progress:"EM EXECUÇÃO", approved:"APROVADO", failed:"REPROVADO", blocked:"BLOQUEADO"}[item.result.status], `${item.id}: status legível divergente.`);
+    assert.ok(Array.isArray(item.architecture?.attempts), `${item.id}: histórico de tentativas ausente.`);
+    if (!["pending", "in_progress"].includes(item.result.status)) {
       assert.ok(item.result.evidence && item.result.comparison, `${item.id}: resultado sem evidência comparável.`);
     }
     if (item.result.status === "approved") assert.equal(item.result.comparison, "match", `${item.id}: aprovação exige comparação exata.`);
@@ -278,7 +322,7 @@ export function validateMatrix(matrix) {
 export function assessEvidence(item, evidence) {
   assert.equal(evidence.testType, item.testType, `${item.id}: evidence level mismatch.`);
   assert.ok(evidence.evidence && evidence.independentReference, `${item.id}: evidence or independent source missing.`);
-  if (!["isolated-functional-e2e-required", "isolated-write-e2e-required", "isolated-security-e2e-required", "real-browser-audio-required"].includes(evidence.testType)) {
+  if (!["isolated-functional-e2e-required", "isolated-write-e2e-required", "isolated-security-e2e-required"].includes(evidence.testType)) {
     throw new Error(`${item.id}: insufficient test type for functional approval.`);
   }
   const comparisonMatches = ["match", "exact-match"].includes(evidence.comparison);
@@ -292,25 +336,42 @@ function summarize(matrix) {
     total: area.count,
     approved: matrix.filter((item) => item.feature === area.name && item.result.status === "approved").length,
     failed: matrix.filter((item) => item.feature === area.name && item.result.status === "failed").length,
+    blocked: matrix.filter((item) => item.feature === area.name && item.result.status === "blocked").length,
+    inProgress: matrix.filter((item) => item.feature === area.name && item.result.status === "in_progress").length,
     pending: matrix.filter((item) => item.feature === area.name && item.result.status === "pending").length,
   }]));
   const approved = matrix.filter((item) => item.result.status === "approved").length;
   const failed = matrix.filter((item) => item.result.status === "failed").length;
-  return {total:matrix.length, approved, failed, pending:matrix.length-approved-failed, completionPercent:Number((approved/matrix.length*100).toFixed(2)), areaCounts};
+  const blocked = matrix.filter((item) => item.result.status === "blocked").length;
+  const inProgress = matrix.filter((item) => item.result.status === "in_progress").length;
+  const routeDistribution = Object.fromEntries(["A", "B", "C", "D"].map((route) => [route, {
+    total: matrix.filter((item) => item.architecture.expectedRoute === route).length,
+    approved: matrix.filter((item) => item.architecture.expectedRoute === route && item.result.status === "approved").length,
+    failed: matrix.filter((item) => item.architecture.expectedRoute === route && item.result.status === "failed").length,
+    blocked: matrix.filter((item) => item.architecture.expectedRoute === route && item.result.status === "blocked").length,
+    inProgress: matrix.filter((item) => item.architecture.expectedRoute === route && item.result.status === "in_progress").length,
+    pending: matrix.filter((item) => item.architecture.expectedRoute === route && item.result.status === "pending").length,
+  }]));
+  return {total:matrix.length, approved, failed, blocked, inProgress, pending:matrix.length-approved-failed-blocked-inProgress, completionPercent:Number((approved/matrix.length*100).toFixed(2)), areaCounts, routeDistribution};
 }
 
 async function writeReport(matrix) {
   await mkdir(path.dirname(reportPath), {recursive:true});
   const tempPath = `${reportPath}.tmp`;
-  await writeFile(tempPath, JSON.stringify({generatedAt:new Date().toISOString(),branch:"homolog/mirian-ai-functional",summary:summarize(matrix),scenarios:matrix},null,2), "utf8");
+  await writeFile(tempPath, JSON.stringify({generatedAt:new Date().toISOString(),branch:"homolog/mirian-ai-functional",architectureVersion:"hybrid-v1",summary:summarize(matrix),executionHistory,supplementalObservations,scenarios:matrix},null,2), "utf8");
   await rename(tempPath, reportPath);
 }
 
 async function ingest(matrix, filename) {
   const lines = (await readFile(filename,"utf8")).split(/\r?\n/).filter(Boolean);
   const grouped = new Map();
+  const runIds = new Set();
+  const commits = new Set();
   for (const line of lines) {
     const evidence = JSON.parse(line);
+    const runMatch = String(evidence.evidence ?? "").match(/GitHub Actions run\s+(\d+)/i);
+    if (runMatch) runIds.add(runMatch[1]);
+    if (typeof evidence.commit === "string" && /^[0-9a-f]{40}$/i.test(evidence.commit)) commits.add(evidence.commit);
     const item = matrix.find((scenario) => scenario.id === evidence.scenarioId || scenario.evidenceAliases.includes(evidence.scenarioId));
     assert.ok(item, `Evidence contains an unknown scenario id: ${evidence.scenarioId}`);
     const assessment = assessEvidence(item, evidence);
@@ -318,8 +379,42 @@ async function ingest(matrix, filename) {
     bucket.evidence.push({...evidence, assessment});
     grouped.set(item.id, bucket);
     const passed = bucket.evidence.every((observation) => observation.assessment.passed);
-    item.result = {obtained:evidence.obtained, comparison:passed?"match":assessment.comparison, evidence:evidence.evidence, status:passed?"approved":"failed", correction:evidence.correction ?? null, httpStatus:evidence.httpStatus, testType:evidence.testType, independentReference:evidence.independentReference, repeatedObservationCount:bucket.evidence.length, evidenceIds:bucket.evidence.map((observation) => observation.scenarioId)};
+    const prerequisiteBlocked = evidence.comparison === "blocked-prerequisite" && evidence.httpStatus == null;
+    const observedStatus = prerequisiteBlocked ? "blocked" : passed ? "approved" : "failed";
+    if (prerequisiteBlocked) {
+      for (const attempt of item.architecture.attempts) {
+        if (attempt.evidence === evidence.evidence) {
+          attempt.status = "blocked";
+          attempt.comparison = "blocked-prerequisite";
+        }
+      }
+    }
+    const attemptId = `evidence-${String(evidence.evidence ?? evidence.scenarioId).replace(/[^A-Za-z0-9_-]/g,"-")}-${bucket.evidence.length}`;
+    if (!item.architecture.attempts.some((attempt) => attempt.attemptId === attemptId)) {
+      item.architecture.attempts.push({attemptId,level:"isolated-e2e",environment:evidence.evidence ?? null,
+        expectedRoute:item.architecture.expectedRoute,actualRoute:null,evidence:evidence.evidence ?? null,
+        observed:evidence.obtained ?? null,comparison:prerequisiteBlocked ? "blocked-prerequisite" : assessment.comparison,
+        status:observedStatus,httpStatus:evidence.httpStatus ?? null,latencyMs:evidence.latencyMs ?? null,
+        providerCalls:null,embeddingCalls:null,ragExecutions:null,neuronConsumption:null});
+    }
+    item.result = {obtained:evidence.obtained, comparison:prerequisiteBlocked ? "blocked-prerequisite" : passed?"match":assessment.comparison, evidence:evidence.evidence, status:observedStatus, correction:evidence.correction ?? (prerequisiteBlocked ? "Pré-requisito contextual não executado após falha da contagem de clientes; não houve resposta HTTP para este cenário." : null), httpStatus:evidence.httpStatus, testType:evidence.testType, independentReference:evidence.independentReference, functionVersion:evidence.functionVersion ?? null, responseClass:evidence.responseClass ?? null, repeatedObservationCount:bucket.evidence.length, evidenceIds:bucket.evidence.map((observation) => observation.scenarioId)};
+    if (prerequisiteBlocked) item.architecture.blockedReason = item.result.correction;
+    item.architecture.statusLabel = {pending:"PENDENTE", in_progress:"EM EXECUÇÃO", approved:"APROVADO", failed:"REPROVADO", blocked:"BLOQUEADO"}[observedStatus];
     await writeReport(matrix);
+  }
+  const runId = runIds.size === 1 ? [...runIds][0] : null;
+  if (runId && !executionHistory.some((entry) => String(entry.runId) === runId)) {
+    const passed = [...grouped.values()].filter(({item}) => item.result.status === "approved").length;
+    const failed = [...grouped.values()].filter(({item}) => item.result.status === "failed").length;
+    executionHistory.push({
+      run: Number(runId),
+      runId,
+      commit: commits.size === 1 ? [...commits][0] : null,
+      result: `${passed} cenários distintos aprovados; ${failed} com falha; ${lines.length} observações persistidas.`,
+      distinctApprovals: passed,
+      distinctFailures: failed,
+      repeatedNextAppointmentQueries: grouped.get("APPT-001")?.evidence.length ?? 0,
+    });
   }
 }
 
@@ -329,6 +424,8 @@ async function main() {
   if (!reset) {
     try {
       const previous = JSON.parse(await readFile(reportPath, "utf8"));
+      executionHistory = Array.isArray(previous.executionHistory) ? previous.executionHistory : [];
+      supplementalObservations = Array.isArray(previous.supplementalObservations) ? previous.supplementalObservations : [];
       const previousById = new Map(previous.scenarios.map((item) => [item.id, item]));
       const stableDefinition = (item) => JSON.stringify({
         feature:item.feature, operation:item.operation, command:item.command,
@@ -338,12 +435,111 @@ async function main() {
       });
       for (const scenario of matrix) {
         const prior = previousById.get(scenario.id);
+        if (Array.isArray(prior?.architecture?.attempts)) scenario.architecture.attempts = prior.architecture.attempts;
         if (prior && prior.result?.status !== "pending" && stableDefinition(prior) === stableDefinition(scenario)) {
           scenario.result = prior.result;
+        }
+        if (prior?.result?.evidence && !scenario.architecture.attempts.some((attempt) => attempt.evidence === prior.result.evidence)) {
+          scenario.architecture.attempts.push({
+            attemptId: `historical-${scenario.id}`,
+            level: /read.?only/i.test(`${prior.result.evidence ?? ""} ${prior.result.functionVersion ?? ""}`) ? "consulta-real-somente-leitura" : prior.result.testType?.startsWith("isolated-") ? "isolated-e2e" : "unclassified",
+            environment: prior.result.functionVersion ?? null,
+            expectedRoute: scenario.architecture.expectedRoute,
+            actualRoute: null,
+            evidence: prior.result.evidence,
+            observed: prior.result.obtained,
+            comparison: prior.result.comparison,
+            status: prior.result.status,
+            latencyMs: null, providerCalls: null, embeddingCalls: null, ragExecutions: null,
+            neuronConsumption: null,
+          });
+        }
+        for (const attempt of scenario.architecture.attempts) {
+          if (/read.?only/i.test(`${attempt.evidence ?? ""} ${attempt.environment ?? ""}`)) attempt.level = "consulta-real-somente-leitura";
         }
       }
     } catch (error) {
       if (error?.code !== "ENOENT") throw error;
+    }
+  }
+  if (process.argv.includes("--block-provider-dependent")) {
+    for (const scenario of matrix) {
+      if (scenario.architecture.expectedRoute !== "B" || scenario.result.status !== "pending") continue;
+      const reason = "Não executado: rota B exige interpretação/síntese com provider; aguarda conferência manual do uso diário de Neurons e liberação do orçamento. Nenhuma chamada foi feita.";
+      const gateEvidence = `provider-gate-2026-12-08:${scenario.id}`;
+      scenario.result = {
+        obtained:"Não executado; pré-requisito de orçamento do provider ausente.",
+        comparison:"blocked-prerequisite",
+        evidence:gateEvidence,
+        status:"blocked",
+        correction:reason,
+        httpStatus:null,
+        testType:"provider-resource-gate",
+        independentReference:scenario.architecture.expectedRouteReason,
+        functionVersion:null,
+        responseClass:null,
+      };
+      scenario.architecture.blockedReason = reason;
+      scenario.architecture.attempts.push({
+        attemptId:gateEvidence,
+        level:"provider-resource-gate",
+        environment:"campanha local; provider suspenso antes de qualquer chamada",
+        expectedRoute:"B",
+        actualRoute:null,
+        evidence:gateEvidence,
+        observed:"Não executado; sem consumo ou chamada ao provider.",
+        comparison:"blocked-prerequisite",
+        status:"blocked",
+        latencyMs:null,
+        providerCalls:0,
+        embeddingCalls:0,
+        ragExecutions:0,
+        neuronConsumption:0,
+      });
+    }
+  }
+  const realReadOnlyObservations = [
+    {attemptId:"real-readonly-20261208-next-client",scenarioId:"APPT-001",operation:"Próxima cliente",status:"match",observedSummary:"Resposta de cliente/serviço/horário conferida com SQL independente; dados pessoais omitidos.",environment:"UI local :5174 + Edge local :8000; Supabase de produção consultado somente para leitura",latencyMs:1864,providerCalls:0,embeddingCalls:0,ragExecutions:0,neuronConsumption:0,evidenceLevel:"consulta-real-somente-leitura"},
+    {attemptId:"real-readonly-20261208-first-tomorrow",scenarioId:"APPT-006",operation:"Primeira cliente de amanhã",status:"match",observedSummary:"Resposta de cliente/serviço/horário conferida com SQL independente; dados pessoais omitidos.",environment:"UI local :5174 + Edge local :8000; Supabase de produção consultado somente para leitura",latencyMs:7488,providerCalls:0,embeddingCalls:0,ragExecutions:0,neuronConsumption:0,evidenceLevel:"consulta-real-somente-leitura"},
+    {attemptId:"real-readonly-20261208-client-count",scenarioId:"CLIENT-001",operation:"Contagem de clientes cadastradas",status:"match",observedSummary:"147 clientes visíveis; conferido com SQL independente.",environment:"UI local :5174 + Edge local :8000; Supabase de produção consultado somente para leitura",latencyMs:2947,providerCalls:0,embeddingCalls:0,ragExecutions:0,neuronConsumption:0,evidenceLevel:"consulta-real-somente-leitura"},
+    {attemptId:"real-readonly-20261208-services",scenarioId:"SERV-001",operation:"Serviços cadastrados",status:"match",observedSummary:"3 serviços ativos; conferido com SQL independente.",environment:"UI local :5174 + Edge local :8000; Supabase de produção consultado somente para leitura",latencyMs:1872,providerCalls:0,embeddingCalls:0,ragExecutions:0,neuronConsumption:0,evidenceLevel:"consulta-real-somente-leitura"},
+  ];
+  const supplemental = {attemptId:"real-readonly-20261208-appointments-tomorrow",operation:"Contagem de agendamentos de amanhã",status:"match",observedSummary:"9 agendamentos; conferido com SQL independente.",environment:"UI local :5174 + Edge local :8000; Supabase de produção consultado somente para leitura",latencyMs:1146,providerCalls:0,embeddingCalls:0,ragExecutions:0,neuronConsumption:0,evidenceLevel:"consulta-real-somente-leitura",matrixScenarioId:null,reason:"A matriz original não possui cenário equivalente exato; observação suplementar, sem criar nem alterar ID."};
+  for (const observation of realReadOnlyObservations) {
+    const scenario = matrix.find((item) => item.id === observation.scenarioId);
+    if (!scenario.architecture.attempts.some((attempt) => attempt.attemptId === observation.attemptId)) {
+      scenario.architecture.attempts.push({...observation, expectedRoute:scenario.architecture.expectedRoute, actualRoute:null, comparison:"match", securityEvidence:["sessão administrativa autenticada", "SQL independente somente leitura"]});
+    }
+  }
+  if (!supplementalObservations.some((item) => item.attemptId === supplemental.attemptId)) supplementalObservations.push(supplemental);
+  const firstTomorrow = matrix.find((item) => item.id === "APPT-006");
+  const hasPassingIsolatedE2E = firstTomorrow.architecture.attempts.some((attempt) => attempt.level === "isolated-e2e" && attempt.status === "approved");
+  if (!hasPassingIsolatedE2E && ["approved", "pending"].includes(firstTomorrow.result.status) && firstTomorrow.architecture.attempts.some((attempt) => attempt.level === "consulta-real-somente-leitura")) {
+    firstTomorrow.result.status = "blocked";
+    firstTomorrow.result.obtained = "Resposta conferida com SQL independente; dados pessoais omitidos.";
+    firstTomorrow.result.independentReference = "Supabase consultado somente para leitura; comparação independente aprovada, valores pessoais omitidos.";
+    firstTomorrow.result.correction = "A evidência comprova consulta real somente leitura, mas não o E2E em banco isolado exigido pelo cenário.";
+    firstTomorrow.architecture.blockedReason = "Consulta real somente leitura em dados de produção não substitui o E2E isolado.";
+    for (const attempt of firstTomorrow.architecture.attempts) {
+      if (attempt.level === "consulta-real-somente-leitura" || attempt.evidenceLevel === "consulta-real-somente-leitura") {
+        if (typeof attempt.observed === "string") attempt.observed = "Resposta conferida com SQL independente; dados pessoais omitidos.";
+        if (typeof attempt.observedSummary === "string") attempt.observedSummary = "Resposta de cliente/serviço/horário conferida com SQL independente; dados pessoais omitidos.";
+      }
+    }
+  }
+  for (const item of matrix) {
+    item.architecture.statusLabel = {pending:"PENDENTE", in_progress:"EM EXECUÇÃO", approved:"APROVADO", failed:"REPROVADO", blocked:"BLOQUEADO"}[item.result.status];
+    if (item.result.status === "blocked") item.architecture.blockedReason ??= item.result.correction ?? "Evidência necessária indisponível.";
+    const latest = item.architecture.attempts.at(-1);
+    if (latest) {
+      item.architecture.evidenceLevelObtained = latest.evidenceLevel ?? latest.level ?? null;
+      item.architecture.environment = latest.environment ?? null;
+      item.architecture.latencyMs = latest.latencyMs ?? null;
+      item.architecture.providerCalls = latest.providerCalls ?? null;
+      item.architecture.embeddingCalls = latest.embeddingCalls ?? null;
+      item.architecture.ragExecutions = latest.ragExecutions ?? null;
+      item.architecture.neuronConsumption = latest.neuronConsumption ?? null;
+      item.architecture.securityEvidence = latest.securityEvidence ?? [];
     }
   }
   const evidenceIndex = process.argv.indexOf("--ingest");

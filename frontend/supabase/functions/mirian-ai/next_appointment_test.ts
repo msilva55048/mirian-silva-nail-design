@@ -42,6 +42,9 @@ Deno.test("pergunta direta de próxima cliente tem rota própria sem capturar pe
   for (
     const text of [
       "Qual minha próxima cliente?",
+      "Você pode me dizer qual minha próxima cliente?",
+      "Me informe qual minha próxima cliente.",
+      "Quero saber qual minha próxima cliente.",
       "Quem é a próxima cliente?",
       "qual meu proximo atendimento",
       "Próximo agendamento, por favor.",

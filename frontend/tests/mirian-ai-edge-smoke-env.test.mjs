@@ -35,6 +35,7 @@ test("isolated Edge smoke env includes service role key without printing credent
       "SUPABASE_URL=http://127.0.0.1:54321",
       "SUPABASE_ANON_KEY=test-publishable-key",
       `SUPABASE_SERVICE_ROLE_KEY=${serviceKey}`,
+      "MIRIAN_AI_FUNCTION_VERSION=local-source",
       "",
     ].join("\n"));
     if (process.platform !== "win32") assert.equal((await stat(output)).mode & 0o777, 0o600);
@@ -42,4 +43,3 @@ test("isolated Edge smoke env includes service role key without printing credent
     await rm(temp, {recursive: true, force: true});
   }
 });
-

@@ -1,10 +1,15 @@
 import {lazy, Suspense, useCallback, useEffect, useRef, useState} from "react";
-import {supabase} from "../../lib/supabase";
+import {isMirianAiProductionTarget, supabase} from "../../lib/supabase";
 import "./mirian-ai-entry.css";
 
 const MirianAIAssistant = lazy(() => import("./MirianAIAssistant"));
 
 export default function MirianAIAssistantEntry() {
+  if (isMirianAiProductionTarget && import.meta.env.VITE_MIRIAN_AI_ENVIRONMENT !== "production") return null;
+  return <AuthenticatedMirianAIAssistantEntry />;
+}
+
+function AuthenticatedMirianAIAssistantEntry() {
   const [userId, setUserId] = useState<string | null>(null);
   const [assistantRequested, setAssistantRequested] = useState(false);
   const userIdRef = useRef<string | null>(null);

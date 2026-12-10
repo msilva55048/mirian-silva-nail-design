@@ -182,7 +182,7 @@ test("provider circuit and cancellation use persistent states; pending-action di
 test("runtime provides an explicit user cancel action and binds cancellation to the request signal", () => {
   assert.match(assistant, /Interromper comando/);
   assert.match(assistant, /mode: "cancel", command_id/);
-  assert.match(endpoint, /signal: request\.signal/);
+  assert.match(endpoint, /const signals = \[\s*request\.signal,\s*guard\.signal,\s*init\.signal,[\s\S]*?AbortSignal\.any\(signals\)/);
   assert.match(endpoint, /cancel_mirian_ai_command/);
   assert.match(migration, /cancel_requested_at/);
 });

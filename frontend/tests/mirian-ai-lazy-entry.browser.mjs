@@ -33,7 +33,7 @@ try {
   await launcher.waitFor();
   assert.equal(appRequests.some((url) => /MirianAIAssistant-[^/]+\.js/.test(url)), false, "assistant chunk is not requested before user opens it");
   await launcher.click();
-  await page.getByRole("button", {name: "Falar comando"}).waitFor();
+  await page.getByRole("textbox", {name: "Comando para Mirian AI"}).waitFor();
   assert.equal(appRequests.some((url) => /MirianAIAssistant-[^/]+\.js/.test(url)), true, "assistant chunk is requested after explicit open");
   assert.equal(await page.getByRole("button", {name: "Fechar Mirian AI"}).count(), 1);
   await context.close();

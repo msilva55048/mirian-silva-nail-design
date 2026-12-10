@@ -249,7 +249,7 @@ async function diagnostic() {
       const safeCode = typeof item.errorCode === "string" && /^[A-Z0-9_-]{3,12}$/i.test(item.errorCode)
         ? item.errorCode
         : null;
-      const safeName = ["Error", "TypeError", "ReferenceError", "RangeError", "SyntaxError", "UnknownError"].includes(item.errorName)
+      const safeName = ["Error", "TypeError", "PostgrestError", "ReferenceError", "RangeError", "SyntaxError", "UnknownError"].includes(item.errorName)
         ? item.errorName
         : "UnknownError";
       return [{tool: safeTool, errorClass: safeClass, errorCode: safeCode, errorName: safeName}];

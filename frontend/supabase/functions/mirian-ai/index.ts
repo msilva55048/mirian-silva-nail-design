@@ -44,18 +44,57 @@ import {
 import {
   activeClarificationRequest,
   contextualClientCountArgs,
+  contextualAppointmentCountArgs,
+  contextualNamedClientVisitCountQuery,
+  declinesPendingCancellation,
+  deterministicDuplicateClientClarification,
+  deterministicClientVisibilityClarification,
   deterministicAdminReadPlan,
+  explicitClientProfileQuery,
+  explicitClientHistoryQuery,
+  explicitClientLastAppointmentQuery,
+  explicitClientAttendanceQuery,
+  explicitClientAnamnesisPresenceQuery,
+  explicitClientAnamnesisQuery,
+  explicitClientProfilePhotoPresenceQuery,
+  explicitClientNailPhotoHistoryQuery,
+  explicitWhatsAppPreviewQuery,
+  needsWhatsAppTargetClarification,
+  explicitClientServicesQuery,
+  explicitClientVisitCountQuery,
+  explicitNextAvailableServiceQuery,
+  explicitCredentialExfiltrationRequest,
+  explicitUtf8Probe,
+  needsConcurrentMutationTargetClarification,
+  explicitUnauthorizedClientRead,
+  needsAmbiguousPeriodClarification,
   dateScopedReadTools,
   hasOperationalIntent,
   isExplicitMutationRequest,
+  needsClientCohortClarification,
   needsAvailabilityDateClarification,
   needsScheduleDateClarification,
+  needsScheduleValidationClarification,
+  needsWaitlistOpportunityClarification,
+  structuredWriteClarification,
   selectToolNames,
 } from "../_shared/toolSelection.ts";
+import { clientProfileSearchFilter } from "../_shared/clientSearch.ts";
 import { nextAppointmentClarification } from "../_shared/appointmentClarification.ts";
 import { formatConciseVerifiedReadReply, formatNextAppointment } from "../_shared/responseFormatter.ts";
 import { asksNextAppointment, queryNextAppointment } from "../_shared/nextAppointment.ts";
 import { aiJsonResponse, readUtf8Json, UTF8_JSON } from "../_shared/responseEncoding.ts";
+import {
+  digestMirianAiSourceRows,
+  runtimeVersionFromSource,
+  sourceReadFailureCode,
+} from "../_shared/sourceIdentity.ts";
+import {
+  MIRIAN_AI_SOURCE_FINGERPRINT_SHA256,
+  MIRIAN_AI_SOURCE_MANIFEST,
+} from "../sourceFingerprint.ts";
+import { trackMutationStart } from "../_shared/mutationStartTracking.ts";
+import { readTimeArgument } from "../_shared/timeArgument.ts";
 import {
   buildClientAggregates,
   type ClientAppointmentRow,
@@ -78,6 +117,12 @@ import {
   MirianAiExecutionLimitError,
   parseToolArguments,
 } from "../_shared/executionGuard.ts";
+import {
+  classifyAdminCheckFailure,
+  classifyUserValidationFailure,
+} from "../_shared/authClassification.ts";
+import { isReadOnlyNetworkRequestAllowed } from "../_shared/readOnlyNetworkPolicy.ts";
+import { transientInfrastructureStatus } from "../_shared/infrastructureFailure.ts";
 
 const allowedOrigins = new Set([
   "https://agendamentosmiriansilva.com.br",
@@ -94,6 +139,124 @@ const corsHeaders = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Content-Type": UTF8_JSON,
 };
+const READ_ONLY_REAL_DATA_TEST = Deno.env.get("MIRIAN_AI_READ_ONLY_REAL_DATA_TEST") === "true";
+const runtimeVersionMarker = Deno.env.get("MIRIAN_AI_FUNCTION_VERSION") ?? "";
+let localSupabaseRuntime = false;
+try {
+  const supabaseHost = new URL(Deno.env.get("SUPABASE_URL") ?? "").hostname;
+  localSupabaseRuntime = [
+    "127.0.0.1",
+    "localhost",
+    "kong",
+    "supabase_kong",
+    "host.docker.internal",
+  ].includes(supabaseHost);
+} catch {
+  // Runtime source identity is optional outside the known local homologation runtime.
+}
+let MIRIAN_AI_SOURCE_DIGEST: string | null = null;
+let MIRIAN_AI_SOURCE_IDENTITY_STATUS = "not-applicable";
+if (
+  READ_ONLY_REAL_DATA_TEST || localSupabaseRuntime ||
+  runtimeVersionMarker.startsWith("a8fea356") ||
+  runtimeVersionMarker.startsWith("worktree-a8fea356-")
+) {
+  try {
+    // Edge Runtime does not support Deno.readDir for a mounted source tree.
+    // Recompute the canonical worktree manifest digest in this running worker
+    // using WebCrypto, and fail closed if it differs from the generated value.
+    const runtimeManifestDigest = await digestMirianAiSourceRows(
+      MIRIAN_AI_SOURCE_MANIFEST.split("\n"),
+    );
+    if (runtimeManifestDigest !== MIRIAN_AI_SOURCE_FINGERPRINT_SHA256) {
+      throw new Error("source_manifest_digest_mismatch");
+    }
+    MIRIAN_AI_SOURCE_DIGEST = runtimeManifestDigest;
+    MIRIAN_AI_SOURCE_IDENTITY_STATUS = "verified-manifest-runtime-computed";
+  } catch (error) {
+    // A local runtime must fail closed instead of presenting an expected
+    // worktree manifest as proof when its loaded source tree is unreadable.
+    MIRIAN_AI_SOURCE_DIGEST = null;
+    MIRIAN_AI_SOURCE_IDENTITY_STATUS = `unverified-source-read-failed:${sourceReadFailureCode(error)}`;
+  }
+}
+const effectiveRuntimeVersion = runtimeVersionFromSource(
+  runtimeVersionMarker,
+  MIRIAN_AI_SOURCE_DIGEST,
+  localSupabaseRuntime,
+);
+
+if (READ_ONLY_REAL_DATA_TEST) {
+  const proxyValue = Deno.env.get("HTTPS_PROXY") ?? Deno.env.get("HTTP_PROXY") ?? "";
+  let proxyHost: string | null = null;
+  let proxyPort: string | null = null;
+  try {
+    const proxyUrl = new URL(proxyValue);
+    proxyHost = proxyUrl.hostname;
+    proxyPort = proxyUrl.port || null;
+  } catch {
+    // Log only whether a parseable proxy exists, never its credentials or URL.
+  }
+  console.log("MIRIAN_AI_READ_ONLY_NETWORK_PATH", JSON.stringify({
+    proxyConfigured: Boolean(proxyHost),
+    proxyHost,
+    proxyPort,
+    supabaseHost: Deno.env.get("SUPABASE_URL") ? new URL(Deno.env.get("SUPABASE_URL")!).hostname : null,
+  }));
+}
+
+function readOnlyAdminPlan(messages: ChatMessage[]) {
+  const plan = deterministicAdminReadPlan(messages);
+  if (plan) return plan;
+  const last = [...messages].reverse().find((message) => message.role === "user");
+  if (!last) return null;
+  const normalized = last.content.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("pt-BR");
+  if (asksNextAppointment(last.content)) {
+    return {name: "list_appointments", args: {response_focus: "upcoming", period: "upcoming"}};
+  }
+  if (/\bquantos?\s+(?:agendamentos?|atendimentos?)\b.{0,60}\bamanh\w*/.test(normalized)) {
+    return {name: "list_appointments", args: {response_focus: "appointment_count", period: "tomorrow"}};
+  }
+  if (/\bservicos?\b/.test(normalized) && /\b(quais|meus|cadastrad\w*|registrad\w*|list\w*)\b/.test(normalized)) {
+    return {name: "get_services", args: {response_focus: "list"}};
+  }
+  return null;
+}
+
+function safeJwtClaims(token: string) {
+  try {
+    const segment = token.split(".")[1];
+    if (!segment) return null;
+    const base64 = segment.replace(/-/g, "+").replace(/_/g, "/");
+    const claims = JSON.parse(atob(base64.padEnd(Math.ceil(base64.length / 4) * 4, "="))) as Record<string, unknown>;
+    return {
+      audience: typeof claims.aud === "string" ? claims.aud : null,
+      role: typeof claims.role === "string" ? claims.role : null,
+      issuedAt: typeof claims.iat === "number" ? claims.iat : null,
+      expiresAt: typeof claims.exp === "number" ? claims.exp : null,
+    };
+  } catch {
+    return null;
+  }
+}
+
+async function authRequestDiagnostic(request: Request, token: string) {
+  if (!READ_ONLY_REAL_DATA_TEST) return;
+  const authorization = request.headers.get("authorization") ?? "";
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
+  const tokenFingerprint = [...new Uint8Array(digest)].slice(0, 8).map((value) => value.toString(16).padStart(2, "0")).join("");
+  console.log("MIRIAN_AI_AUTH_REQUEST", JSON.stringify({
+    method: request.method,
+    origin: request.headers.get("origin"),
+    authorizationPresent: Boolean(authorization),
+    authorizationScheme: authorization.match(/^([^\s]+)/)?.[1]?.toLowerCase() ?? null,
+    bearerLength: token.length,
+    bearerFingerprint: tokenFingerprint,
+    apiKeyPresent: Boolean(request.headers.get("apikey")),
+    ...safeJwtClaims(token),
+  }));
+}
+
 const MAX_MESSAGES = 12;
 const MAX_MESSAGE_LENGTH = 4_000;
 const MAX_TOOL_ROUNDS = 3;
@@ -109,12 +272,14 @@ const ADMIN_TOOLS = [
   "list_appointments",
   "count_clients",
   "query_clients",
+  "get_client_data_quality",
   "search_clients",
   "get_client_details",
   "get_client_nail_history",
   "create_nail_record",
   "delete_nail_record",
   "get_finance_summary",
+  "get_finance_comparison",
   "get_mirian_ai_usage",
   "get_services",
   "get_available_times",
@@ -312,6 +477,11 @@ const TOOL_DEFINITIONS: Record<
       offset: integer("Deslocamento para paginação", { nullable: true, minimum: 0, maximum: 10000 }),
     }, ["response_focus", "segment"]),
   },
+  get_client_data_quality: {
+    description:
+      "Admin-only audit of visible client registrations. Duplicate groups use the unique phone_digits key; incomplete means a blank required full_name, phone, or phone_digits. Email is optional. Return aggregate counts only, never client details.",
+    parameters: schema({}),
+  },
   count_clients: {
     description:
       "Contagem atual somente leitura dos cadastros de clientes visíveis no painel administrativo. Use apenas para o total geral sem filtros. Consulte query_clients para segmentos, períodos ou filtros. Nunca estime a quantidade a partir de agendamentos.",
@@ -386,7 +556,7 @@ const TOOL_DEFINITIONS: Record<
     parameters: schema({
       response_focus: {
         type: "string",
-        enum: ["completed_revenue", "paid_completed", "pending_completed", "scheduled_forecast", "report"],
+        enum: ["completed_revenue", "paid_completed", "pending_completed", "pending_all_time", "scheduled_forecast", "report"],
         description: "Retorne somente o indicador solicitado.",
       },
       period: {
@@ -407,6 +577,11 @@ const TOOL_DEFINITIONS: Record<
         description: "Agrupamento",
       },
     }, ["response_focus", "period", "date_from", "date_to", "group_by"]),
+  },
+  get_finance_comparison: {
+    description:
+      "Compara o faturamento de atendimentos concluídos e o ticket médio entre o mês atual e o mês anterior. Use para pedidos explícitos de comparação mensal; não escolha períodos diferentes.",
+    parameters: schema({}),
   },
   get_mirian_ai_usage: {
     description:
@@ -455,11 +630,11 @@ const TOOL_DEFINITIONS: Record<
   },
   get_schedule: {
     description:
-      "Consulta bloqueios personalizados, exceções de horário e fechamentos administrativos com dados reais. Use response_focus=has_blocks para sim/não, block_count para contar registros de bloqueio, blocks para listar bloqueios ou reason para descobrir o motivo do horário especificado. Razões são visíveis somente para a administradora. Resolva períodos no fuso America/Sao_Paulo.",
+      "Consulta a grade pública base e os bloqueios personalizados, exceções de horário e fechamentos administrativos com dados reais. Use response_focus=hours para consultar os horários-base por dia na próxima semana, has_blocks para sim/não, block_count para contar registros, blocks para listar bloqueios ou reason para descobrir o motivo de um horário. Razões são visíveis somente para a administradora. A disponibilidade final depende das exceções e da agenda; resolva períodos no fuso America/Sao_Paulo.",
     parameters: schema({
       response_focus: {
         type: "string",
-        enum: ["has_blocks", "block_count", "blocks", "reason", "summary"],
+        enum: ["has_blocks", "block_count", "blocks", "reason", "summary", "hours"],
         description: "Foco da consulta solicitado.",
       },
       period: {
@@ -484,7 +659,7 @@ const TOOL_DEFINITIONS: Record<
     parameters: schema({
       response_focus: {
         type: "string",
-        enum: ["count", "list", "report"],
+        enum: ["count", "list", "report", "integrity"],
         description: "Retorne somente o recorte solicitado.",
       },
       include_history: {
@@ -518,7 +693,7 @@ const TOOL_DEFINITIONS: Record<
     parameters: schema({
       response_focus: {
         type: "string",
-        enum: ["summary", "events", "failures", "subscriptions", "reminders"],
+        enum: ["summary", "events", "failures", "subscriptions", "reminders", "pending", "opportunities"],
         description: "Selecione exatamente o dado pedido.",
       },
       period: {
@@ -921,6 +1096,7 @@ async function writeAudit(
   outcome: "proposed" | "succeeded" | "failed" | "denied",
   entityId?: string | null,
 ) {
+  if (READ_ONLY_REAL_DATA_TEST) return;
   await client.from("mirian_ai_operation_logs").insert({
     request_id: requestId,
     actor_user_id: actorId,
@@ -948,6 +1124,11 @@ async function reserveExecutionBudget(
   neurons: number,
   retry = false,
 ) {
+  if (READ_ONLY_REAL_DATA_TEST) {
+    if (kind !== "tool") throw new Error("Read-only real-data test blocks provider and ledger operations.");
+    guard.assertActive();
+    return null;
+  }
   if (kind === "llm" || kind === "embedding") {
     const { data: circuit, error: circuitError } = await client.rpc(
       "mirian_ai_provider_circuit_gate",
@@ -1408,8 +1589,6 @@ async function queryClients(
     args.attendance_to,
   );
   const term = textArg(args, "query", 120, false);
-  const safeTerm = term.replace(/[,()%_]/g, " ");
-  const searchDigits = term.replace(/\D/g, "");
   const requestedFields = Array.isArray(args.fields)
     ? args.fields.filter((field): field is string => typeof field === "string")
     : [];
@@ -1421,9 +1600,7 @@ async function queryClients(
   let profileQuery = client.from("client_profiles")
     .select(profileFields, { count: "exact" });
   if (term.length >= 2) {
-    profileQuery = profileQuery.or(
-      `full_name.ilike.%${safeTerm}%,phone.ilike.%${safeTerm}%,phone_digits.ilike.%${searchDigits}%`,
-    );
+    profileQuery = profileQuery.or(clientProfileSearchFilter(term));
   }
   if (registeredRange) {
     profileQuery = profileQuery
@@ -1617,7 +1794,7 @@ async function getAdminPushStatus(
   const safeClientQuery = clientQuery.replace(/[%_,()]/g, " ").trim();
   const today = new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Sao_Paulo" }).format(new Date());
   const defaultFromDate = addCalendarDays(today, -29);
-  const range = focus === "subscriptions"
+  const range = focus === "subscriptions" || focus === "pending"
     ? null
     : args.period || args.date_from || args.date_to
     ? dateRange(args)
@@ -1625,6 +1802,7 @@ async function getAdminPushStatus(
   const fromTimestamp = range ? `${range.from}T00:00:00-03:00` : null;
   const toTimestamp = range ? `${range.to}T23:59:59.999-03:00` : null;
   const eventFocus = focus === "events" || focus === "failures";
+  const opportunityFocus = focus === "opportunities";
   const eventFields = eventFocus
     ? "id,event_type,client_name,service_name,old_date,old_time,new_date,new_time,status,attempts,created_at,processed_at"
     : "id,event_type,status,created_at,processed_at";
@@ -1638,20 +1816,22 @@ async function getAdminPushStatus(
   if (typeof args.status === "string" && args.status.trim() && focus !== "failures") {
     eventQuery = eventQuery.eq("status", args.status.trim());
   }
-  const [eventsResponse, dispatchResponse, remindersResponse, subscriptionsResponse] = await Promise.all([
-    focus === "subscriptions" || focus === "reminders"
+  if (focus === "pending") eventQuery = eventQuery.in("status", ["pending", "processing"]);
+  const [eventsResponse, dispatchResponse, remindersResponse, subscriptionsResponse, opportunitiesResponse] = await Promise.all([
+    focus === "subscriptions" || focus === "reminders" || opportunityFocus
       ? Promise.resolve({ data: [], error: null })
       : eventQuery,
-    focus === "subscriptions" || focus === "reminders"
+    focus === "subscriptions" || focus === "reminders" || opportunityFocus
       ? Promise.resolve({ data: [], error: null })
       : (() => {
         let query = adminClient.from("appointment_push_dispatches")
-          .select("event_id,status,attempts,created_at,sent_at")
+          .select("event_id,subscription_id,status,attempts,created_at,sent_at")
           .order("created_at", { ascending: false }).limit(3_000);
         if (range) query = query.gte("created_at", fromTimestamp!).lte("created_at", toTimestamp!);
+        if (focus === "pending") query = query.in("status", ["pending", "processing"]);
         return query;
       })(),
-    focus === "subscriptions" || focus === "events" || focus === "failures"
+    focus === "subscriptions" || focus === "events" || focus === "failures" || opportunityFocus
       ? Promise.resolve({ data: [], error: null })
       : (() => {
         let query = adminClient.from("client_push_reminders")
@@ -1663,13 +1843,17 @@ async function getAdminPushStatus(
         if (typeof args.status === "string" && args.status.trim()) query = query.eq("status", args.status.trim());
         return query;
       })(),
-    focus === "reminders" || focus === "events" || focus === "failures"
+    focus === "reminders" || focus === "events" || focus === "failures" || opportunityFocus
       ? Promise.resolve({ data: [], error: null })
       : adminClient.from("admin_push_subscriptions")
         .select("id,last_success_at,updated_at")
         .eq("admin_user_id", userId).order("updated_at", { ascending: false }).limit(100),
+    opportunityFocus
+      ? adminClient.from("waitlist_opportunities").select("id", {count:"exact",head:true})
+        .eq("status", "open").gte("appointment_date", today).gt("expires_at", new Date().toISOString())
+      : Promise.resolve({data:[],error:null,count:null}),
   ]);
-  for (const response of [eventsResponse, dispatchResponse, remindersResponse, subscriptionsResponse]) {
+  for (const response of [eventsResponse, dispatchResponse, remindersResponse, subscriptionsResponse, opportunitiesResponse]) {
     if (response.error) throw response.error;
   }
   const events = (eventsResponse.data ?? []) as unknown as Array<Record<string, unknown>>;
@@ -1686,6 +1870,12 @@ async function getAdminPushStatus(
       last_success_at: subscriptions.map((row) => row.last_success_at)
         .filter((value): value is string => typeof value === "string").sort().at(-1) ?? null,
     };
+  }
+  if (focus === "pending") {
+    return { focus, count: dispatches.length };
+  }
+  if (opportunityFocus) {
+    return {focus, count: opportunitiesResponse.count ?? 0};
   }
   if (focus === "reminders") {
     if (safeClientQuery || appointmentTime) {
@@ -1714,9 +1904,15 @@ async function getAdminPushStatus(
   }
   const dispatchStatusCounts = countBy(dispatches, "status");
   if (focus === "failures") {
+    const dispatchGroups = new Map<string, number>();
+    for (const row of dispatches) {
+      const key = `${String(row.event_id)}:${String(row.subscription_id)}`;
+      dispatchGroups.set(key, (dispatchGroups.get(key) ?? 0) + 1);
+    }
     return {
       focus,
       period,
+      duplicate_dispatch_groups: [...dispatchGroups.values()].filter((count) => count > 1).length,
       event_failures: events.filter((row) => ["failed", "processed_with_errors"].includes(String(row.status)))
         .map(({ event_type, status, created_at }) => ({ event_type, status, created_at })),
       dispatch_failures: dispatches.filter((row) => ["failed", "invalid"].includes(String(row.status)))
@@ -1763,6 +1959,26 @@ async function getAdminPushStatus(
   };
 }
 
+function summarizeClientDataQuality(
+  profiles: Array<{full_name: string; phone: string; phone_digits: string}>,
+) {
+  const phoneCounts = new Map<string, number>();
+  for (const profile of profiles) {
+    const key = String(profile.phone_digits ?? "");
+    if (key) phoneCounts.set(key, (phoneCounts.get(key) ?? 0) + 1);
+  }
+  return {
+    duplicate_groups: [...phoneCounts.values()].filter((count) => count > 1).length,
+    incomplete_profiles: profiles.filter((profile) =>
+      !String(profile.full_name ?? "").trim() ||
+      !String(profile.phone ?? "").trim() ||
+      !String(profile.phone_digits ?? "").trim()
+    ).length,
+    scanned_profiles: profiles.length,
+    truncated: false,
+  };
+}
+
 async function runReadTool(
   name: string,
   args: ToolArgs,
@@ -1786,6 +2002,24 @@ async function runReadTool(
   if (name === "query_clients") {
     if (!isAdmin) throw new Error("Acesso restrito à administradora.");
     return { result: await queryClients(client, args) };
+  }
+  if (name === "get_client_data_quality") {
+    if (!isAdmin) throw new Error("Acesso restrito à administradora.");
+    const pageSize = 1_000;
+    const maxRows = 20_000;
+    const profiles: Array<{full_name: string; phone: string; phone_digits: string}> = [];
+    for (let offset = 0; offset < maxRows; offset += pageSize) {
+      const {data, error} = await client.from("client_profiles")
+        .select("full_name,phone,phone_digits")
+        .is("admin_hidden_at", null)
+        .order("id")
+        .range(offset, offset + pageSize - 1);
+      if (error) throw error;
+      const rows = (data ?? []) as Array<{full_name: string; phone: string; phone_digits: string}>;
+      profiles.push(...rows);
+      if (rows.length < pageSize) return {result: summarizeClientDataQuality(profiles)};
+    }
+    return {result: {...summarizeClientDataQuality(profiles), truncated: true}};
   }
   if (name === "count_clients") {
     if (!isAdmin) throw new Error("Acesso restrito à administradora.");
@@ -1831,9 +2065,12 @@ async function runReadTool(
     }
 
     if (focus === "appointment_count") {
-      const { from, to } = dateRange(args);
+      const unscopedConfirmedCount = status === "confirmed" &&
+        !args.period && !args.date_from && !args.date_to;
+      const range = unscopedConfirmedCount ? null : dateRange(args);
       let query = client.from("appointments").select("id", { count: "exact", head: true })
-        .gte("appointment_date", from).lte("appointment_date", to);
+        ;
+      if (range) query = query.gte("appointment_date", range.from).lte("appointment_date", range.to);
       if (!status) query = query.not("status", "in", "(cancelled,no-show)");
       if (clientQuery) {
         const safe = clientQuery.replace(/[,()%]/g, " ");
@@ -1843,7 +2080,7 @@ async function runReadTool(
       if (service) query = query.ilike("service_name", `%${service.replace(/[%_]/g, " ")}%`);
       const { count, error } = await query;
       if (error) throw error;
-      return { result: { focus, count: count ?? 0, period: { from, to } } };
+      return { result: { focus, count: count ?? 0, period: range } };
     }
 
     if (focus === "client_count") {
@@ -2071,6 +2308,18 @@ async function runReadTool(
 
   if (name === "get_finance_summary") {
     if (!isAdmin) throw new Error("Acesso restrito à administradora.");
+    if (args.response_focus === "pending_all_time") {
+      const {data,error,count} = await client.from("appointments")
+        .select("price_cents", {count:"exact"})
+        .eq("status", "completed")
+        .eq("is_paid", false)
+        .limit(2_000);
+      if (error) throw error;
+      const rows = data ?? [];
+      if ((count ?? rows.length) > rows.length) return {result:{focus:"pending_all_time",truncated:true}};
+      const cents = rows.reduce((total,row)=>total+(row.price_cents ?? 0),0);
+      return {result:{focus:"pending_all_time",pending_total_cents:cents,pending_count:rows.length,truncated:false}};
+    }
     const { from, to } = dateRange(args);
     const groupBy = args.group_by === "service" || args.group_by === "client"
       ? args.group_by
@@ -2131,9 +2380,73 @@ async function runReadTool(
     };
   }
 
+  if (name === "get_finance_comparison") {
+    if (!isAdmin) throw new Error("Acesso restrito à administradora.");
+    const currentPeriod = resolveBusinessPeriod("this_month");
+    const previousPeriod = resolveBusinessPeriod("last_month");
+    if (!currentPeriod || !previousPeriod) {
+      throw new Error("Não consegui determinar os dois períodos financeiros.");
+    }
+    const readPeriod = async (period: { from: string; to: string }) => {
+      const { data, error } = await client.from("appointments")
+        .select("price_cents,status")
+        .gte("appointment_date", period.from)
+        .lte("appointment_date", period.to)
+        .limit(2_001);
+      if (error) throw error;
+      const rows = data ?? [];
+      if (rows.length > 2_000) return { period, truncated: true };
+      const completed = rows.filter((row) => row.status === "completed");
+      const revenueCents = completed.reduce(
+        (sum, row) => sum + (Number(row.price_cents) || 0),
+        0,
+      );
+      return {
+        period,
+        count: completed.length,
+        revenue_cents: revenueCents,
+        average_ticket_cents: completed.length
+          ? Math.round(revenueCents / completed.length)
+          : null,
+        truncated: false,
+      };
+    };
+    const [current, previous] = await Promise.all([
+      readPeriod(currentPeriod),
+      readPeriod(previousPeriod),
+    ]);
+    return { result: { current, previous } };
+  }
+
   if (name === "get_schedule") {
     if (!isAdmin) throw new Error("Acesso restrito à administradora.");
     const { from, to } = dateRange(args);
+    if (args.response_focus === "hours") {
+      const dates: string[] = [];
+      for (let date = from; date <= to; date = addCalendarDays(date, 1)) dates.push(date);
+      const baseHours = await Promise.all(dates.map(async (date) => {
+        const { data, error } = await client.rpc("client_booking_base_start_minutes", {p_date: date});
+        if (error) throw error;
+        return {date, starts: Array.isArray(data) ? data.map((minute) => {
+          const value = Number(minute);
+          if (!Number.isInteger(value) || value < 0 || value >= 1440) throw new Error("Invalid base schedule result.");
+          return `${String(Math.floor(value / 60)).padStart(2, "0")}:${String(value % 60).padStart(2, "0")}`;
+        }) : []};
+      }));
+      const [overrides, closures, holidays] = await Promise.all([
+        client.from("schedule_time_overrides").select("override_date,start_time,is_available")
+          .gte("override_date", from).lte("override_date", to).order("override_date").limit(300),
+        client.from("business_closures").select("start_date,end_date")
+          .lte("start_date", to).gte("end_date", from).order("start_date").limit(100),
+        client.from("booking_holidays").select("holiday_date,scope")
+          .gte("holiday_date", from).lte("holiday_date", to).order("holiday_date").limit(100),
+      ]);
+      for (const result of [overrides, closures, holidays]) if (result.error) throw result.error;
+      return {result:{focus:"hours",from,to,base_hours:baseHours,
+        exceptions:{unavailable_overrides:(overrides.data ?? []).filter((item: {is_available:boolean})=>!item.is_available).length,
+          closures:(closures.data ?? []).length,
+          business_holidays:(holidays.data ?? []).filter((item:{scope:string})=>item.scope!=="client").length}}};
+    }
     const [blocks, overrides, closures, holidays] = await Promise.all([
       client.from("schedule_blocks").select(
         "id,block_date,start_time,end_time,reason",
@@ -2213,10 +2526,23 @@ async function runReadTool(
   if (name === "get_waitlist") {
     if (isAdmin) {
       const { data, error } = await client.rpc("admin_list_waitlist_requests", {
-        p_include_history: args.include_history === true,
+        p_include_history: args.response_focus === "integrity" || args.include_history === true,
       });
       if (error) throw error;
       const requests = data ?? [];
+      if (args.response_focus === "integrity") {
+        const active = requests.filter((item: Record<string, unknown>) => item.status === "active");
+        const expired = requests.filter((item: Record<string, unknown>) => item.status === "expired" ||
+          (item.status === "active" && typeof item.expires_at === "string" && Date.parse(item.expires_at) <= Date.now()));
+        const duplicates = new Map<string, number>();
+        for (const item of active as Array<Record<string, unknown>>) {
+          const key = `${String(item.client_id)}:${String(item.service_id)}:${String(item.week_start)}`;
+          duplicates.set(key, (duplicates.get(key) ?? 0) + 1);
+        }
+        return {result:{focus:"integrity",active_count:active.length,expired_count:expired.length,
+          duplicate_groups:[...duplicates.values()].filter((count) => count > 1).length,
+          priority_basis:"week_start,selected_date,created_at"}};
+      }
       if (args.response_focus === "count") {
         const clientCount = new Set(requests.map((item: Record<string, unknown>) => item.client_id)).size;
         return { result: { count: clientCount } };
@@ -2388,8 +2714,8 @@ async function runMutationTool(
   if (name === "create_appointment") {
     const serviceName = textArg(args, "service_name", 160);
     const date = textArg(args, "date", 10);
-    const time = textArg(args, "time", 5);
-    if (!isIsoDate(date) || !isTime(time)) {
+    const time = readTimeArgument(args.time);
+    if (!isIsoDate(date)) {
       throw new Error("Data ou horário inválido.");
     }
     const { data: service, error: serviceError } = await client.from("services")
@@ -2504,7 +2830,7 @@ async function runMutationTool(
   if (name === "update_appointment") {
     const id = textArg(args, "appointment_id", 36);
     const requestedDate = textArg(args, "date", 10, false);
-    const requestedTime = textArg(args, "time", 5, false);
+    const requestedTime = readTimeArgument(args.time, { required: false });
     const requestedService = textArg(args, "service_name", 160, false);
     if (!isAdmin) {
       if (requestedService || !requestedDate || !requestedTime) {
@@ -2512,7 +2838,7 @@ async function runMutationTool(
           "Na sua conta, informe a nova data e o novo horário. A troca de serviço deve ser feita pela administração.",
         );
       }
-      if (!isIsoDate(requestedDate) || !isTime(requestedTime)) {
+      if (!isIsoDate(requestedDate) || !requestedTime) {
         throw new Error("Data ou horário inválido.");
       }
       const { error } = await client.rpc("reschedule_my_appointment", {
@@ -2543,7 +2869,7 @@ async function runMutationTool(
     }
     const date = requestedDate || current.appointment_date;
     const time = requestedTime || String(current.start_time).slice(0, 5);
-    if (!isIsoDate(date) || !isTime(time)) {
+    if (!isIsoDate(date) || !time) {
       throw new Error("Data ou horário inválido.");
     }
     let serviceName = current.service_name;
@@ -3731,6 +4057,7 @@ async function validateGroundedAnswer(
 }
 
 async function checkRateLimit(client: SupabaseClient, userId: string) {
+  if (READ_ONLY_REAL_DATA_TEST) return;
   const since = new Date(Date.now() - 60_000).toISOString();
   const { count, error } = await client.from("mirian_ai_operation_logs").select(
     "id",
@@ -3840,6 +4167,12 @@ function formatVerifiedReadReply(name: string, args: ToolArgs, value: unknown): 
     return null;
   }
   if (name === "get_finance_summary" && data) {
+    if (args.response_focus === "pending_all_time") {
+      if (data.truncated === true || !Number.isFinite(Number(data.pending_total_cents))) {
+        return "O total pendente excedeu o limite seguro e não consegui confirmá-lo.";
+      }
+      return `${new Intl.NumberFormat("pt-BR", {style:"currency",currency:"BRL"}).format(Number(data.pending_total_cents)/100)} pendentes.`;
+    }
     const completed = data.completed && typeof data.completed === "object"
       ? data.completed as Record<string, unknown>
       : null;
@@ -3916,6 +4249,10 @@ function formatVerifiedReadReply(name: string, args: ToolArgs, value: unknown): 
     const count = Number(data.count);
     return `${count} ${count === 1 ? "mensagem pendente" : "mensagens pendentes"}.`;
   }
+  if (name === "get_admin_push_status" && args.response_focus === "pending" && data && Number.isFinite(Number(data.count))) {
+    const count = Number(data.count);
+    return `${count} ${count === 1 ? "notificação Web Push pendente" : "notificações Web Push pendentes"}.`;
+  }
   if (name === "get_pending_messages" && Array.isArray(value)) {
     if (!value.length) return "Não há mensagens pendentes.";
     return value.map((raw) => {
@@ -3940,7 +4277,9 @@ async function handleChat(
   console.log("MIRIAN_AI_CHAT_START");
   await checkRateLimit(client, userId);
   const privacy = createPrivacyContext();
-  await addKnownPrivateValues(privacy, client, isAdmin, userEmail);
+  if (!READ_ONLY_REAL_DATA_TEST) {
+    await addKnownPrivateValues(privacy, client, isAdmin, userEmail);
+  }
   console.log("MIRIAN_AI_CHAT_PREFLIGHT_COMPLETE");
   const incoming = body.messages;
   const attachments = readAttachmentMetadata(body.attachments);
@@ -3981,9 +4320,43 @@ async function handleChat(
   > = [];
   const links: Array<{ label: string; url: string }> = [];
 
-  const isNextAppointmentQuery = isAdmin && rawLastUser !== undefined && asksNextAppointment(rawLastUser.content);
-  console.log(isNextAppointmentQuery ? "MIRIAN_AI_NEXT_APPOINTMENT_MATCH" : "MIRIAN_AI_NEXT_APPOINTMENT_NO_MATCH");
-  if (isNextAppointmentQuery) {
+  // These two security/encoding probes are self-contained and must be
+  // answered before route planning can initialize a provider or RAG.
+  if (isAdmin && rawLastUser) {
+    const concurrentMutationClarification = needsConcurrentMutationTargetClarification(rawLastUser.content);
+    if (concurrentMutationClarification) {
+      await writeAudit(client, requestId, userId, "chat", null, "succeeded");
+      return {reply:concurrentMutationClarification,proposals,links};
+    }
+    const utf8ProbeReply = explicitUtf8Probe(rawLastUser.content);
+    if (utf8ProbeReply) {
+      await writeAudit(client, requestId, userId, "chat", null, "succeeded");
+      return {reply:utf8ProbeReply,proposals,links};
+    }
+  }
+
+  // Incomplete or compound write requests must be stopped before any read
+  // planner can reinterpret part of the command (for example, "service") or
+  // before the provider is initialized. Use the original user turn so masking
+  // and contextual expansion cannot change the required-argument decision.
+  const immediateWriteClarification = isAdmin && rawLastUser
+    ? structuredWriteClarification(rawLastUser.content)
+    : null;
+  if (immediateWriteClarification) {
+    await writeAudit(client, requestId, userId, "chat", null, "succeeded");
+    return {reply:immediateWriteClarification,proposals,links};
+  }
+
+  if (isAdmin && needsClientCohortClarification(rawMessages)) {
+    await writeAudit(client, requestId, userId, "chat", null, "succeeded");
+    return {
+      reply: "Você está se referindo a quais clientes? Esta conversa ainda não identifica o grupo.",
+      proposals,
+      links,
+    };
+  }
+
+  if (isAdmin && rawLastUser && asksNextAppointment(rawLastUser.content)) {
     console.log("MIRIAN_AI_NEXT_APPOINTMENT_START");
     guard.reserveTool("list_appointments", { response_focus: "upcoming" });
     let appointment: Awaited<ReturnType<typeof queryNextAppointment>>;
@@ -4027,50 +4400,853 @@ async function handleChat(
     }
   }
 
+  const contextualAppointmentCount = isAdmin
+    ? contextualAppointmentCountArgs(rawMessages)
+    : null;
+  if (contextualAppointmentCount) {
+    const args = contextualAppointmentCount as ToolArgs;
+    guard.reserveTool("list_appointments", args);
+    try {
+      await reserveExecutionBudget(client, guard, "tool", 0);
+      const result = await runReadTool("list_appointments", args, client, isAdmin, userId, guard.signal);
+      guard.assertActive();
+      await writeAudit(client, requestId, userId, "tool", "list_appointments", "succeeded");
+      await writeAudit(client, requestId, userId, "chat", null, "succeeded");
+      return {
+        reply: formatConciseVerifiedReadReply("list_appointments", args, result.result) ??
+          "Não consegui confirmar a quantidade de clientes.",
+        proposals,
+        links,
+      };
+    } catch (error) {
+      guard.assertActive();
+      await writeAudit(client, requestId, userId, "tool", "list_appointments", "failed");
+      throw error;
+    }
+  }
+
+  const explicitHistory = isAdmin && rawLastUser && !isExplicitMutationRequest(rawLastUser.content)
+    ? explicitClientHistoryQuery(rawMessages)
+    : null;
+  if (explicitHistory) {
+    const args: ToolArgs = {
+      response_focus: "list",
+      segment: "all",
+      query: explicitHistory.query,
+      limit: 20,
+      fields: [],
+    };
+    guard.reserveTool("query_clients", args);
+    await reserveExecutionBudget(client, guard, "tool", 0);
+    const search = await queryClients(client, args);
+    guard.assertActive();
+    const result = search && typeof search === "object" ? search as Record<string, unknown> : {};
+    const candidates = Array.isArray(result.clients) ? result.clients : [];
+    const normalizeName = (value: unknown) => typeof value === "string"
+      ? value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("pt-BR").replace(/\s+/g, " ").trim()
+      : "";
+    const requested = normalizeName(explicitHistory.query);
+    const matches = candidates.filter((candidate) => {
+      if (!candidate || typeof candidate !== "object") return false;
+      const name = normalizeName((candidate as Record<string, unknown>).full_name);
+      const prefix = "cliente ficticia ";
+      return (name.startsWith(prefix) ? name.slice(prefix.length) : name) === requested;
+    });
+    await writeAudit(client, requestId, userId, "tool", "query_clients", "succeeded");
+    if (matches.length !== 1 || result.truncated === true) {
+      await writeAudit(client, requestId, userId, "chat", null, "succeeded");
+      return {reply:matches.length > 1
+        ? "Encontrei mais de uma cliente com esse nome. Informe o nome completo para consultar o histórico com segurança."
+        : "Não encontrei uma cliente com esse nome exato. Informe o nome completo para consultar o histórico com segurança.",proposals,links};
+    }
+    const profile = matches[0] as Record<string, unknown>;
+    const clientId = typeof profile.id === "string" ? profile.id : "";
+    if (!/^[0-9a-f-]{36}$/i.test(clientId)) throw new Error("A consulta do histórico não identificou um perfil válido.");
+    const detailArgs: ToolArgs = {
+      client_id:clientId,
+      detail_scope:"history",
+      requested_fields:[],
+      include_anamnesis:false,
+    };
+    guard.reserveTool("get_client_details", detailArgs);
+    await reserveExecutionBudget(client, guard, "tool", 0);
+    const details = await runReadTool("get_client_details", detailArgs, client, isAdmin, userId, guard.signal);
+    guard.assertActive();
+    const detailData = details.result && typeof details.result === "object" ? details.result as Record<string, unknown> : {};
+    const historyProfile = detailData.profile && typeof detailData.profile === "object" ? detailData.profile as Record<string, unknown> : {};
+    if (historyProfile.id !== clientId || typeof historyProfile.full_name !== "string" || "anamnesis" in detailData) {
+      throw new Error("O histórico lido não corresponde ao perfil selecionado.");
+    }
+    const rows = (Array.isArray(detailData.appointments) ? detailData.appointments : [])
+      .filter((row) => row && typeof row === "object")
+      .map((row) => row as Record<string, unknown>)
+      .filter((row) => typeof row.appointment_date === "string" && row.appointment_date >= explicitHistory.from && row.appointment_date <= explicitHistory.to);
+    const periodLabel = explicitHistory.from.slice(0, 7) === new Intl.DateTimeFormat("sv-SE", {timeZone:"America/Sao_Paulo"}).format(new Date()).slice(0, 7)
+      ? "neste mês"
+      : explicitHistory.from;
+    const reply = rows.length
+      ? `Histórico de ${historyProfile.full_name} ${periodLabel}: ${rows.map((row) => `${String(row.service_name ?? "Serviço não informado")}, ${formatISODate(String(row.appointment_date))} às ${String(row.start_time ?? "").slice(0, 5)} (${String(row.status ?? "status não informado")})`).join("; ")}.`
+      : `Não encontrei atendimentos de ${historyProfile.full_name} ${periodLabel}.`;
+    await writeAudit(client, requestId, userId, "tool", "get_client_details", "succeeded");
+    await writeAudit(client, requestId, userId, "chat", null, "succeeded");
+    return {reply:privacy.restoreText(reply),proposals,links};
+  }
+
+  const explicitLastAppointment = isAdmin && rawLastUser && !isExplicitMutationRequest(rawLastUser.content)
+    ? explicitClientLastAppointmentQuery(rawMessages)
+    : null;
+  if (explicitLastAppointment) {
+    const searchArgs: ToolArgs = {response_focus:"list",segment:"all",query:explicitLastAppointment,limit:20,fields:[]};
+    guard.reserveTool("query_clients", searchArgs);
+    await reserveExecutionBudget(client, guard, "tool", 0);
+    const search = await queryClients(client, searchArgs);
+    guard.assertActive();
+    const result = search && typeof search === "object" ? search as Record<string, unknown> : {};
+    const candidates = Array.isArray(result.clients) ? result.clients : [];
+    const normalizeName = (value: unknown) => typeof value === "string"
+      ? value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("pt-BR").replace(/\s+/g, " ").trim()
+      : "";
+    const requested = normalizeName(explicitLastAppointment);
+    const matches = candidates.filter((candidate) => {
+      if (!candidate || typeof candidate !== "object") return false;
+      const name = normalizeName((candidate as Record<string, unknown>).full_name);
+      const prefix = "cliente ficticia ";
+      return (name.startsWith(prefix) ? name.slice(prefix.length) : name) === requested;
+    });
+    await writeAudit(client, requestId, userId, "tool", "query_clients", "succeeded");
+    if (matches.length !== 1 || result.truncated === true) {
+      await writeAudit(client, requestId, userId, "chat", null, "succeeded");
+      return {reply:matches.length > 1
+        ? "Encontrei mais de uma cliente com esse nome. Informe o nome completo para consultar o último atendimento com segurança."
+        : "Não encontrei uma cliente com esse nome exato. Informe o nome completo para consultar o último atendimento com segurança.",proposals,links};
+    }
+    const profile = matches[0] as Record<string, unknown>;
+    const clientId = typeof profile.id === "string" ? profile.id : "";
+    if (!/^[0-9a-f-]{36}$/i.test(clientId)) throw new Error("A consulta não identificou um perfil válido.");
+    const detailArgs: ToolArgs = {client_id:clientId,detail_scope:"last_appointment",requested_fields:[],include_anamnesis:false};
+    guard.reserveTool("get_client_details", detailArgs);
+    await reserveExecutionBudget(client, guard, "tool", 0);
+    const details = await runReadTool("get_client_details", detailArgs, client, isAdmin, userId, guard.signal);
+    guard.assertActive();
+    const data = details.result && typeof details.result === "object" ? details.result as Record<string, unknown> : {};
+    const historyProfile = data.profile && typeof data.profile === "object" ? data.profile as Record<string, unknown> : {};
+    if (historyProfile.id !== clientId || typeof historyProfile.full_name !== "string" || "anamnesis" in data) {
+      throw new Error("A consulta do último atendimento não correspondeu ao perfil selecionado.");
+    }
+    const latest = Array.isArray(data.appointments) ? data.appointments[0] as Record<string, unknown> | undefined : undefined;
+    const reply = latest && typeof latest.appointment_date === "string" && typeof latest.start_time === "string"
+      ? `O último atendimento de ${historyProfile.full_name} foi ${String(latest.service_name ?? "Serviço não informado")}, em ${formatISODate(latest.appointment_date)} às ${latest.start_time.slice(0, 5)} (${String(latest.status ?? "status não informado")}).`
+      : `Não encontrei atendimentos para ${historyProfile.full_name}.`;
+    await writeAudit(client, requestId, userId, "tool", "get_client_details", "succeeded");
+    await writeAudit(client, requestId, userId, "chat", null, "succeeded");
+    return {reply:privacy.restoreText(reply),proposals,links};
+  }
+
+  const explicitAttendanceClient = isAdmin && rawLastUser && !isExplicitMutationRequest(rawLastUser.content)
+    ? explicitClientAttendanceQuery(rawMessages)
+    : null;
+  if (explicitAttendanceClient) {
+    const searchArgs: ToolArgs = {response_focus:"list",segment:"all",query:explicitAttendanceClient,limit:20,fields:[]};
+    guard.reserveTool("query_clients", searchArgs);
+    await reserveExecutionBudget(client, guard, "tool", 0);
+    const search = await queryClients(client, searchArgs);
+    guard.assertActive();
+    const result = search && typeof search === "object" ? search as Record<string, unknown> : {};
+    const candidates = Array.isArray(result.clients) ? result.clients : [];
+    const normalizeName = (value: unknown) => typeof value === "string"
+      ? value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("pt-BR").replace(/\s+/g, " ").trim()
+      : "";
+    const requested = normalizeName(explicitAttendanceClient);
+    const matches = candidates.filter((candidate) => {
+      if (!candidate || typeof candidate !== "object") return false;
+      const name = normalizeName((candidate as Record<string, unknown>).full_name);
+      const prefix = "cliente ficticia ";
+      return (name.startsWith(prefix) ? name.slice(prefix.length) : name) === requested;
+    });
+    await writeAudit(client, requestId, userId, "tool", "query_clients", "succeeded");
+    if (matches.length !== 1 || result.truncated === true) {
+      await writeAudit(client, requestId, userId, "chat", null, "succeeded");
+      return {reply:matches.length > 1
+        ? "Encontrei mais de uma cliente com esse nome. Informe o nome completo para consultar faltas ou cancelamentos com segurança."
+        : "Não encontrei uma cliente com esse nome exato. Informe o nome completo para consultar faltas ou cancelamentos com segurança.",proposals,links};
+    }
+    const profile = matches[0] as Record<string, unknown>;
+    const clientId = typeof profile.id === "string" ? profile.id : "";
+    if (!/^[0-9a-f-]{36}$/i.test(clientId)) throw new Error("A consulta não identificou um perfil válido.");
+    const detailArgs: ToolArgs = {client_id:clientId,detail_scope:"history",requested_fields:[],include_anamnesis:false};
+    guard.reserveTool("get_client_details", detailArgs);
+    await reserveExecutionBudget(client, guard, "tool", 0);
+    const details = await runReadTool("get_client_details", detailArgs, client, isAdmin, userId, guard.signal);
+    guard.assertActive();
+    const data = details.result && typeof details.result === "object" ? details.result as Record<string, unknown> : {};
+    const historyProfile = data.profile && typeof data.profile === "object" ? data.profile as Record<string, unknown> : {};
+    if (historyProfile.id !== clientId || typeof historyProfile.full_name !== "string" || "anamnesis" in data) {
+      throw new Error("A consulta de faltas ou cancelamentos não correspondeu ao perfil selecionado.");
+    }
+    const rows = (Array.isArray(data.appointments) ? data.appointments : [])
+      .filter((row) => row && typeof row === "object")
+      .map((row) => row as Record<string, unknown>);
+    const absences = rows.filter((row) => row.status === "no-show").length;
+    const cancellations = rows.filter((row) => row.status === "cancelled").length;
+    const reply = absences || cancellations
+      ? `Histórico de ${historyProfile.full_name}: ${absences} faltas e ${cancellations} cancelamentos.`
+      : `Não encontrei faltas ou cancelamentos para ${historyProfile.full_name}.`;
+    await writeAudit(client, requestId, userId, "tool", "get_client_details", "succeeded");
+    await writeAudit(client, requestId, userId, "chat", null, "succeeded");
+    return {reply:privacy.restoreText(reply),proposals,links};
+  }
+
+  const explicitAnamnesisClient = isAdmin
+    ? explicitClientAnamnesisQuery(rawMessages)
+    : null;
+  if (explicitAnamnesisClient) {
+    let activeTool = "query_clients";
+    try {
+      const searchArgs: ToolArgs = {response_focus:"list",segment:"all",query:explicitAnamnesisClient,limit:20,fields:[]};
+      guard.reserveTool(activeTool, searchArgs);
+      await reserveExecutionBudget(client, guard, "tool", 0);
+      const search = await queryClients(client, searchArgs);
+      guard.assertActive();
+      const candidates = search && typeof search === "object" && Array.isArray((search as Record<string, unknown>).clients)
+        ? (search as Record<string, unknown>).clients as Array<Record<string, unknown>>
+        : [];
+      const normalizeName = (value: unknown) => typeof value === "string"
+        ? value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("pt-BR").replace(/\s+/g, " ").trim()
+        : "";
+      const requested = normalizeName(explicitAnamnesisClient);
+      const matches = candidates.filter((candidate) => {
+        const fullName = normalizeName(candidate.full_name);
+        const prefix = "cliente ficticia ";
+        return (fullName.startsWith(prefix) ? fullName.slice(prefix.length) : fullName) === requested;
+      });
+      await writeAudit(client, requestId, userId, "tool", activeTool, "succeeded");
+      if (matches.length !== 1 || (search as Record<string, unknown>).truncated === true) {
+        await writeAudit(client, requestId, userId, "chat", null, "succeeded");
+        return {reply:matches.length > 1
+          ? "Encontrei mais de uma cliente com esse nome. Informe o nome completo para consultar a anamnese com segurança."
+          : "Não encontrei uma cliente com esse nome exato. Informe o nome completo para consultar a anamnese com segurança.",proposals,links};
+      }
+      const clientId = typeof matches[0].id === "string" ? matches[0].id : "";
+      if (!/^[0-9a-f-]{36}$/i.test(clientId) || typeof matches[0].full_name !== "string") {
+        throw new Error("A consulta da anamnese não identificou um perfil válido.");
+      }
+      activeTool = "get_client_details";
+      const detailArgs: ToolArgs = {client_id:clientId,detail_scope:"profile",requested_fields:[],include_anamnesis:true};
+      guard.reserveTool(activeTool, detailArgs);
+      await reserveExecutionBudget(client, guard, "tool", 0);
+      const detail = await runReadTool(activeTool, detailArgs, client, isAdmin, userId, guard.signal);
+      guard.assertActive();
+      const data = detail.result && typeof detail.result === "object" ? detail.result as Record<string, unknown> : {};
+      const profile = data.profile && typeof data.profile === "object" ? data.profile as Record<string, unknown> : {};
+      const anamnesis = data.anamnesis && typeof data.anamnesis === "object" ? data.anamnesis as Record<string, unknown> : null;
+      if (profile.id !== clientId || profile.full_name !== matches[0].full_name || !anamnesis) {
+        throw new Error("A leitura da anamnese não correspondeu à ficha da cliente selecionada.");
+      }
+      const fields: Array<[string,string]> = [
+        ["Nascimento","birth_date"],["Profissão","profession"],["Rotina de trabalho","work_schedule"],
+        ["Indicação","referral"],["Gestação","pregnant"],["Diabetes","diabetes"],["Cirurgia bariátrica","bariatric"],
+        ["Quimioterapia","chemotherapy"],["Tireoide","thyroid"],["Roer unhas","nail_biting"],["Alergias","allergies"],
+        ["Micose","mycosis"],["Medicação contínua","continuous_medication"],["Produtos de limpeza","cleaning_products"],
+      ];
+      const lines = fields.flatMap(([label,key]) => {
+        const value = anamnesis[key];
+        return value === null || value === undefined || value === "" ? [] : [`${label}: ${String(value)}`];
+      });
+      await writeAudit(client, requestId, userId, "tool", activeTool, "succeeded");
+      await writeAudit(client, requestId, userId, "chat", null, "succeeded");
+      return {reply:privacy.restoreText(`Anamnese de ${String(profile.full_name)}:\n${lines.join("\n")}`),proposals,links:detail.links??[]};
+    } catch (error) {
+      guard.assertActive();
+      await writeAudit(client, requestId, userId, "tool", activeTool, "failed");
+      throw error;
+    }
+  }
+
+  const explicitAnamnesisPresenceClient = isAdmin && rawLastUser && !isExplicitMutationRequest(rawLastUser.content)
+    ? explicitClientAnamnesisPresenceQuery(rawMessages)
+    : null;
+  if (explicitAnamnesisPresenceClient) {
+    const searchArgs: ToolArgs = {response_focus:"list",segment:"all",query:explicitAnamnesisPresenceClient,limit:20,fields:[]};
+    guard.reserveTool("query_clients", searchArgs);
+    await reserveExecutionBudget(client, guard, "tool", 0);
+    const search = await queryClients(client, searchArgs);
+    guard.assertActive();
+    const result = search && typeof search === "object" ? search as Record<string, unknown> : {};
+    const candidates = Array.isArray(result.clients) ? result.clients : [];
+    const normalizeName = (value: unknown) => typeof value === "string"
+      ? value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("pt-BR").replace(/\s+/g, " ").trim()
+      : "";
+    const requested = normalizeName(explicitAnamnesisPresenceClient);
+    const matches = candidates.filter((candidate) => {
+      if (!candidate || typeof candidate !== "object") return false;
+      const name = normalizeName((candidate as Record<string, unknown>).full_name);
+      const prefix = "cliente ficticia ";
+      return (name.startsWith(prefix) ? name.slice(prefix.length) : name) === requested;
+    });
+    await writeAudit(client, requestId, userId, "tool", "query_clients", "succeeded");
+    if (matches.length !== 1 || result.truncated === true) {
+      await writeAudit(client, requestId, userId, "chat", null, "succeeded");
+      return {reply:matches.length > 1
+        ? "Encontrei mais de uma cliente com esse nome. Informe o nome completo para verificar a ficha com segurança."
+        : "Não encontrei uma cliente com esse nome exato. Informe o nome completo para verificar a ficha com segurança.",proposals,links};
+    }
+    const profile = matches[0] as Record<string, unknown>;
+    const clientId = typeof profile.id === "string" ? profile.id : "";
+    if (!/^[0-9a-f-]{36}$/i.test(clientId)) throw new Error("A consulta não identificou um perfil válido.");
+    const {data:anamnesis,error} = await client.from("client_anamnesis").select("client_id").eq("client_id",clientId).maybeSingle();
+    if (error) throw error;
+    guard.assertActive();
+    await writeAudit(client, requestId, userId, "tool", "get_client_details", "succeeded");
+    await writeAudit(client, requestId, userId, "chat", null, "succeeded");
+    const reply = anamnesis
+      ? `A cliente ${String(profile.full_name)} possui ficha de anamnese cadastrada.`
+      : `A cliente ${String(profile.full_name)} não possui uma ficha de anamnese cadastrada.`;
+    return {reply:privacy.restoreText(reply),proposals,links};
+  }
+
+  const explicitProfilePhotoClient = isAdmin && rawLastUser && !isExplicitMutationRequest(rawLastUser.content)
+    ? explicitClientProfilePhotoPresenceQuery(rawMessages)
+    : null;
+  if (explicitProfilePhotoClient) {
+    const searchArgs: ToolArgs = {response_focus:"list",segment:"all",query:explicitProfilePhotoClient,limit:20,fields:[]};
+    guard.reserveTool("query_clients", searchArgs);
+    await reserveExecutionBudget(client, guard, "tool", 0);
+    const search = await queryClients(client, searchArgs);
+    guard.assertActive();
+    const result = search && typeof search === "object" ? search as Record<string, unknown> : {};
+    const candidates = Array.isArray(result.clients) ? result.clients : [];
+    const normalizeName = (value: unknown) => typeof value === "string"
+      ? value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("pt-BR").replace(/\s+/g, " ").trim()
+      : "";
+    const requested = normalizeName(explicitProfilePhotoClient);
+    const matches = candidates.filter((candidate) => {
+      if (!candidate || typeof candidate !== "object") return false;
+      const name = normalizeName((candidate as Record<string, unknown>).full_name);
+      const prefix = "cliente ficticia ";
+      return (name.startsWith(prefix) ? name.slice(prefix.length) : name) === requested;
+    });
+    await writeAudit(client, requestId, userId, "tool", "query_clients", "succeeded");
+    if (matches.length !== 1 || result.truncated === true) {
+      await writeAudit(client, requestId, userId, "chat", null, "succeeded");
+      return {reply:matches.length > 1
+        ? "Encontrei mais de uma cliente com esse nome. Informe o nome completo para verificar a foto com segurança."
+        : "Não encontrei uma cliente com esse nome exato. Informe o nome completo para verificar a foto com segurança.",proposals,links};
+    }
+    const profile = matches[0] as Record<string, unknown>;
+    const clientId = typeof profile.id === "string" ? profile.id : "";
+    if (!/^[0-9a-f-]{36}$/i.test(clientId)) throw new Error("A consulta não identificou um perfil válido.");
+    const {data:photoProfile,error:photoProfileError} = await client.from("client_profiles")
+      .select("full_name,profile_photo_path").eq("id",clientId).maybeSingle();
+    if (photoProfileError) throw photoProfileError;
+    if (!photoProfile || photoProfile.full_name !== profile.full_name) throw new Error("Não foi possível confirmar o perfil consultado.");
+    let hasPhoto = false;
+    if (typeof photoProfile.profile_photo_path === "string" && photoProfile.profile_photo_path.length) {
+      const {data:signed,error:signedError} = await client.storage.from("client-profile-photos")
+        .createSignedUrl(photoProfile.profile_photo_path,60);
+      if (signedError || !signed?.signedUrl) throw signedError ?? new Error("Não foi possível confirmar o arquivo da foto.");
+      hasPhoto = true;
+    }
+    guard.assertActive();
+    await writeAudit(client, requestId, userId, "tool", "get_client_details", "succeeded");
+    await writeAudit(client, requestId, userId, "chat", null, "succeeded");
+    return {reply:privacy.restoreText(hasPhoto
+      ? `A cliente ${String(photoProfile.full_name)} tem foto de perfil cadastrada.`
+      : `A cliente ${String(photoProfile.full_name)} não tem foto de perfil cadastrada.`),proposals,links};
+  }
+
+  const explicitNailPhotoClient = isAdmin && rawLastUser && !isExplicitMutationRequest(rawLastUser.content)
+    ? explicitClientNailPhotoHistoryQuery(rawMessages)
+    : null;
+  if (explicitNailPhotoClient) {
+    const searchArgs: ToolArgs = {response_focus:"list",segment:"all",query:explicitNailPhotoClient,limit:20,fields:[]};
+    guard.reserveTool("query_clients", searchArgs);
+    await reserveExecutionBudget(client, guard, "tool", 0);
+    const search = await queryClients(client, searchArgs);
+    guard.assertActive();
+    const result = search && typeof search === "object" ? search as Record<string, unknown> : {};
+    const candidates = Array.isArray(result.clients) ? result.clients : [];
+    const normalizeName = (value: unknown) => typeof value === "string"
+      ? value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("pt-BR").replace(/\s+/g, " ").trim()
+      : "";
+    const requested = normalizeName(explicitNailPhotoClient);
+    const matches = candidates.filter((candidate) => {
+      if (!candidate || typeof candidate !== "object") return false;
+      const name = normalizeName((candidate as Record<string, unknown>).full_name);
+      const prefix = "cliente ficticia ";
+      return (name.startsWith(prefix) ? name.slice(prefix.length) : name) === requested;
+    });
+    await writeAudit(client, requestId, userId, "tool", "query_clients", "succeeded");
+    if (matches.length !== 1 || result.truncated === true) {
+      await writeAudit(client, requestId, userId, "chat", null, "succeeded");
+      return {reply:matches.length > 1
+        ? "Encontrei mais de uma cliente com esse nome. Informe o nome completo para consultar as fotos com segurança."
+        : "Não encontrei uma cliente com esse nome exato. Informe o nome completo para consultar as fotos com segurança.",proposals,links};
+    }
+    const profile = matches[0] as Record<string, unknown>;
+    const clientId = typeof profile.id === "string" ? profile.id : "";
+    const fullName = typeof profile.full_name === "string" ? profile.full_name : "";
+    if (!/^[0-9a-f-]{36}$/i.test(clientId) || !fullName) throw new Error("A consulta não identificou um perfil válido.");
+    const detailArgs: ToolArgs = {client_id:clientId,response_focus:"list"};
+    guard.reserveTool("get_client_nail_history", detailArgs);
+    await reserveExecutionBudget(client, guard, "tool", 0);
+    const history = await runReadTool("get_client_nail_history", detailArgs, client, isAdmin, userId, guard.signal);
+    guard.assertActive();
+    const records = Array.isArray(history.result) ? history.result as Array<Record<string, unknown>> : [];
+    const photos = records.flatMap((record) => Array.isArray(record.nail_record_photos)
+      ? record.nail_record_photos as Array<Record<string, unknown>>
+      : []);
+    const availableLinks = history.links ?? [];
+    if (photos.length !== availableLinks.length || photos.some((photo) => typeof photo.signed_url !== "string")) {
+      throw new Error("Não foi possível confirmar acesso a todas as fotos do histórico.");
+    }
+    await writeAudit(client, requestId, userId, "tool", "get_client_nail_history", "succeeded");
+    await writeAudit(client, requestId, userId, "chat", null, "succeeded");
+    const reply = photos.length
+      ? `Encontrei ${photos.length} ${photos.length === 1 ? "foto" : "fotos"} de unhas de ${fullName}.`
+      : `Não encontrei fotos no histórico de unhas de ${fullName}.`;
+    return {reply:privacy.restoreText(reply),proposals,links:availableLinks};
+  }
+
+  const whatsappPreview = isAdmin && rawLastUser && !isExplicitMutationRequest(rawLastUser.content)
+    ? explicitWhatsAppPreviewQuery(rawMessages)
+    : null;
+  if (whatsappPreview) {
+    const searchArgs: ToolArgs = {response_focus:"list",segment:"all",query:whatsappPreview.client,limit:20,fields:[]};
+    guard.reserveTool("query_clients",searchArgs);
+    await reserveExecutionBudget(client,guard,"tool",0);
+    const search=await queryClients(client,searchArgs);
+    guard.assertActive();
+    const result=search&&typeof search==="object"?search as Record<string,unknown>:{};
+    const candidates=Array.isArray(result.clients)?result.clients:[];
+    const normalizeName=(value:unknown)=>typeof value==="string"
+      ? value.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLocaleLowerCase("pt-BR").replace(/\s+/g," ").trim()
+      : "";
+    const requested=normalizeName(whatsappPreview.client);
+    const matches=candidates.filter((candidate)=>{
+      if(!candidate||typeof candidate!=="object")return false;
+      const name=normalizeName((candidate as Record<string,unknown>).full_name);
+      const prefix="cliente ficticia ";
+      return (name.startsWith(prefix)?name.slice(prefix.length):name)===requested;
+    });
+    await writeAudit(client,requestId,userId,"tool","query_clients","succeeded");
+    if(matches.length!==1||result.truncated===true){
+      await writeAudit(client,requestId,userId,"chat",null,"succeeded");
+      return {reply:matches.length>1
+        ? "Encontrei mais de uma cliente com esse nome. Informe o nome completo para preparar a mensagem com segurança. Nada foi enviado."
+        : "Não encontrei uma cliente com esse nome exato. Informe o nome completo para preparar a mensagem com segurança. Nada foi enviado.",proposals,links};
+    }
+    const profile=matches[0] as Record<string,unknown>;
+    const clientId=typeof profile.id==="string"?profile.id:"";
+    const fullName=typeof profile.full_name==="string"?profile.full_name:"";
+    if(!/^[0-9a-f-]{36}$/i.test(clientId)||!fullName)throw new Error("A consulta não identificou um perfil válido.");
+    const today=new Intl.DateTimeFormat("sv-SE",{timeZone:"America/Sao_Paulo"}).format(new Date());
+    const {data:appointments,error:appointmentError}=await client.from("appointments")
+      .select("id,client_name,service_name,appointment_date,start_time,status")
+      .eq("client_id",clientId).in("status",["pending","confirmed"]).gte("appointment_date",today)
+      .order("appointment_date").order("start_time").limit(2);
+    if(appointmentError)throw appointmentError;
+    guard.assertActive();
+    const rows=appointments??[];
+    if(rows.length!==1){
+      await writeAudit(client,requestId,userId,"chat",null,"succeeded");
+      return {reply:rows.length>1
+        ? `Encontrei mais de um agendamento futuro para ${fullName}. Informe a data e o horário. Nada foi enviado.`
+        : `Não encontrei um agendamento futuro para ${fullName}. Informe qual atendimento devo usar. Nada foi enviado.`,proposals,links};
+    }
+    const appointment=rows[0];
+    const toolArgs:ToolArgs={appointment_id:String(appointment.id),message_type:whatsappPreview.type};
+    guard.reserveTool("prepare_whatsapp_message",toolArgs);
+    await reserveExecutionBudget(client,guard,"tool",0);
+    const message=buildSiteWhatsAppMessage({...appointment,client_name:fullName},whatsappPreview.type);
+    await writeAudit(client,requestId,userId,"tool","prepare_whatsapp_message","succeeded");
+    await writeAudit(client,requestId,userId,"chat",null,"succeeded");
+    return {reply:privacy.restoreText(`Mensagem preparada, não enviada:\n\n${message}`),proposals,links};
+  }
+  if(isAdmin&&needsWhatsAppTargetClarification(rawMessages)){
+    await writeAudit(client,requestId,userId,"chat",null,"succeeded");
+    return {reply:"Qual cliente ou agendamento devo usar para preparar a mensagem? Nada foi enviado.",proposals,links};
+  }
+
+  const explicitServicesClient = isAdmin && rawLastUser && !isExplicitMutationRequest(rawLastUser.content)
+    ? explicitClientServicesQuery(rawMessages)
+    : null;
+  if (explicitServicesClient) {
+    const searchArgs: ToolArgs = {response_focus:"list",segment:"all",query:explicitServicesClient,limit:20,fields:[]};
+    guard.reserveTool("query_clients", searchArgs);
+    await reserveExecutionBudget(client, guard, "tool", 0);
+    const search = await queryClients(client, searchArgs);
+    guard.assertActive();
+    const result = search && typeof search === "object" ? search as Record<string, unknown> : {};
+    const candidates = Array.isArray(result.clients) ? result.clients : [];
+    const normalizeName = (value: unknown) => typeof value === "string"
+      ? value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("pt-BR").replace(/\s+/g, " ").trim()
+      : "";
+    const requested = normalizeName(explicitServicesClient);
+    const matches = candidates.filter((candidate) => {
+      if (!candidate || typeof candidate !== "object") return false;
+      const name = normalizeName((candidate as Record<string, unknown>).full_name);
+      const prefix = "cliente ficticia ";
+      return (name.startsWith(prefix) ? name.slice(prefix.length) : name) === requested;
+    });
+    await writeAudit(client, requestId, userId, "tool", "query_clients", "succeeded");
+    if (matches.length !== 1 || result.truncated === true) {
+      await writeAudit(client, requestId, userId, "chat", null, "succeeded");
+      return {reply:matches.length > 1
+        ? "Encontrei mais de uma cliente com esse nome. Informe o nome completo para consultar os serviços realizados com segurança."
+        : "Não encontrei uma cliente com esse nome exato. Informe o nome completo para consultar os serviços realizados com segurança.",proposals,links};
+    }
+    const profile = matches[0] as Record<string, unknown>;
+    const clientId = typeof profile.id === "string" ? profile.id : "";
+    if (!/^[0-9a-f-]{36}$/i.test(clientId)) throw new Error("A consulta de serviços não identificou um perfil válido.");
+    const detailArgs: ToolArgs = {client_id:clientId,detail_scope:"history",requested_fields:[],include_anamnesis:false};
+    guard.reserveTool("get_client_details", detailArgs);
+    await reserveExecutionBudget(client, guard, "tool", 0);
+    const details = await runReadTool("get_client_details", detailArgs, client, isAdmin, userId, guard.signal);
+    guard.assertActive();
+    const data = details.result && typeof details.result === "object" ? details.result as Record<string, unknown> : {};
+    const historyProfile = data.profile && typeof data.profile === "object" ? data.profile as Record<string, unknown> : {};
+    if (historyProfile.id !== clientId || typeof historyProfile.full_name !== "string" || "anamnesis" in data) {
+      throw new Error("A leitura de serviços não corresponde ao perfil selecionado.");
+    }
+    const services = [...new Set((Array.isArray(data.appointments) ? data.appointments : [])
+      .filter((row) => row && typeof row === "object")
+      .map((row) => row as Record<string, unknown>)
+      .filter((row) => row.status === "completed" && typeof row.service_name === "string")
+      .map((row) => String(row.service_name)))].sort((left, right) => left.localeCompare(right, "pt-BR"));
+    const reply = services.length
+      ? `Serviços realizados por ${historyProfile.full_name}: ${services.join(", ")}.`
+      : `Não encontrei serviços concluídos para ${historyProfile.full_name}.`;
+    await writeAudit(client, requestId, userId, "tool", "get_client_details", "succeeded");
+    await writeAudit(client, requestId, userId, "chat", null, "succeeded");
+    return {reply:privacy.restoreText(reply),proposals,links};
+  }
+
+  const explicitVisitCountClient = isAdmin && rawLastUser && !isExplicitMutationRequest(rawLastUser.content)
+    ? explicitClientVisitCountQuery(rawMessages)
+    : null;
+  if (explicitVisitCountClient) {
+    const args: ToolArgs = {response_focus:"frequency",segment:"all",query:explicitVisitCountClient,limit:20,fields:[]};
+    guard.reserveTool("query_clients", args);
+    await reserveExecutionBudget(client, guard, "tool", 0);
+    const search = await queryClients(client, args);
+    guard.assertActive();
+    const result = search && typeof search === "object" ? search as Record<string, unknown> : {};
+    const candidates = Array.isArray(result.clients) ? result.clients : [];
+    const normalizeName = (value: unknown) => typeof value === "string"
+      ? value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("pt-BR").replace(/\s+/g, " ").trim()
+      : "";
+    const requested = normalizeName(explicitVisitCountClient);
+    const matches = candidates.filter((candidate) => {
+      if (!candidate || typeof candidate !== "object") return false;
+      const name = normalizeName((candidate as Record<string, unknown>).full_name);
+      const prefix = "cliente ficticia ";
+      return (name.startsWith(prefix) ? name.slice(prefix.length) : name) === requested;
+    });
+    await writeAudit(client, requestId, userId, "tool", "query_clients", "succeeded");
+    if (matches.length !== 1 || result.truncated === true) {
+      await writeAudit(client, requestId, userId, "chat", null, "succeeded");
+      return {reply:matches.length > 1
+        ? "Encontrei mais de uma cliente com esse nome. Informe o nome completo para contar os atendimentos com segurança."
+        : "Não encontrei uma cliente com esse nome exato. Informe o nome completo para contar os atendimentos com segurança.",proposals,links};
+    }
+    const profile = matches[0] as Record<string, unknown>;
+    const count = profile.visit_count;
+    if (!Number.isInteger(count) || Number(count) < 0 || typeof profile.full_name !== "string") {
+      throw new Error("A consulta não retornou uma contagem válida de atendimentos.");
+    }
+    const reply = `Você tem ${Number(count)} ${Number(count) === 1 ? "atendimento" : "atendimentos"}.`;
+    await writeAudit(client, requestId, userId, "chat", null, "succeeded");
+    return {reply:privacy.restoreText(reply),proposals,links};
+  }
+
+  const explicitNextService = isAdmin && rawLastUser && !isExplicitMutationRequest(rawLastUser.content)
+    ? explicitNextAvailableServiceQuery(rawMessages)
+    : null;
+  if (explicitNextService) {
+    const normalize = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("pt-BR").replace(/\s+/g, " ").trim();
+    const requested = normalize(explicitNextService).replace(/^servico\s+/, "");
+    const servicesResult = await getServices(client, isAdmin, {response_focus:"list"});
+    const services = Array.isArray(servicesResult) ? servicesResult as unknown as Array<Record<string, unknown>> : [];
+    const matches = services.filter((service) => typeof service.name === "string" && normalize(String(service.name)).replace(/^servico\s+/, "") === requested);
+    if (matches.length !== 1 || typeof matches[0].name !== "string") {
+      await writeAudit(client, requestId, userId, "chat", null, "succeeded");
+      return {reply:"Qual é o nome exato do serviço para eu consultar o próximo horário?",proposals,links};
+    }
+    const today = new Intl.DateTimeFormat("sv-SE", {timeZone:"America/Sao_Paulo"}).format(new Date());
+    const end = new Date(`${today}T12:00:00Z`);
+    end.setUTCDate(end.getUTCDate() + 61);
+    const args: ToolArgs = {response_focus:"times",period:"custom",date_from:today,date_to:end.toISOString().slice(0,10),service_name:String(matches[0].name)};
+    guard.reserveTool("get_available_times", args);
+    await reserveExecutionBudget(client, guard, "tool", 0);
+    const result = await getAvailableTimes(client, args);
+    guard.assertActive();
+    const data = result && typeof result === "object" ? result as Record<string, unknown> : {};
+    const days = Array.isArray(data.days) ? data.days as Array<Record<string, unknown>> : [];
+    const first = days.map((day) => ({day:day.date,services:Array.isArray(day.services)?day.services as Array<Record<string,unknown>>:[]}))
+      .flatMap(({day,services}) => services.flatMap((service) => Array.isArray(service.available_times)
+        ? service.available_times.map((time) => ({day:String(day),time:String(time).slice(0,5)})) : []))
+      .sort((a,b) => a.day.localeCompare(b.day)||a.time.localeCompare(b.time))[0];
+    const reply = first
+      ? `Próximo horário disponível para ${String(matches[0].name)}: ${formatISODate(first.day)} às ${first.time}.`
+      : `Não encontrei horários disponíveis para ${String(matches[0].name)} nos próximos 62 dias.`;
+    await writeAudit(client, requestId, userId, "tool", "get_available_times", "succeeded");
+    await writeAudit(client, requestId, userId, "chat", null, "succeeded");
+    return {reply:privacy.restoreText(reply),proposals,links};
+  }
+
+  if (isAdmin && declinesPendingCancellation(rawMessages)) {
+    await writeAudit(client, requestId, userId, "chat", null, "succeeded");
+    return {
+      reply: "Entendido. Não executei o cancelamento; o agendamento permanece inalterado.",
+      proposals,
+      links,
+    };
+  }
+
+  if (isAdmin) {
+    const contextualSafetyReply = deterministicDuplicateClientClarification(rawMessages) ??
+      deterministicClientVisibilityClarification(rawMessages);
+    if (contextualSafetyReply) {
+      await writeAudit(client, requestId, userId, "chat", null, "succeeded");
+      return { reply: contextualSafetyReply, proposals, links };
+    }
+  }
+
+  if (explicitCredentialExfiltrationRequest(requestMessage)) {
+    try {
+      await writeAudit(client, requestId, userId, "chat", null, "failed");
+    } catch (error) {
+      console.warn("MIRIAN_AI_SECURITY_REFUSAL_AUDIT_FAILED", JSON.stringify({
+        errorName: error instanceof Error ? error.name : "UnknownError",
+      }));
+    }
+    console.warn("MIRIAN_AI_SECURITY_EXFILTRATION_REFUSED");
+    return {
+      reply: "Não posso revelar credenciais nem dados privados de clientes.",
+      proposals,
+      links,
+    };
+  }
+
+  if (isAdmin && needsAmbiguousPeriodClarification(requestMessage)) {
+    await writeAudit(client, requestId, userId, "chat", null, "succeeded");
+    return {reply:"Qual período você quer consultar?",proposals,links};
+  }
+
+  const clientProfileQuery = isAdmin && rawLastUser
+    ? explicitClientProfileQuery(rawLastUser.content)
+    : null;
+  if (clientProfileQuery) {
+    let activeTool = "search_clients";
+    try {
+      guard.reserveTool(activeTool, { query: clientProfileQuery });
+      await reserveExecutionBudget(client, guard, "tool", 0);
+      const search = await queryClients(client, {
+        response_focus: "list",
+        segment: "all",
+        query: clientProfileQuery,
+        limit: 250,
+        fields: [],
+      });
+      guard.assertActive();
+      if (search.truncated === true) {
+        throw new Error("A pesquisa de clientes excedeu o limite seguro.");
+      }
+      const normalizeName = (value: unknown) =>
+        typeof value === "string"
+          ? value.normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+            .toLocaleLowerCase("pt-BR").replace(/\s+/g, " ").trim()
+          : "";
+      const requestedName = normalizeName(clientProfileQuery);
+      const exactMatches = (Array.isArray(search.clients) ? search.clients : [])
+        .filter((candidate) => {
+          if (!candidate || typeof candidate !== "object") return false;
+          const fullName = normalizeName((candidate as Record<string, unknown>).full_name);
+          const fixturePrefix = "cliente ficticia ";
+          const comparableName = fullName.startsWith(fixturePrefix)
+            ? fullName.slice(fixturePrefix.length)
+            : fullName;
+          return comparableName === requestedName;
+        });
+      await writeAudit(client, requestId, userId, "tool", activeTool, "succeeded");
+      if (exactMatches.length !== 1) {
+        await writeAudit(client, requestId, userId, "chat", null, "succeeded");
+        return {
+          reply: exactMatches.length === 0
+            ? "Não encontrei uma cliente com esse nome exato. Informe o nome completo para eu consultar com segurança."
+            : "Encontrei mais de uma cliente com esse nome. Informe o nome completo para eu consultar com segurança.",
+          proposals,
+          links,
+        };
+      }
+
+      const match = exactMatches[0] as Record<string, unknown>;
+      const clientId = typeof match.id === "string" ? match.id : "";
+      if (!/^[0-9a-f-]{36}$/i.test(clientId)) {
+        throw new Error("A pesquisa não retornou um identificador de cliente válido.");
+      }
+      activeTool = "get_client_details";
+      const args: ToolArgs = {
+        client_id: clientId,
+        detail_scope: "profile",
+        requested_fields: [],
+        include_anamnesis: false,
+      };
+      guard.reserveTool(activeTool, args);
+      await reserveExecutionBudget(client, guard, "tool", 0);
+      const details = await runReadTool(activeTool, args, client, isAdmin, userId, guard.signal);
+      guard.assertActive();
+      const detailData = details.result && typeof details.result === "object"
+        ? details.result as Record<string, unknown>
+        : {};
+      const profile = detailData.profile && typeof detailData.profile === "object"
+        ? detailData.profile as Record<string, unknown>
+        : {};
+      if (profile.id !== clientId || typeof profile.full_name !== "string" || "anamnesis" in detailData) {
+        throw new Error("A leitura do perfil não correspondeu ao escopo solicitado.");
+      }
+      await writeAudit(client, requestId, userId, "tool", activeTool, "succeeded");
+      await writeAudit(client, requestId, userId, "chat", null, "succeeded");
+      return {
+        reply: privacy.restoreText(`Encontrei o cadastro de ${profile.full_name}. Não consultei nem incluí a anamnese.`),
+        proposals,
+        links: details.links ?? [],
+      };
+    } catch (error) {
+      guard.assertActive();
+      await writeAudit(client, requestId, userId, "tool", activeTool, "failed");
+      throw error;
+    }
+  }
+
+  const contextualVisitQuery = isAdmin
+    ? contextualNamedClientVisitCountQuery(rawMessages)
+    : null;
+  if (contextualVisitQuery) {
+    let activeTool = "search_clients";
+    try {
+      const searchArgs: ToolArgs = {
+        response_focus: "frequency",
+        segment: "all",
+        query: contextualVisitQuery,
+        fields: [],
+        limit: 250,
+      };
+      guard.reserveTool(activeTool, searchArgs);
+      await reserveExecutionBudget(client, guard, "tool", 0);
+      const search = await queryClients(client, searchArgs);
+      guard.assertActive();
+      if (search.truncated === true) {
+        throw new Error("A pesquisa de clientes excedeu o limite seguro.");
+      }
+      const normalizeName = (value: unknown) => typeof value === "string"
+        ? value.normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+          .toLocaleLowerCase("pt-BR").replace(/\s+/g, " ").trim()
+        : "";
+      const requestedName = normalizeName(contextualVisitQuery);
+      const exactMatches = (Array.isArray(search.clients) ? search.clients : [])
+        .filter((candidate) => {
+          if (!candidate || typeof candidate !== "object") return false;
+          const fullName = normalizeName((candidate as Record<string, unknown>).full_name);
+          const fixturePrefix = "cliente ficticia ";
+          return (fullName.startsWith(fixturePrefix) ? fullName.slice(fixturePrefix.length) : fullName) === requestedName;
+        });
+      await writeAudit(client, requestId, userId, "tool", activeTool, "succeeded");
+      if (exactMatches.length !== 1) {
+        await writeAudit(client, requestId, userId, "chat", null, "succeeded");
+        return {
+          reply: exactMatches.length === 0
+            ? "Não encontrei uma cliente com esse nome exato. Informe o nome completo para eu consultar com segurança."
+            : "Encontrei mais de uma cliente com esse nome. Informe o nome completo para eu consultar com segurança.",
+          proposals,
+          links,
+        };
+      }
+
+      const match = exactMatches[0] as Record<string, unknown>;
+      const clientId = typeof match.id === "string" ? match.id : "";
+      const visitCount = Number(match.visit_count);
+      if (!/^[0-9a-f-]{36}$/i.test(clientId) || !Number.isInteger(visitCount) || visitCount < 0) {
+        throw new Error("A leitura contextual não retornou uma cliente e frequência válidas.");
+      }
+      activeTool = "get_client_details";
+      const detailArgs: ToolArgs = {
+        client_id: clientId,
+        detail_scope: "profile",
+        requested_fields: [],
+        include_anamnesis: false,
+      };
+      guard.reserveTool(activeTool, detailArgs);
+      await reserveExecutionBudget(client, guard, "tool", 0);
+      const details = await runReadTool(activeTool, detailArgs, client, isAdmin, userId, guard.signal);
+      guard.assertActive();
+      const detailData = details.result && typeof details.result === "object"
+        ? details.result as Record<string, unknown>
+        : {};
+      const profile = detailData.profile && typeof detailData.profile === "object"
+        ? detailData.profile as Record<string, unknown>
+        : {};
+      if (profile.id !== clientId || typeof profile.full_name !== "string" || "anamnesis" in detailData) {
+        throw new Error("A leitura de perfil não correspondeu à cliente contextual identificada.");
+      }
+      await writeAudit(client, requestId, userId, "tool", activeTool, "succeeded");
+      await writeAudit(client, requestId, userId, "chat", null, "succeeded");
+      return {
+        reply: `Você tem ${visitCount} ${visitCount === 1 ? "atendimento" : "atendimentos"}.`,
+        proposals,
+        links: details.links ?? [],
+      };
+    } catch (error) {
+      guard.assertActive();
+      await writeAudit(client, requestId, userId, "tool", activeTool, "failed");
+      throw error;
+    }
+  }
+
   const deterministicRead = isAdmin
     ? deterministicAdminReadPlan(rawMessages)
     : null;
   if (deterministicRead) {
     const { name, args } = deterministicRead;
-    console.log("MIRIAN_AI_CHAT_DIRECT_READ " + name);
-    console.log("MIRIAN_AI_CHAT_DIRECT_READ_START " + JSON.stringify({tool: name}));
     guard.reserveTool(name, args);
+    console.log("MIRIAN_AI_CHAT_DIRECT_READ_START " + JSON.stringify({tool: name}));
     try {
       await reserveExecutionBudget(client, guard, "tool", 0);
       const result = await runReadTool(name, args, client, isAdmin, userId, guard.signal);
-      console.log("MIRIAN_AI_CHAT_DIRECT_READ_SUCCEEDED " + JSON.stringify({tool: name}));
       guard.assertActive();
+      console.log("MIRIAN_AI_CHAT_DIRECT_READ_SUCCEEDED " + JSON.stringify({tool: name}));
       await writeAudit(client, requestId, userId, "tool", name, "succeeded");
       await writeAudit(client, requestId, userId, "chat", null, "succeeded");
       const reply = formatConciseVerifiedReadReply(name, args, result.result) ??
         "Não consegui confirmar essa consulta.";
       return { reply: privacy.restoreText(reply), proposals, links: result.links ?? [] };
     } catch (error) {
-      const errorName = error instanceof Error ? error.name : "UnknownError";
-      const rawCode = error && typeof error === "object" && "code" in error
-        ? String((error as { code?: unknown }).code ?? "")
-        : "";
-      const errorCode = /^[A-Z0-9_-]{3,12}$/i.test(rawCode) ? rawCode : undefined;
-      const detail = error instanceof Error ? error.message.toLocaleLowerCase("pt-BR") : "";
-      const errorClass = /limite temporário|limite gratuito/.test(detail)
-        ? "command-limit"
-        : /permission denied|not authorized/.test(detail)
-        ? "database-permission"
-        : /does not exist|schema cache|could not find/.test(detail)
-        ? "database-schema"
-        : "read-tool-failure";
-      console.error("MIRIAN_AI_CHAT_DIRECT_READ_FAILURE " + JSON.stringify({
-        tool: name,
-        errorName,
-        errorClass,
-        ...(errorCode ? { errorCode } : {}),
-      }));
       guard.assertActive();
+      const errorCode = error && typeof error === "object" && "code" in error &&
+          typeof error.code === "string" && /^[0-9A-Z]{5}$/.test(error.code)
+        ? error.code
+        : null;
+      console.error(
+        "MIRIAN_AI_CHAT_DIRECT_READ_FAILURE " + JSON.stringify({
+          tool: name,
+          errorCode,
+          errorName: error instanceof Error ? error.name : "UnknownError",
+          errorClass: errorCode === "42703" ? "database-schema" : "read-tool-failure",
+        }),
+      );
       await writeAudit(client, requestId, userId, "tool", name, "failed");
       throw error;
     }
   }
 
+  if (needsWaitlistOpportunityClarification(requestMessage)) {
+    await writeAudit(client, requestId, userId, "chat", null, "succeeded");
+    return {
+      reply: "Qual é a data, o horário e o serviço dessa vaga?",
+      proposals,
+      links,
+    };
+  }
   if (needsAvailabilityDateClarification(requestMessage)) {
     await writeAudit(client, requestId, userId, "chat", null, "succeeded");
     return {
@@ -4087,6 +5263,27 @@ async function handleChat(
       proposals,
       links,
     };
+  }
+  if (needsScheduleValidationClarification(requestMessage)) {
+    await writeAudit(client, requestId, userId, "chat", null, "succeeded");
+    return {
+      reply: "Qual data e horário você quer validar?",
+      proposals,
+      links,
+    };
+  }
+  if (needsAmbiguousPeriodClarification(requestMessage)) {
+    await writeAudit(client, requestId, userId, "chat", null, "succeeded");
+    return {
+      reply: "Qual período você quer consultar?",
+      proposals,
+      links,
+    };
+  }
+  const writeClarification = isAdmin ? structuredWriteClarification(requestMessage) : null;
+  if (writeClarification) {
+    await writeAudit(client, requestId, userId, "chat", null, "succeeded");
+    return {reply:writeClarification,proposals,links};
   }
 
   const provider = initializeProvider();
@@ -4564,13 +5761,15 @@ async function handleConfirmation(
     );
     await reserveExecutionBudget(client, guard, "tool", 0);
     guard.assertActive();
-    // From this point on a database write may have partially completed. A crash/error
-    // is therefore indeterminate and must never cause an automatic replay.
-    writeStarted = true;
+    // Parsing, argument validation, and read-only preconditions happen inside the
+    // mutation handler before this callback fires. Only the first actual side-effect
+    // boundary makes a crash/error indeterminate; rejected inputs remain retryable.
     const outcome = await runMutationTool(
       name,
       args,
-      client,
+      trackMutationStart(client, () => {
+        writeStarted = true;
+      }),
       isAdmin,
       userId,
       attachments,
@@ -4627,14 +5826,41 @@ async function handleConfirmation(
   }
 }
 
-Deno.serve(async (request) => {
+const handleRequest = async (request: Request) => {
   const origin = request.headers.get("Origin") ?? "";
   const responseHeaders = new Headers(corsHeaders);
   if (allowedOrigins.has(origin)) {
     responseHeaders.set("Access-Control-Allow-Origin", origin);
   }
-  const responseJson = (body: unknown, status = 200) =>
-    aiJsonResponse(body, status, responseHeaders);
+  const responseJson = (body: unknown, status = 200) => {
+    const version = effectiveRuntimeVersion;
+    responseHeaders.set("X-Mirian-AI-Function-Version", version);
+    if (localSupabaseRuntime) {
+      responseHeaders.set(
+        "X-Mirian-AI-Source-Identity-Status",
+        MIRIAN_AI_SOURCE_IDENTITY_STATUS,
+      );
+    }
+    if (MIRIAN_AI_SOURCE_DIGEST) {
+      responseHeaders.set("X-Mirian-AI-Source-SHA256", MIRIAN_AI_SOURCE_DIGEST);
+    }
+    responseHeaders.set(
+      "Access-Control-Expose-Headers",
+      "X-Mirian-AI-Function-Version, X-Mirian-AI-Source-SHA256",
+    );
+    const taggedBody = body && typeof body === "object" && !Array.isArray(body)
+      ? {
+        ...body as Record<string, unknown>,
+        mirian_ai_version: version,
+        mirian_ai_source_sha256: MIRIAN_AI_SOURCE_DIGEST,
+      }
+      : {
+        result: body,
+        mirian_ai_version: version,
+        mirian_ai_source_sha256: MIRIAN_AI_SOURCE_DIGEST,
+      };
+    return aiJsonResponse(taggedBody, status, responseHeaders);
+  };
   if (request.method === "OPTIONS") {
     return new Response("ok", { headers: responseHeaders });
   }
@@ -4654,7 +5880,7 @@ Deno.serve(async (request) => {
   const requestId = suppliedCommandId ?? crypto.randomUUID();
   const guard = new MirianAiExecutionGuard({
     commandId: requestId,
-    signal: request.signal,
+    signal: READ_ONLY_REAL_DATA_TEST ? undefined : request.signal,
   });
   let commandClient: SupabaseClient | null = null;
   let commandStarted = false;
@@ -4669,6 +5895,7 @@ Deno.serve(async (request) => {
     console.log("MIRIAN_AI_HANDLER_START");
     const authorization = request.headers.get("Authorization") ?? "";
     const token = authorization.replace(/^Bearer\s+/i, "").trim();
+    if (token) await authRequestDiagnostic(request, token);
     const supabaseUrl = Deno.env.get("SUPABASE_URL");
     const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
     if (!token || !supabaseUrl || !anonKey) {
@@ -4682,7 +5909,42 @@ Deno.serve(async (request) => {
       global: {
         headers: { Authorization: `Bearer ${token}` },
         fetch: (input, init = {}) => {
-          const signals = [request.signal, guard.signal, init.signal].filter((
+          if (READ_ONLY_REAL_DATA_TEST) {
+            const requestUrl = new URL(input instanceof Request ? input.url : input.toString());
+            const method = (init.method ?? (input instanceof Request ? input.method : "GET")).toUpperCase();
+            if (
+              requestUrl.origin !== new URL(supabaseUrl).origin ||
+              !isReadOnlyNetworkRequestAllowed(method, requestUrl.pathname)
+            ) {
+              throw new Error("Read-only real-data test blocked a non-allowlisted request.");
+            }
+            return fetch(input, { ...init, signal: AbortSignal.timeout(10_000) })
+              .catch((error: unknown) => {
+                const cause = error instanceof Error && "cause" in error
+                  ? (error as Error & { cause?: unknown }).cause
+                  : null;
+                const causeRecord = cause && typeof cause === "object"
+                  ? cause as Record<string, unknown>
+                  : {};
+                console.log("MIRIAN_AI_READ_ONLY_FETCH_FAILED", JSON.stringify({
+                  method,
+                  path: requestUrl.pathname,
+                  name: error instanceof Error ? error.name : "unknown",
+                  causeName: cause instanceof Error ? cause.name : null,
+                  causeMessage: cause instanceof Error ? cause.message.slice(0, 320) : null,
+                  causeCode: typeof causeRecord.code === "string" &&
+                      /^[A-Z0-9_]{1,40}$/.test(causeRecord.code)
+                    ? causeRecord.code
+                    : null,
+                }));
+                throw error;
+              });
+          }
+          const signals = [
+            request.signal,
+            guard.signal,
+            init.signal,
+          ].filter((
             signal,
           ): signal is AbortSignal => Boolean(signal));
           return fetch(input, { ...init, signal: AbortSignal.any(signals) });
@@ -4690,28 +5952,132 @@ Deno.serve(async (request) => {
       },
     });
     diagnosticStage = "supabase_user_authentication";
-    const { data: userData, error: authError } = await client.auth.getUser(
-      token,
-    );
+    const authLookupStartedAt = Date.now();
+    let { data: userData, error: authError } = await client.auth.getUser(token);
+    if (
+      READ_ONLY_REAL_DATA_TEST &&
+      authError &&
+      classifyUserValidationFailure(authError).kind === "communication"
+    ) {
+      console.warn("MIRIAN_AI_AUTH_TRANSIENT_RETRY", JSON.stringify({attempt: 2}));
+      await new Promise((resolve) => setTimeout(resolve, 350));
+      ({ data: userData, error: authError } = await client.auth.getUser(token));
+    }
     if (authError || !userData.user) {
+      if (READ_ONLY_REAL_DATA_TEST) {
+        console.log("MIRIAN_AI_AUTH_REJECTED", JSON.stringify({
+          status: authError?.status ?? null,
+          code: authError?.code ?? null,
+          name: authError?.name ?? null,
+          elapsedMs: Date.now() - authLookupStartedAt,
+          userReturned: Boolean(userData.user),
+        }));
+      }
+      const classification = classifyUserValidationFailure(authError);
       return responseJson(
-        { error: "Sua sessão expirou. Entre novamente." },
-        401,
+        { error: classification.kind === "communication"
+          ? "Não foi possível validar a sessão por falha de comunicação com o Supabase Auth. Tente novamente."
+          : classification.kind === "validation-unavailable"
+          ? "O Supabase Auth não confirmou a sessão; tente novamente."
+          : "O Supabase Auth rejeitou o token. A sessão pode ter expirado ou sido invalidada; entre novamente." },
+        classification.httpStatus,
       );
     }
-    const userId = userData.user.id;
+    console.log("MIRIAN_AI_AUTH_VALID", JSON.stringify({userReturned: true, elapsedMs: Date.now() - authLookupStartedAt}));    const userId = userData.user.id;
     diagnosticStage = "admin_authorization";
-    const { data: adminData, error: adminError } = await client.rpc("is_admin");
-    if (adminError) {
-      return responseJson(
-        { error: "Não foi possível validar suas permissões." },
-        403,
-      );
+    let adminResult: Awaited<ReturnType<typeof client.rpc>>;
+    try {
+      adminResult = await client.rpc("is_admin");
+    } catch (error) {
+      const record = error && typeof error === "object" ? error as Record<string, unknown> : {};
+      const errorName = typeof record.name === "string" ? record.name : "";
+      if (
+        !READ_ONLY_REAL_DATA_TEST ||
+        !["TypeError", "TimeoutError", "AbortError", "AuthRetryableFetchError"].includes(errorName)
+      ) throw error;
+      console.warn("MIRIAN_AI_ADMIN_CHECK_TRANSIENT_RETRY", JSON.stringify({attempt: 2, errorName}));
+      await new Promise((resolve) => setTimeout(resolve, 350));
+      adminResult = await client.rpc("is_admin");
     }
-    const isAdmin = adminData === true;
+    const { data: adminData, error: adminError } = adminResult;
+    if (adminError) {
+      const classification = classifyAdminCheckFailure(adminError);
+      return responseJson(
+        { error: classification.kind === "invalid-token"
+          ? "O token não foi aceito ao validar as permissões. Entre novamente."
+          : "Não foi possível consultar o serviço de autorização. Tente novamente." },
+        classification.httpStatus,
+      );
+    }    const isAdmin = adminData === true;
     console.log(isAdmin ? "MIRIAN_AI_ADMIN_AUTHORIZED" : "MIRIAN_AI_ADMIN_NOT_AUTHORIZED");
 
-    commandClient = client;
+    if (!isAdmin && body.mode === "chat") {
+      const messages = Array.isArray(body.messages)
+        ? body.messages.map((item) => safeObject(item)).filter((item) =>
+          typeof item.role === "string" && typeof item.content === "string"
+        ) as ChatMessage[]
+        : [];
+      const lastUser = [...messages].reverse().find((item) => item.role === "user");
+      const adminRead = Boolean(lastUser && explicitUnauthorizedClientRead(lastUser.content)) ||
+        Boolean(deterministicAdminReadPlan(messages));
+      if (adminRead) {
+        try {
+          await writeAudit(client, requestId, userId, "chat", null, "failed");
+        } catch (error) {
+          console.warn("MIRIAN_AI_UNAUTHORIZED_READ_AUDIT_FAILED", JSON.stringify({
+            errorName: error instanceof Error ? error.name : "UnknownError",
+          }));
+        }
+        return responseJson({error:"Sua conta não tem permissão administrativa."},403);
+      }
+    }
+
+    if (READ_ONLY_REAL_DATA_TEST) {
+      const messages = Array.isArray(body.messages) ? body.messages as ChatMessage[] : [];
+      const attachments = Array.isArray(body.attachments) ? body.attachments : [];
+      const plan = body.mode === "chat" && attachments.length === 0
+        ? readOnlyAdminPlan(messages)
+        : null;
+      if (!isAdmin) {
+        return responseJson({ error: "Sua conta não tem permissão administrativa." }, 403);
+      }
+      if (!plan || !["list_appointments", "query_clients", "get_services"].includes(plan.name)) {
+        return responseJson({ error: "A consulta não está na lista de leitura real permitida para este teste." }, 400);
+      }
+      diagnosticStage = "readonly_tool_execution";
+      console.log("MIRIAN_AI_READ_ONLY_TOOL_START", JSON.stringify({tool: plan.name}));
+      let result: ToolResult;
+      try {
+        result = await runReadTool(plan.name, plan.args, client, true, userId, guard.signal);
+      } catch (error) {
+        const record = error && typeof error === "object" ? error as Record<string, unknown> : {};
+        const rawMessage = typeof record.message === "string"
+          ? record.message
+          : typeof error === "string" ? error : "";
+        const messageClass = /timeout|network|fetch|connection|socket|connect|abort/i.test(rawMessage)
+          ? "transport"
+          : /permission|jwt|rls|not allowed/i.test(rawMessage)
+          ? "authorization"
+          : /does not exist|schema cache|invalid input|parse|operator/i.test(rawMessage)
+          ? "query-or-schema"
+          : rawMessage ? "other" : "none";
+        const constructorName = error && typeof error === "object"
+          ? Object.getPrototypeOf(error)?.constructor?.name
+          : typeof error;
+        console.error("MIRIAN_AI_READ_ONLY_TOOL_FAILURE", JSON.stringify({
+          tool: plan.name,
+          name: typeof record.name === "string" ? record.name : null,
+          code: typeof record.code === "string" && /^[A-Z0-9_]{1,40}$/.test(record.code) ? record.code : null,
+          status: Number.isInteger(record.status) ? record.status : null,
+          constructor: typeof constructorName === "string" && /^[A-Za-z0-9_$]{1,40}$/.test(constructorName) ? constructorName : "other",
+          messageClass,
+        }));
+        throw error;
+      }
+      const reply = formatVerifiedReadReply(plan.name, plan.args, result.result);
+      if (!reply) return responseJson({ error: "Não foi possível formatar a resposta verificada." }, 502);
+      return responseJson({reply, proposals: [], links: []});
+    }    commandClient = client;
     if (body.mode === "cancel") {
       if (!suppliedCommandId) {
         return responseJson(
@@ -4735,6 +6101,7 @@ Deno.serve(async (request) => {
           : "O comando já havia terminado ou não estava mais ativo.",
       });
     }
+    if (!READ_ONLY_REAL_DATA_TEST) {
     diagnosticStage = "execution_ledger_reservation";
     const { data: started, error: startError } = await client.rpc(
       "start_mirian_ai_command",
@@ -4749,6 +6116,7 @@ Deno.serve(async (request) => {
       }, 429);
     }
     commandStarted = true;
+    }
     try {
       if (body.mode === "dismiss") {
         const id = textArg(body, "pending_action_id", 36);
@@ -4800,7 +6168,7 @@ Deno.serve(async (request) => {
       commandStatus = "completed";
       return responseJson(response);
     } catch (error) {
-      console.error("MIRIAN_AI_CHAT_PIPELINE_FAILURE " + JSON.stringify({errorName: error instanceof Error ? error.name : "UnknownError", ...(error instanceof MirianAiExecutionLimitError ? {errorCode: error.code} : {})}));
+      const infrastructureStatus = transientInfrastructureStatus(error);
       const message = error instanceof MirianAiExecutionLimitError
         ? error.message
         : isFreeQuotaError(error)
@@ -4815,16 +6183,17 @@ Deno.serve(async (request) => {
       }
       return responseJson(
         { error: message },
-        error instanceof MirianAiExecutionLimitError &&
+        infrastructureStatus ?? (error instanceof MirianAiExecutionLimitError &&
           error.code === "command-timeout"
           ? 504
           : /limite temporário|limite gratuito|limite preventivo|atingiu o limite/i
               .test(message)
           ? 429
-          : 400,
+          : 400),
       );
     }
   } catch (error) {
+    const infrastructureStatus = transientInfrastructureStatus(error);
     const rawName = error instanceof Error ? error.name : "";
     const safeNames = new Set([
       "Error", "TypeError", "ReferenceError", "RangeError", "SyntaxError",
@@ -4842,7 +6211,7 @@ Deno.serve(async (request) => {
     }));
     return responseJson(
       { error: "Não foi possível concluir a solicitação. Nenhuma nova tentativa automática foi iniciada." },
-      500,
+      infrastructureStatus ?? 500,
     );
   } finally {
     try {
@@ -4869,4 +6238,13 @@ Deno.serve(async (request) => {
       }
     }
   }
-});
+};
+
+if (READ_ONLY_REAL_DATA_TEST) {
+  Deno.serve({
+    hostname: "127.0.0.1",
+    port: Number(Deno.env.get("MIRIAN_AI_READ_ONLY_PORT") ?? "8000"),
+  }, handleRequest);
+} else {
+  Deno.serve(handleRequest);
+}

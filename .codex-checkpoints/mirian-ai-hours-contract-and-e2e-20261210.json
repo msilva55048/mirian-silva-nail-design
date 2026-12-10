@@ -1,0 +1,56 @@
+{
+  "recordedAt": "2026-12-10T11:24:00Z",
+  "worktree": "homolog/mirian-ai-functional",
+  "scope": "HOURS-001..005 deterministic isolated E2E; provider-free",
+  "sourceOfTruth": {
+    "function": "public.client_booking_base_start_minutes(date)",
+    "trackedMigrations": [
+      "frontend/supabase/migrations/20260908200000_correct_public_booking_schedule.sql",
+      "frontend/supabase/migrations/20260908220000_final_public_booking_schedule.sql",
+      "frontend/supabase/migrations/20261101120000_tuesday_2027_public_schedule_anchors.sql"
+    ],
+    "knowledgeReference": "frontend/supabase/functions/_shared/knowledge.ts:93-101",
+    "security": "Existing get_schedule admin-only gate retained; existing RPC only; no migration or grant changes."
+  },
+  "implementation": [
+    "Added a narrow deterministic hours plan for explicit configured-hours questions; it reads next_week only.",
+    "Added get_schedule response_focus=hours, reading exact daily anchors from the canonical RPC and reporting calendar exceptions separately.",
+    "Formatter labels weekday rows and states that base hours do not guarantee current availability.",
+    "Independent campaign oracle compares all seven dates, SQL RPC time arrays, audit event and unchanged business-table counts.",
+    "The first two E2E observations remained pending because the oracle was not yet wired into before/after snapshots; the third exposed a timestamp-to-date cast and then a mismatched audit-event shape. All attempts remain in the matrix history."
+  ],
+  "sourceSha256": "e6b0004fc5de85af57515591846cc6280b42d4c0e205bb72a2ef9eb14de50438",
+  "liveRuntimeIdentity": "worktree-a8fea356-e6b0004fc5de85af57515591846cc6280b42d4c0e205bb72a2ef9eb14de50438",
+  "edgeSync": {
+    "backup": ".codex-checkpoints/mirian-ai-edge-before-ac-campaign-20261210-081757",
+    "backupSha256": "e3e7c527f54a1b5430b6de3e1af07c14a0b5fcc5ce2aa8462beda2b5de29964c",
+    "onlyEdgeRestarted": true,
+    "databaseOrAuthRestarted": false,
+    "productionTouched": false
+  },
+  "finalE2E": {
+    "campaignId": "campaign-2026-12-10T11-23-36.082Z",
+    "runId": "local-bac78143d11f431d8f2c3e7ea7768296",
+    "evidence": ".codex-checkpoints/mirian-ai-local-deterministic-2026-12-10T11-23-29.822Z.ndjson",
+    "scenarioIds": ["HOURS-001", "HOURS-002", "HOURS-003", "HOURS-004", "HOURS-005"],
+    "result": "5 approved by exact independent SQL RPC comparison; each had seven matching day rows, exactly one successful get_schedule tool audit, zero proposals, and unchanged business counts.",
+    "createdSyntheticAuthUsers": 3,
+    "preexistingAuthUsersUntouched": true,
+    "syntheticFixturesCleanupVerified": true,
+    "providerCalls": 0,
+    "embeddingCalls": 0,
+    "ragQueries": 0,
+    "productionWrites": false
+  },
+  "regressions": {
+    "deno": "125 passed, 0 failed",
+    "node": "403 passed, 0 failed"
+  },
+  "matrixAtCloseout": {
+    "total": 560,
+    "approved": 549,
+    "failed": 0,
+    "blocked": 5,
+    "pending": 6
+  }
+}

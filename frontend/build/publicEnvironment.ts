@@ -4,9 +4,16 @@ export function validatePublicEnvironment(env: Record<string, string>) {
     if (env.VITE_MAINTENANCE_MODE === "true") return;
     const invalid = (value: string | undefined) => !value?.trim() || /\[SENSITIVE\]|sua_chave|your[_-]/i.test(value);
     let validUrl = false;
+    let hostname = "";
     try {
-        validUrl = new URL(env.VITE_SUPABASE_URL).protocol === "https:";
+        const url = new URL(env.VITE_SUPABASE_URL);
+        hostname = url.hostname;
+        const isLocal = url.hostname === "localhost" || url.hostname === "127.0.0.1" || url.hostname.endsWith(".localhost");
+        validUrl = url.protocol === "https:" || (env.VITE_MIRIAN_AI_ENVIRONMENT === "isolated" && isLocal && url.protocol === "http:");
     } catch { /* Report the variable name without logging its contents. */ }
+    if (env.VITE_MIRIAN_AI_ENVIRONMENT === "isolated" && !(hostname === "localhost" || hostname === "127.0.0.1" || hostname.endsWith(".localhost"))) {
+        throw new Error("Build de homologação bloqueado: Supabase isolado local obrigatório.");
+    }
     if (invalid(env.VITE_SUPABASE_URL) || !validUrl) {
         throw new Error("Build online bloqueado: VITE_SUPABASE_URL ausente ou inválida.");
     }

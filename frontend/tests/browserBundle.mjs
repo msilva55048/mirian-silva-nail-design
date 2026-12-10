@@ -31,7 +31,9 @@ export async function readBrowserBundleDirectory(outDir, entryPath = "/index.htm
     return {files, entryPath: files.has(entryPath) ? entryPath : htmlPaths[0]};
 }
 
-export async function buildBrowserBundle({entry, apiUrl = "https://mirian-ai-test.invalid", publishableKey = "sb_publishable_synthetic_test_key"} = {}) {
+export async function buildBrowserBundle({entry, apiUrl = "http://mirian-ai-test.localhost:54321", publishableKey = "sb_publishable_synthetic_test_key"} = {}) {
+    process.env.VITE_MIRIAN_AI_ENVIRONMENT = "isolated";
+    process.env.VITE_MIRIAN_AI_FRONTEND_VERSION = "browser-mock";
     process.env.VITE_SUPABASE_URL = apiUrl;
     process.env.VITE_SUPABASE_PUBLISHABLE_KEY = publishableKey;
     process.env.VITE_WEB_PUSH_VAPID_PUBLIC_KEY = publicKey;

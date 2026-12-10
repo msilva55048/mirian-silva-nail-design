@@ -143,16 +143,17 @@ test('real ADM agenda and client display agree for a persisted reopened appointm
 });
 test('actual save requires explicit terminal-state reopening and uses the row returned by the database', async () => {
     let saved, prompts = 0, persisted, agendaDate;
+    let rpcResult;
     const selected = {id: 'fixture',appointment_date:'2026-11-14',start_time:'09:00:00',status:'completed'};
     const response = {id:'fixture',appointment_date:'2026-11-15',start_time:'13:00:00',status:'confirmed',confirmation_sent_at:null};
-    const filters=[];
-    const chain = {update(value){saved=value;return this;},eq(key,value){filters.push([key,value]);return this;},select(){return this;},async single(){return {data:response,error:null};}};
-    const params = {selectedAdminAppointment:selected,editSelectedService:{name:'Gel',duration_minutes:90},editAppointmentDate:'2026-11-15',editAppointmentTime:'13:00',editAppointmentName:'Cliente Teste',editAppointmentPhone:'48999999999',editAppointmentEmail:'',editAppointmentMusicTaste:'',appointmentConflicts:()=>false,formatBrazilianPhone:x=>x,setAppointmentEditError:()=>{},setIsSavingAppointment:()=>{},supabase:{from:()=>chain},setAppointments:update=>{persisted=update([selected])[0];},setSelectedAdminAppointment:()=>{},setAgendaDate:value=>{agendaDate=value;},window:{confirm:()=>{prompts++;return true;}}};
+    rpcResult={data:response,error:null};
+    const params = {selectedAdminAppointment:selected,editSelectedService:{name:'Gel',duration_minutes:90},editAppointmentDate:'2026-11-15',editAppointmentTime:'13:00',editAppointmentName:'Cliente Teste',editAppointmentPhone:'48999999999',editAppointmentEmail:'',editAppointmentMusicTaste:'',appointmentConflicts:()=>false,formatBrazilianPhone:x=>x,setAppointmentEditError:()=>{},setIsSavingAppointment:()=>{},supabase:{async rpc(name,args){saved={name,...args};return rpcResult;}},setAppointments:update=>{persisted=update([selected])[0];},setSelectedAdminAppointment:()=>{},setAgendaDate:value=>{agendaDate=value;},window:{confirm:()=>{prompts++;return true;}}};
     const save = new Function(...Object.keys(params),source('saveAppointmentChanges')+';return saveAppointmentChanges;')(...Object.values(params));
     await save();
     assert.equal(prompts,1);
-    assert.equal(saved.status,'confirmed');
-    assert(filters.some(([key,value])=>key==='status'&&value==='completed'));
+    assert.equal(saved.name,'admin_reschedule_appointment');
+    assert.equal(saved.p_expected_status,'completed');
+    assert.equal(saved.p_new_status,'confirmed');
     assert.equal(persisted,response);
     assert.equal(agendaDate,'2026-11-15');
     saved=null;params.window.confirm=()=>false;
@@ -160,7 +161,7 @@ test('actual save requires explicit terminal-state reopening and uses the row re
     assert.equal(saved,null);
     params.window.confirm=()=>true;
     persisted=null;
-    chain.single=async()=>({data:null,error:{code:'PGRST116',message:'No rows updated'}});
+    rpcResult={data:null,error:{code:'PGRST116',message:'No rows updated'}};
     await save();
     assert.equal(persisted,null,'a concurrent completion/change must never be overwritten in local state');
 });

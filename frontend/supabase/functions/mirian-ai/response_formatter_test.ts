@@ -35,10 +35,47 @@ denoTest.test("simple agenda, count and price answers contain only requested fac
     throw new Error(`Unexpected count: ${count}`);
   }
 
+  const confirmedCount = formatConciseVerifiedReadReply("list_appointments", {
+    response_focus: "appointment_count",
+    status: "confirmed",
+  }, {focus:"appointment_count",count:3,period:null});
+  if (confirmedCount !== "Você tem 3 agendamentos confirmados.") {
+    throw new Error(`Unexpected confirmed count: ${confirmedCount}`);
+  }
+
   const price = formatConciseVerifiedReadReply("get_services", {
     response_focus: "price",
   }, [{ name: "Manutenção", price_cents: 7000 }]);
   if (price !== "R$ 70,00.") throw new Error(`Unexpected price: ${price}`);
+
+  const serviceStates = formatConciseVerifiedReadReply("get_services", {
+    response_focus: "list",
+    include_inactive: true,
+  }, [
+    {name:"Serviço ativo",is_active:true},
+    {name:"Serviço inativo",is_active:false},
+  ]);
+  if (serviceStates !== "Serviços cadastrados: Serviço ativo — ativo, Serviço inativo — inativo.") {
+    throw new Error(`Unexpected service statuses: ${serviceStates}`);
+  }
+});
+
+denoTest.test("client data quality summaries expose aggregate counts only", () => {
+  const reply = formatConciseVerifiedReadReply("get_client_data_quality", {}, {
+    duplicate_groups: 0,
+    incomplete_profiles: 1,
+    scanned_profiles: 4,
+    truncated: false,
+  });
+  if (reply !== "Cadastros: 0 grupos duplicados e 1 incompletos.") {
+    throw new Error(`Unexpected client data quality summary: ${reply}`);
+  }
+  const truncated = formatConciseVerifiedReadReply("get_client_data_quality", {}, {
+    duplicate_groups: 0, incomplete_profiles: 0, truncated: true,
+  });
+  if (truncated !== "A auditoria de cadastros excedeu o limite seguro; não consegui confirmar os totais.") {
+    throw new Error("A truncated client-data scan must not report definitive totals.");
+  }
 });
 
 denoTest.test("simple waitlist, availability and finance answers stay concise", () => {
@@ -47,6 +84,11 @@ denoTest.test("simple waitlist, availability and finance answers stay concise", 
   }, { count: 6 });
   if (waitlist !== "6 clientes na lista de espera.") {
     throw new Error(`Unexpected waitlist count: ${waitlist}`);
+  }
+  const integrity=formatConciseVerifiedReadReply("get_waitlist",{response_focus:"integrity"},
+    {focus:"integrity",active_count:2,expired_count:1,duplicate_groups:0});
+  if(integrity!=="Lista de espera: 2 solicitações ativas, 1 expiradas e 0 duplicidades. A ordem ativa segue semana, data solicitada e criação."){
+    throw new Error(`Unexpected waitlist integrity answer: ${integrity}`);
   }
 
   const availability = formatConciseVerifiedReadReply("get_available_times", {
@@ -71,6 +113,39 @@ denoTest.test("simple waitlist, availability and finance answers stay concise", 
   });
   if (revenue !== "R$ 1.759,00 em atendimentos realizados.") {
     throw new Error(`Unexpected revenue: ${revenue}`);
+  }
+
+  const comparison = formatConciseVerifiedReadReply("get_finance_comparison", {}, {
+    current: {
+      period: { from: "2026-12-01", to: "2026-12-31" },
+      count: 1,
+      revenue_cents: 9000,
+      average_ticket_cents: 9000,
+      truncated: false,
+    },
+    previous: {
+      period: { from: "2026-11-01", to: "2026-11-30" },
+      count: 2,
+      revenue_cents: 14000,
+      average_ticket_cents: 7000,
+      truncated: false,
+    },
+  });
+  if (comparison !== "Faturamento de dezembro de 2026: R$ 90,00 em 1 atendimento concluído; ticket médio R$ 90,00. Mês anterior (novembro de 2026): R$ 140,00 em 2 atendimentos concluídos; ticket médio R$ 70,00.") {
+    throw new Error(`Unexpected monthly finance comparison: ${comparison}`);
+  }
+});
+
+denoTest.test("all-time unpaid receivables format only a verified total", () => {
+  const answer = formatConciseVerifiedReadReply("get_finance_summary", {
+    response_focus: "pending_all_time",
+  }, {focus:"pending_all_time",pending_total_cents:12345,truncated:false});
+  if (answer !== "R$ 123,45 pendentes.") throw new Error(`Unexpected unpaid total: ${answer}`);
+  const truncated = formatConciseVerifiedReadReply("get_finance_summary", {
+    response_focus: "pending_all_time",
+  }, {focus:"pending_all_time",truncated:true});
+  if (truncated !== "O total pendente excedeu o limite seguro e não consegui confirmá-lo.") {
+    throw new Error(`Unexpected truncated financial answer: ${truncated}`);
   }
 });
 
@@ -211,6 +286,18 @@ denoTest.test("block queries answer counts and reasons without extra reporting",
   }
 });
 
+denoTest.test("base schedule formatter labels each weekday and states availability caveat", () => {
+  const reply = formatConciseVerifiedReadReply("get_schedule", {response_focus:"hours"}, {
+    focus:"hours",base_hours:[
+      {date:"2026-12-14",starts:["07:00","09:00"]},
+      {date:"2026-12-20",starts:[]},
+    ],exceptions:{unavailable_overrides:0,closures:0,business_holidays:0},
+  });
+  if (reply !== "Horários-base da próxima semana:\nsegunda-feira: 07:00, 09:00\ndomingo: fechado\nEstes são os horários-base; a disponibilidade depende da agenda e de exceções.") {
+    throw new Error(`Unexpected base schedule reply: ${reply}`);
+  }
+});
+
 denoTest.test("Web Push answers stay concise and distinguish acceptance from delivery", () => {
   const subscriptions = formatConciseVerifiedReadReply(
     "get_admin_push_status",
@@ -221,13 +308,40 @@ denoTest.test("Web Push answers stay concise and distinguish acceptance from del
     throw new Error(`Unexpected subscription answer: ${subscriptions}`);
   }
 
+  const pending = formatConciseVerifiedReadReply(
+    "get_admin_push_status",
+    { response_focus: "pending" },
+    { focus: "pending", count: 2 },
+  );
+  if (pending !== "2 notificações Web Push pendentes.") {
+    throw new Error(`Unexpected pending push answer: ${pending}`);
+  }
+
+  const reminders = formatConciseVerifiedReadReply(
+    "get_admin_push_status",
+    { response_focus: "reminders" },
+    { focus: "reminders", status_counts: { processed: 2, pending: 1 } },
+  );
+  if (reminders !== "Lembretes: 1 pendentes, 2 processados.") {
+    throw new Error(`Unexpected reminder status answer: ${reminders}`);
+  }
+
   const noFailures = formatConciseVerifiedReadReply(
     "get_admin_push_status",
     { response_focus: "failures" },
-    { focus: "failures", event_failures: [], dispatch_failures: [] },
+    { focus: "failures", duplicate_dispatch_groups: 0, event_failures: [], dispatch_failures: [] },
   );
-  if (noFailures !== "Nenhuma falha de Web Push nesse período.") {
+  if (noFailures !== "Nenhuma duplicação de dispatch ou falha de Web Push nesse período.") {
     throw new Error(`Unexpected failure answer: ${noFailures}`);
+  }
+
+  const opportunities = formatConciseVerifiedReadReply(
+    "get_admin_push_status",
+    {response_focus:"opportunities"},
+    {focus:"opportunities",count:2},
+  );
+  if (opportunities !== "2 oportunidades de agendamento na fila.") {
+    throw new Error(`Unexpected waitlist opportunity answer: ${opportunities}`);
   }
 
   const accepted = formatConciseVerifiedReadReply(
@@ -284,5 +398,14 @@ denoTest.test("Web Push answers stay concise and distinguish acceptance from del
   );
   if (reminderSummary !== "Lembretes: 1 pendentes, 4 processados.") {
     throw new Error(`Unexpected reminder summary: ${reminderSummary}`);
+  }
+});
+
+denoTest.test("service list returns the names only", () => {
+  const reply = formatConciseVerifiedReadReply("get_services", {
+    response_focus: "list",
+  }, [{ name: "Esmaltação" }, { name: "Blindagem" }]);
+  if (reply !== "Serviços cadastrados: Esmaltação, Blindagem.") {
+    throw new Error(`Unexpected service list: ${reply}`);
   }
 });

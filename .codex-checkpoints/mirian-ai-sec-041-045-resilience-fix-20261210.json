@@ -1,0 +1,38 @@
+{
+  "recordedAt": "2026-12-10T11:30:00Z",
+  "worktree": "homolog/mirian-ai-functional",
+  "ids": ["SEC-041", "SEC-042", "SEC-043", "SEC-044", "SEC-045"],
+  "catalogExpectation": "On a read timeout or DB/Edge network failure, return an explicit 502/503/504; never treat the failed read as an empty result.",
+  "catalogLimitation": "The original user prompts contain no read target, and expected.tool is null. No business object/query or faulted dependency was specified. A functional E2E cannot safely be invented from these rows.",
+  "diagnosis": {
+    "chatCatchBefore": "Generic non-quota exceptions returned HTTP 400.",
+    "outerCatchBefore": "Generic exceptions returned HTTP 500.",
+    "effect": "Known timeout/transport errors did not meet the matrix's accepted 502/503/504 contract.",
+    "fix": "Added a narrow shared classifier for recognized timeout/deadline and network/connection signals. Timeout maps to 504; connection/fetch failure maps to 503; unrelated business errors retain their existing status path. Response text remains sanitized."
+  },
+  "regressions": {
+    "focused": "infrastructure_failure_test.ts: 2 passed",
+    "fullDeno": "127 passed, 0 failed",
+    "fullNode": "403 passed, 0 failed",
+    "liveRuntime": {
+      "endpoint": "127.0.0.1:54321/functions/v1/mirian-ai",
+      "httpStatus": 405,
+      "identity": "verified-manifest-runtime-computed",
+      "sha256": "21b03b9994e85c9cde32b57ba13e6c54050cf774334efc4b1d5883a746526f8f",
+      "readOnly": true
+    }
+  },
+  "edgeSync": {
+    "backup": ".codex-checkpoints/mirian-ai-edge-before-ac-campaign-20261210-082836",
+    "backupSha256": "e6b0004fc5de85af57515591846cc6280b42d4c0e205bb72a2ef9eb14de50438",
+    "worktreeAndMountSha256": "21b03b9994e85c9cde32b57ba13e6c54050cf774334efc4b1d5883a746526f8f",
+    "onlyEdgeRestarted": true,
+    "databaseOrAuthRestarted": false,
+    "productionTouched": false
+  },
+  "e2eStatus": "Not run: no target read was specified. DB/Auth/Edge were not interrupted, no mock counted as E2E, and the five matrix IDs remain blocked with their prior history intact.",
+  "providerCalls": 0,
+  "productionWrites": false,
+  "migrationsApplied": false,
+  "matrixCounts": {"total": 560, "approved": 549, "failed": 0, "blocked": 5, "pending": 6}
+}

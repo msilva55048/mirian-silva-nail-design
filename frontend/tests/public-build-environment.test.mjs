@@ -26,3 +26,10 @@ test('only exact maintenance mode bypasses online environment requirements', () 
     assert.doesNotThrow(() => validatePublicEnvironment({VITE_MAINTENANCE_MODE: 'true'}));
     for (const value of ['false', 'TRUE', '1', '']) assert.throws(() => validatePublicEnvironment({VITE_MAINTENANCE_MODE: value}));
 });
+
+test('isolated build requires loopback Supabase and accepts no production target', () => {
+    const isolated = {...valid, VITE_MIRIAN_AI_ENVIRONMENT: 'isolated', VITE_SUPABASE_URL: 'http://127.0.0.1:54321'};
+    assert.doesNotThrow(() => validatePublicEnvironment(isolated));
+    assert.throws(() => validatePublicEnvironment({...isolated, VITE_SUPABASE_URL: valid.VITE_SUPABASE_URL}), /Supabase isolado local obrigatório/);
+    assert.doesNotThrow(() => validatePublicEnvironment({...isolated, VITE_SUPABASE_URL: 'http://mirian-ai-test.localhost:54321'}));
+});

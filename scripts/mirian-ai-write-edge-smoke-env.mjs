@@ -14,9 +14,9 @@ const values = {
   SUPABASE_URL: vars.API_URL ?? vars.SUPABASE_URL,
   SUPABASE_ANON_KEY: vars.ANON_KEY ?? vars.PUBLISHABLE_KEY ?? vars.SUPABASE_ANON_KEY,
   SUPABASE_SERVICE_ROLE_KEY: vars.SERVICE_ROLE_KEY ?? vars.SUPABASE_SERVICE_ROLE_KEY,
+  MIRIAN_AI_FUNCTION_VERSION: process.env.GITHUB_SHA ?? "local-source",
 };
 if (Object.values(values).some((value) => !value)) throw new Error("Local Supabase auth settings are incomplete.");
 writeFileSync(outputPath, Object.entries(values).map(([key, value]) => `${key}=${value}`).join("\n") + "\n", {mode: 0o600, flag: "wx"});
 for (const value of Object.values(values)) console.log(`::add-mask::${value}`);
 console.log("Private Edge smoke environment prepared.");
-

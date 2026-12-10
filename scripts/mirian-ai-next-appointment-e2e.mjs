@@ -1,7 +1,40 @@
 import assert from "node:assert/strict";
+import {createHash} from "node:crypto";
 import {appendFileSync, mkdirSync} from "node:fs";
+import {readdirSync, readFileSync} from "node:fs";
 import path from "node:path";
 import {spawnSync} from "node:child_process";
+import {fileURLToPath} from "node:url";
+
+function collectSourceFiles(directory, prefix, rows) {
+    const entries = readdirSync(directory, {withFileTypes: true})
+        .sort((left, right) => left.name < right.name ? -1 : left.name > right.name ? 1 : 0);
+    for (const entry of entries) {
+        const relative = prefix ? `${prefix}/${entry.name}` : entry.name;
+        const file = path.join(directory, entry.name);
+        if (entry.isSymbolicLink()) throw new Error("Mirian AI source identity refuses symbolic links.");
+        if (entry.isDirectory()) collectSourceFiles(file, relative, rows);
+        else if (entry.isFile()) {
+            const hash = createHash("sha256").update(readFileSync(file)).digest("hex");
+            rows.push(`${relative}|${hash}`);
+        }
+    }
+}
+
+function computeSourceDigest(functionsRoot) {
+    const rows = [];
+    for (const name of ["mirian-ai", "_shared"]) {
+        collectSourceFiles(path.join(functionsRoot, name), name, rows);
+    }
+    for (const name of ["deno.json", "deno.lock"]) {
+        const hash = createHash("sha256").update(readFileSync(path.join(functionsRoot, name))).digest("hex");
+        rows.push(`${name}|${hash}`);
+    }
+    return createHash("sha256").update(rows.join("\n"), "utf8").digest("hex");
+}
+
+const functionsRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../frontend/supabase/functions");
+const expectedSourceDigest = computeSourceDigest(functionsRoot);
 
 const {SUPABASE_URL, SUPABASE_DB_URL, SUPABASE_PUBLISHABLE_KEY,
     MIRIAN_AI_TEST_ADMIN_EMAIL, MIRIAN_AI_TEST_ADMIN_PASSWORD} = process.env;
@@ -11,6 +44,14 @@ const database = new URL(SUPABASE_DB_URL);
 assert.equal(database.protocol, "postgresql:");
 assert.equal(database.hostname, "127.0.0.1");
 assert.equal(database.port, "54322");
+const localDbContainer = process.env.MIRIAN_AI_LOCAL_DB_CONTAINER ?? "";
+const dockerContext = process.env.MIRIAN_AI_DOCKER_CONTEXT ?? "";
+if (localDbContainer || dockerContext) {
+    assert.equal(localDbContainer, "supabase_db_mirian-ai-local-homolog",
+        "Docker reference queries are restricted to the confirmed isolated local database container.");
+    assert.equal(dockerContext, "desktop-linux",
+        "Docker reference queries must use the approved local Linux context.");
+}
 
 const referenceSql = `
     with clock as (
@@ -114,14 +155,21 @@ const referenceSql = `
         'monthStart', date_trunc('month', clock.today::timestamp)::date
     )::text from clock;
 `;
-const query = spawnSync("psql", [
-    "-h", database.hostname, "-p", database.port, "-U", decodeURIComponent(database.username),
-    "-d", database.pathname.slice(1), "-wXAt", "-v", "ON_ERROR_STOP=1", "-c", referenceSql,
-], {
-    encoding: "utf8",
-    env: {...process.env, PGPASSWORD: decodeURIComponent(database.password), PGCLIENTENCODING: "UTF8"},
-    timeout: 45_000,
-});
+const query = localDbContainer
+    ? spawnSync("docker", ["--context", dockerContext, "exec", "-e", "PGCLIENTENCODING=UTF8", localDbContainer,
+        "psql", "-U", "postgres", "-d", "postgres", "-XAt", "-v", "ON_ERROR_STOP=1", "-c", referenceSql], {
+        encoding: "utf8",
+        env: {...process.env, PGCLIENTENCODING: "UTF8"},
+        timeout: 45_000,
+    })
+    : spawnSync("psql", [
+        "-h", database.hostname, "-p", database.port, "-U", decodeURIComponent(database.username),
+        "-d", database.pathname.slice(1), "-wXAt", "-v", "ON_ERROR_STOP=1", "-c", referenceSql,
+    ], {
+        encoding: "utf8",
+        env: {...process.env, PGPASSWORD: decodeURIComponent(database.password), PGCLIENTENCODING: "UTF8"},
+        timeout: 45_000,
+    });
 if (query.status !== 0) {
     const diagnostics = `${query.stderr ?? ""}\n${query.error?.code ?? ""}`;
     const queryFailureClass = /syntax error/i.test(diagnostics) ? "sql-syntax" :
@@ -169,6 +217,9 @@ async function check(scenarioId, command, expectedReply, independentSource, mess
         httpStatus: null,
         contentType: null,
         latencyMs: null,
+        functionVersion: null,
+        sourceSha256: null,
+        responseClass: null,
         comparison: "failed",
         transportError: null,
     };
@@ -186,6 +237,23 @@ async function check(scenarioId, command, expectedReply, independentSource, mess
         const text = new TextDecoder("utf-8", {fatal: true}).decode(bytes);
         const body = JSON.parse(text);
         record.obtained = typeof body?.reply === "string" ? body.reply : null;
+        const headerVersion = response.headers.get("x-mirian-ai-function-version");
+        record.functionVersion = typeof body?.mirian_ai_version === "string"
+            ? body.mirian_ai_version
+            : headerVersion;
+        const headerSourceDigest = response.headers.get("x-mirian-ai-source-sha256");
+        record.sourceSha256 = typeof body?.mirian_ai_source_sha256 === "string"
+            ? body.mirian_ai_source_sha256
+            : headerSourceDigest;
+        if (response.status >= 500) {
+            const diagnostic = `${body?.code ?? ""} ${body?.error ?? ""} ${body?.message ?? ""}`.toLowerCase();
+            record.responseClass = /boot_error|failed to boot/.test(diagnostic) ? "edge-boot-error"
+                : /worker.*(?:crash|error)|runtime.*(?:crash|error)/.test(diagnostic) ? "edge-runtime-error"
+                : /out of memory|memory limit/.test(diagnostic) ? "edge-memory-limit"
+                : /timeout|timed out/.test(diagnostic) ? "edge-timeout"
+                : /connect|network|upstream/.test(diagnostic) ? "edge-upstream-error"
+                : response.status === 502 ? "gateway-502-unclassified" : "server-error-unclassified";
+        }
         if (typeof body?.error === "string") {
             record.errorClass = /limite tempor.rio/i.test(body.error) ? "command-rate-limit" :
                 /limite gratuito|limite preventivo/i.test(body.error) ? "usage-limit" :
@@ -193,8 +261,15 @@ async function check(scenarioId, command, expectedReply, independentSource, mess
         }
         const matches = record.httpStatus === 200 &&
             /^application\/json;\s*charset=utf-8$/i.test(record.contentType ?? "") &&
-            record.obtained === expectedReply;
-        if (matches) assert.deepEqual(body, {reply: expectedReply, proposals: [], links: []});
+            record.obtained === expectedReply &&
+            record.sourceSha256 === expectedSourceDigest &&
+            headerSourceDigest === expectedSourceDigest;
+        if (matches) {
+            assert.deepEqual(Object.keys(body).sort(), ["links", "mirian_ai_source_sha256", "mirian_ai_version", "proposals", "reply"]);
+            assert.equal(body.mirian_ai_version, process.env.GITHUB_SHA ?? "local-source");
+            assert.equal(headerVersion, body.mirian_ai_version);
+            assert.deepEqual(body, {reply: expectedReply, proposals: [], links: [], mirian_ai_version: body.mirian_ai_version, mirian_ai_source_sha256: expectedSourceDigest});
+        }
         record.comparison = matches ? "exact-match" : "mismatch";
     } catch (error) {
         record.transportError = error instanceof Error ? error.name : "UnknownError";
@@ -214,7 +289,10 @@ async function check(scenarioId, command, expectedReply, independentSource, mess
             obtained: record.obtained,
             httpStatus: record.httpStatus,
             comparison: record.comparison,
-            evidence: `GitHub Actions run ${process.env.GITHUB_RUN_ID ?? "local"}, request ${requests.length}`,
+            functionVersion: record.functionVersion,
+            sourceSha256: record.sourceSha256,
+            responseClass: record.responseClass,
+            evidence: `${process.env.GITHUB_ACTIONS === "true" && process.env.GITHUB_RUN_ID ? `GitHub Actions run ${process.env.GITHUB_RUN_ID}` : `Local isolated run ${process.env.GITHUB_RUN_ID ?? "local"}`}, request ${requests.length}`,
             independentReference: independentSource,
             correction: null,
         })}\n`, {encoding: "utf8", mode: 0o600});
@@ -226,6 +304,14 @@ const countReply = (count, singular, plural) => `${count} ${count === 1 ? singul
 const tomorrowMessages = [{role: "user", content: "Qual minha primeira cliente de amanhã?"}];
 await check("APPT-FIRST-TOMORROW", tomorrowMessages[0].content, expected.firstTomorrow,
     "PostgreSQL isolado: appointment_date=hoje em America/Sao_Paulo + 1, status não cancelado/falta, menor horário.");
+for (const [scenarioId, command] of [
+    ["APPT-002", "Você pode me dizer qual minha próxima cliente?"],
+    ["APPT-003", "Me informe qual minha próxima cliente."],
+    ["APPT-004", "Quero saber qual minha próxima cliente."],
+]) {
+    await check(scenarioId, command, expected.next,
+        "PostgreSQL isolado: mesma consulta independente de agendamento futuro ativo no fuso America/Sao_Paulo.");
+}
 await check("APPT-CLIENT-COUNT-TODAY", "Quantas clientes tenho hoje?", `Você tem ${expected.todayClientCount} ${expected.todayClientCount === 1 ? "cliente" : "clientes"} hoje.`,
     "PostgreSQL isolado: COUNT DISTINCT de cliente_id ou nome em appointments ativos na data local de hoje.");
 const registeredCount = await check("CLIENT-REGISTERED-COUNT", "Quantas clientes tenho cadastradas?", countReply(expected.registeredClientCount, "cliente cadastrada", "clientes cadastradas"),
@@ -265,6 +351,6 @@ for (let sequence = 1; sequence <= 10; sequence += 1) {
         "PostgreSQL isolado: consulta independente de agendamento futuro ativo no fuso America/Sao_Paulo.", undefined, sequence);
 }
 const failures = requests.filter((item) => item.comparison !== "exact-match");
-const summary = {type: "mirian-ai-e2e-summary", total: requests.length, passed: requests.length - failures.length, failed: failures.length, inferenceAttempted: false, productionWrites: false, requests};
+const summary = {type: "mirian-ai-e2e-summary", total: requests.length, passed: requests.length - failures.length, failed: failures.length, inferenceAttempted: null, inferenceMeasuredBy: "isolated-ledger-query-required", productionWrites: false, requests};
 console.log(JSON.stringify(summary));
 assert.equal(failures.length, 0, `Falhas funcionais registradas sem retentativa: ${JSON.stringify(failures.map((item) => ({scenarioId: item.scenarioId, sequence: item.sequence, status: item.httpStatus, comparison: item.comparison, transportError: item.transportError})))}`);
