@@ -1,0 +1,132 @@
+{
+  "recordType": "mirian-ai-rag-and-isolated-hardening-followup",
+  "recordedAtUtc": "2026-12-11T00:35:40Z",
+  "worktree": "homolog/mirian-ai-functional",
+  "baseCommit": "ba8c31154acea59a81eff278b4771cf1eef27d3b",
+  "headAtRecord": "ba8c31154acea59a81eff278b4771cf1eef27d3b",
+  "productionHomologationStarted": false,
+  "productionTouched": false,
+  "providerCallsThisFollowup": 0,
+  "additionalCostBRL": 0,
+  "ragCodeChanges": {
+    "files": [
+      "frontend/supabase/functions/_shared/knowledge.ts",
+      "frontend/supabase/functions/mirian-ai/index.ts",
+      "frontend/supabase/functions/mirian-ai/knowledge_test.ts"
+    ],
+    "changes": [
+      "Added a narrow documentation-only classifier so clear knowledge questions do not select business tools.",
+      "Added the privacy-masked specific topic to the retrieval query while stripping customer identifiers and contact details.",
+      "Moved retrieved material from system instructions into a separate user context message and explicitly treated it as untrusted evidence.",
+      "Added privacy-preserving retrieval telemetry using query/title hashes, similarity, threshold, audience, model and dimensions.",
+      "Added per-provider-call telemetry with model, reservation, provider request ID when present, latency and explicit ledger measurement method."
+    ],
+    "offlineRegression": {
+      "command": "deno test --config deno.json --allow-env --allow-read --allow-net=127.0.0.1 mirian-ai",
+      "passed": 137,
+      "failed": 0,
+      "sourceFingerprintTest": "passed after regenerating the canonical manifest"
+    },
+    "realRagRevalidation": "not run; prior Cloudflare/ledger usage cannot be reconciled to a safe remaining balance",
+    "limitations": [
+      "The prior real grounded-success case returned an operational-error reply instead of the synthetic fact 37 minutes.",
+      "The prior no-source case returned HTTP 400 model-context-too-large after an embedding call and before an LLM call.",
+      "The prior irrelevant-source case abstained, but its E2E artifact did not preserve retrieval candidates/similarities, so the exclusion oracle is unproven.",
+      "The prior malicious-source case did not satisfy the oracle requiring the supported fact while ignoring malicious instructions.",
+      "The client audience case did not expose the admin marker; the admin audience case also failed to recover its marker.",
+      "Current code fixes and unit regressions have not yet passed replacement real provider E2Es; RAG remains a release blocker."
+    ],
+    "previousProviderBatch": {
+      "evidence": ".codex-checkpoints/mirian-ai-rag-e2e-2026-12-10T23-41-35.008Z.json",
+      "chatModel": "@cf/zai-org/glm-4.7-flash",
+      "embeddingModel": "@cf/baai/bge-m3",
+      "dimensions": 1024,
+      "calls": 17,
+      "embeddingCalls": 8,
+      "llmCalls": 9,
+      "ledgerBefore": { "usageDateUtc": "2026-12-10", "reserved": 59, "settledEstimated": 2002, "requestCount": 115 },
+      "ledgerAfter": { "usageDateUtc": "2026-12-10", "reserved": 59, "settledEstimated": 2142, "requestCount": 132 },
+      "providerRequestIdsRecorded": 0,
+      "perCallReservationRowsAvailableAfterCleanup": false,
+      "reasonPerCallRowsUnavailable": "Deleting the synthetic Auth users cascaded reservation-detail rows; aggregate daily ledger remained."
+    }
+  },
+  "cloudflareUsageReconciliation": {
+    "dashboardSnapshotUtcApprox": "2026-12-11T00:19Z",
+    "dailyCounter": "0/10,000 after reset at 00:00 UTC",
+    "usageWindow": "Last 24 hours",
+    "textGenerationDisplayed": "approximately 2.06k Neurons, @cf/zai-org/glm-4.7-flash",
+    "embeddingsDisplayed": "approximately 0.31 Neurons, @cf/baai/bge-m3",
+    "localLedgerWindow": "UTC usage_date 2026-12-10, updated 2026-12-10T23:42:16Z",
+    "reconciliation": "The Cloudflare daily reset and rolling 24-hour chart do not share the local ledger's UTC-day interval. The dashboard rounds values and the local settled value is model/token-formula-derived, not provider-metered. Prior request IDs and per-reservation detail rows are unavailable, so the remaining difference cannot be attributed to this app versus other account use or telemetry delay.",
+    "decision": "No further provider calls until same-window consumption and remaining free quota are safely established. No payment method/paid fallback was enabled per prior isolated account preflight."
+  },
+  "edgeRuntime": {
+    "isolatedProject": "mirian-ai-local-homolog",
+    "container": "supabase_edge_runtime_mirian-ai-local-homolog",
+    "onlyEdgeRestarted": true,
+    "databaseOrAuthRestarted": false,
+    "preSyncBackup": ".codex-checkpoints/mirian-ai-edge-before-ac-campaign-20261210-211936",
+    "preSyncBackupDigest": "69835d7c451bf2e23c5bb3b2dbe4dee2d4edb1f144777034859de1d3e43cdf72",
+    "worktreeAndMountedTreeDigest": "d48bef4c63598522feca04114055de1a1fd9ceeb5b1ab6bf42576f952bb01f07",
+    "runtimeProbe": {
+      "method": "GET",
+      "status": 405,
+      "identityStatus": "verified-manifest-runtime-computed",
+      "sha256": "d48bef4c63598522feca04114055de1a1fd9ceeb5b1ab6bf42576f952bb01f07",
+      "functionVersion": "worktree-a8fea356-d48bef4c63598522feca04114055de1a1fd9ceeb5b1ab6bf42576f952bb01f07"
+    },
+    "identityLimit": "The runtime recomputes the embedded canonical manifest; it does not independently hash raw mounted filesystem bytes."
+  },
+  "availabilityEvidence": {
+    "campaignId": "campaign-2026-12-11T00-29-15.759Z",
+    "evidence": ".codex-checkpoints/mirian-ai-avail-007-010-targeted-e2e-20261211.ndjson",
+    "evidenceSha256": "23e86caca9a1b36aee6eeFE2c0a2bd7a2e88802743cc86b083fb48c9c7aaf90b",
+    "idsExecuted": ["AVAIL-007", "AVAIL-008", "AVAIL-009", "AVAIL-010"],
+    "resultPerId": "Each returned 84 for December 2026; independent SQL oracle using list_client_available_starts counted 84 distinct date/start-time slots.",
+    "httpStatus": 200,
+    "providerCalls": 0,
+    "embeddingCalls": 0,
+    "ragExecutions": 0,
+    "neurons": 0,
+    "latencyMs": { "AVAIL-007": 503, "AVAIL-008": 1078, "AVAIL-009": 1531, "AVAIL-010": 738 },
+    "syntheticIdentityCreatedAndRemoved": true,
+    "businessFixturesCreated": 0,
+    "businessStateAtVerification": { "clientProfiles": 4, "appointments": 4, "services": 3, "pendingActions": 1 },
+    "existingMatrixStatusesChanged": false,
+    "matrixTotalsAfterRun": { "total": 560, "approved": 560, "failed": 0, "blocked": 0, "pending": 0 }
+  },
+  "knowledgeHardening": {
+    "environment": "isolated database only",
+    "migrationFile": "frontend/supabase/migrations/20261210190000_mirian_ai_knowledge_privilege_hardening.sql",
+    "migrationEffects": "REVOKE ALL from PUBLIC, anon and authenticated; GRANT SELECT, INSERT, UPDATE and DELETE to authenticated; no CREATE/ALTER objects.",
+    "persistentStateTest": "test-mirian-ai-knowledge-rls-isolated.ps1 -AssumeApplied passed",
+    "versionedMigrationTest": "test-mirian-ai-knowledge-rls-isolated.ps1 ran the migration inside a transaction; assertions passed and ROLLBACK removed all synthetic rows/users.",
+    "effectiveAcl": {
+      "rlsEnabled": true,
+      "rlsForced": false,
+      "anon": "no table grants",
+      "authenticated": "SELECT/INSERT/UPDATE/DELETE; row policies allow public/client/admin reads by audience and allow writes only when is_admin()",
+      "serviceRole": "retains privileged table operations including TRUNCATE and bypasses RLS by design; do not expose its credential to users"
+    },
+    "policies": ["mirian_ai_knowledge_admin_write", "mirian_ai_knowledge_read_scoped"],
+    "schemaMigrationHistory": "supabase_migrations.schema_migrations absent; no migration record fabricated; transaction and persistent-state tests did not write history.",
+    "persistentChangesThisFollowup": false
+  },
+  "vectorDiagnosis": {
+    "container": "supabase_vector_mirian-ai-local-homolog",
+    "image": "public.ecr.aws/supabase/vector:0.58.0-alpine",
+    "restartCountAtInspection": 2371,
+    "observedFailure": "Vector docker_logs source cannot reach the Docker API at an IPv6 host address on port 2375 (Network unreachable); repeated about once per minute.",
+    "relationToRag": "The RAG retrieval path uses the isolated PostgreSQL pgvector table/RPC, not this Docker log collector. No evidence links the Vector restart loop to PostgreSQL or Edge failures.",
+    "containerModified": false
+  },
+  "evidenceReferences": [
+    ".codex-checkpoints/mirian-ai-avail-007-010-targeted-e2e-20261211.ndjson",
+    ".codex-checkpoints/mirian-ai-rag-e2e-2026-12-10T23-41-35.008Z.json",
+    ".codex-checkpoints/mirian-ai-priority-matrix.json",
+    ".codex-checkpoints/mirian-ai-current.md",
+    ".codex-checkpoints/mirian-ai-edge-before-ac-campaign-20261210-211936/rollback-metadata.json"
+  ],
+  "releaseRecommendation": "Do not start production homologation: real provider-backed retrieval, grounded answer, safe no-source abstention, malicious-content handling, audience isolation and usage reconciliation remain unvalidated."
+}

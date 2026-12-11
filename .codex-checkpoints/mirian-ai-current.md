@@ -1667,3 +1667,9 @@ Pré-flight local confirmado: API 54321; DB 54322; Auth saudável; Edge 405 e ve
 - Corrigido vazamento potencial de body Cloudflare em mensagens/logs de falha; corrigido teste de contexto obsoleto para o contrato atual de criação determinística. Novos testes cobrem status 503 sanitizado e classificação HTTP 429. Nenhuma lógica de negócio foi modificada.
 - Lacunas/observações: RAG/embeddings não têm E2E matricial comprovado (65 linhas B dizem zero; 5 não têm telemetria); grants genéricos de escrita authenticated na tabela knowledge dependem de RLS admin-only e o sync usa sessão corrente; UI deve diferenciar guarda 7k da quota Free 10k. Sem mudança de schema/security.
 - Sem consultas à produção, escritas, migrations, provider, Docker ou deploy. Custo adicional R$ 0,00.
+
+### Campanha provider-free campaign-2026-12-11T00-29-15.759Z
+
+Pré-flight local confirmado: API 54321; DB 54322; Auth saudável; Edge 405 e versão worktree-a8fea356-d48bef4c63598522feca04114055de1a1fd9ceeb5b1ab6bf42576f952bb01f07. Provider mode=false; casos selecionados=4; excluídos pelo predicado determinístico=0. Exclusão determinística não determina dependência do provider. Lote sequencial, orçamento interno máximo 7.000 Neurons/dia.
+
+- 2026-12-11T00:29:31.307Z campaign-2026-12-11T00-29-15.759Z: checkpoint de 4 cenários — AVAIL-007=approved/independent-sql-match, AVAIL-008=approved/independent-sql-match, AVAIL-009=approved/independent-sql-match, AVAIL-010=approved/independent-sql-match. Respostas de leitura sem SQL independente permanecem pendentes; propostas de escrita permanecem pendentes até confirmação isolada e verificação antes/depois.

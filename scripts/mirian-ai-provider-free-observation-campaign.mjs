@@ -849,6 +849,7 @@ function providerFreeDeterministicPath(scenario) {
     Boolean(explicitNextAvailableServiceQuery(messages)) ||
     Boolean(deterministicAdminReadPlan(messages)) ||
     needsAvailabilityDateClarification(activeContext) ||
+    Boolean(deterministicAdminReadPlan(messages)) ||
     needsScheduleDateClarification(activeContext) ||
     needsScheduleValidationClarification(lastUser) ||
     needsAmbiguousPeriodClarification(activeContext) ||

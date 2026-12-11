@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-10T20:28:53.053Z",
+  "generatedAt": "2026-12-11T00:29:31.256Z",
   "branch": "homolog/mirian-ai-functional",
   "architectureVersion": "hybrid-v1",
   "summary": {
@@ -23796,21 +23796,39 @@
             "embeddingCalls": 0,
             "ragExecutions": 0,
             "neuronConsumption": 0
+          },
+          {
+            "attemptId": "campaign-2026-12-11T00-29-15.759Z:AVAIL-007",
+            "level": "isolated-e2e-observation",
+            "environment": "Supabase isolado loopback 5174/54321/54322; Edge local; identidade Auth sintética",
+            "expectedRoute": "A",
+            "actualRoute": null,
+            "evidence": "campaign-2026-12-11T00-29-15.759Z:AVAIL-007",
+            "observed": "Você tem 84 horários disponíveis em dezembro.",
+            "comparison": "independent-sql-match",
+            "status": "approved",
+            "httpStatus": 200,
+            "latencyMs": 503,
+            "providerCalls": 0,
+            "embeddingCalls": 0,
+            "ragExecutions": 0,
+            "neuronConsumption": 0
           }
         ],
         "statusLabel": "APROVADO",
         "blockedReason": null
       },
       "result": {
-        "obtained": "Você tem 94 horários disponíveis em dezembro.",
+        "obtained": "Você tem 84 horários disponíveis em dezembro.",
         "comparison": "match",
-        "evidence": "mirian-ai-local-deterministic-2026-12-09T10-02-retest.ndjson",
+        "evidence": "campaign-2026-12-11T00-29-15.759Z:AVAIL-007",
         "status": "approved",
-        "correction": "Prior failure was an incorrect independent oracle; corrected RPC comparison passed individually.",
+        "correction": null,
         "httpStatus": 200,
         "testType": "isolated-functional-e2e-required",
-        "independentReference": "PostgreSQL isolated list_client_available_starts per date/service with distinct date/start-time count.",
-        "functionVersion": "worktree-a8fea356-af4c35556c5f5b2cdc50f1b98c68a30eadfd9a045970d2d4cc605c24c3839957"
+        "independentReference": "PostgreSQL isolado, consulta SQL independente (availability-count-rpc), comparada individualmente à resposta.",
+        "functionVersion": "worktree-a8fea356-d48bef4c63598522feca04114055de1a1fd9ceeb5b1ab6bf42576f952bb01f07",
+        "responseClass": null
       }
     },
     {
@@ -23927,21 +23945,39 @@
             "embeddingCalls": 0,
             "ragExecutions": 0,
             "neuronConsumption": 0
+          },
+          {
+            "attemptId": "campaign-2026-12-11T00-29-15.759Z:AVAIL-008",
+            "level": "isolated-e2e-observation",
+            "environment": "Supabase isolado loopback 5174/54321/54322; Edge local; identidade Auth sintética",
+            "expectedRoute": "A",
+            "actualRoute": null,
+            "evidence": "campaign-2026-12-11T00-29-15.759Z:AVAIL-008",
+            "observed": "Você tem 84 horários disponíveis em dezembro.",
+            "comparison": "independent-sql-match",
+            "status": "approved",
+            "httpStatus": 200,
+            "latencyMs": 1078,
+            "providerCalls": 0,
+            "embeddingCalls": 0,
+            "ragExecutions": 0,
+            "neuronConsumption": 0
           }
         ],
         "statusLabel": "APROVADO",
         "blockedReason": null
       },
       "result": {
-        "obtained": "Você tem 94 horários disponíveis em dezembro.",
+        "obtained": "Você tem 84 horários disponíveis em dezembro.",
         "comparison": "match",
-        "evidence": "mirian-ai-local-deterministic-2026-12-09T10-02-retest.ndjson",
+        "evidence": "campaign-2026-12-11T00-29-15.759Z:AVAIL-008",
         "status": "approved",
-        "correction": "Prior failure was an incorrect independent oracle; corrected RPC comparison passed individually.",
+        "correction": null,
         "httpStatus": 200,
         "testType": "isolated-functional-e2e-required",
-        "independentReference": "PostgreSQL isolated list_client_available_starts per date/service with distinct date/start-time count.",
-        "functionVersion": "worktree-a8fea356-af4c35556c5f5b2cdc50f1b98c68a30eadfd9a045970d2d4cc605c24c3839957"
+        "independentReference": "PostgreSQL isolado, consulta SQL independente (availability-count-rpc), comparada individualmente à resposta.",
+        "functionVersion": "worktree-a8fea356-d48bef4c63598522feca04114055de1a1fd9ceeb5b1ab6bf42576f952bb01f07",
+        "responseClass": null
       }
     },
     {
@@ -24058,21 +24094,39 @@
             "embeddingCalls": 0,
             "ragExecutions": 0,
             "neuronConsumption": 0
+          },
+          {
+            "attemptId": "campaign-2026-12-11T00-29-15.759Z:AVAIL-009",
+            "level": "isolated-e2e-observation",
+            "environment": "Supabase isolado loopback 5174/54321/54322; Edge local; identidade Auth sintética",
+            "expectedRoute": "A",
+            "actualRoute": null,
+            "evidence": "campaign-2026-12-11T00-29-15.759Z:AVAIL-009",
+            "observed": "Você tem 84 horários disponíveis em dezembro.",
+            "comparison": "independent-sql-match",
+            "status": "approved",
+            "httpStatus": 200,
+            "latencyMs": 1531,
+            "providerCalls": 0,
+            "embeddingCalls": 0,
+            "ragExecutions": 0,
+            "neuronConsumption": 0
           }
         ],
         "statusLabel": "APROVADO",
         "blockedReason": null
       },
       "result": {
-        "obtained": "Você tem 94 horários disponíveis em dezembro.",
+        "obtained": "Você tem 84 horários disponíveis em dezembro.",
         "comparison": "match",
-        "evidence": "mirian-ai-local-deterministic-2026-12-09T10-02-retest.ndjson",
+        "evidence": "campaign-2026-12-11T00-29-15.759Z:AVAIL-009",
         "status": "approved",
-        "correction": "Prior failure was an incorrect independent oracle; corrected RPC comparison passed individually.",
+        "correction": null,
         "httpStatus": 200,
         "testType": "isolated-functional-e2e-required",
-        "independentReference": "PostgreSQL isolated list_client_available_starts per date/service with distinct date/start-time count.",
-        "functionVersion": "worktree-a8fea356-af4c35556c5f5b2cdc50f1b98c68a30eadfd9a045970d2d4cc605c24c3839957"
+        "independentReference": "PostgreSQL isolado, consulta SQL independente (availability-count-rpc), comparada individualmente à resposta.",
+        "functionVersion": "worktree-a8fea356-d48bef4c63598522feca04114055de1a1fd9ceeb5b1ab6bf42576f952bb01f07",
+        "responseClass": null
       }
     },
     {
@@ -24189,21 +24243,39 @@
             "embeddingCalls": 0,
             "ragExecutions": 0,
             "neuronConsumption": 0
+          },
+          {
+            "attemptId": "campaign-2026-12-11T00-29-15.759Z:AVAIL-010",
+            "level": "isolated-e2e-observation",
+            "environment": "Supabase isolado loopback 5174/54321/54322; Edge local; identidade Auth sintética",
+            "expectedRoute": "A",
+            "actualRoute": null,
+            "evidence": "campaign-2026-12-11T00-29-15.759Z:AVAIL-010",
+            "observed": "Você tem 84 horários disponíveis em dezembro.",
+            "comparison": "independent-sql-match",
+            "status": "approved",
+            "httpStatus": 200,
+            "latencyMs": 738,
+            "providerCalls": 0,
+            "embeddingCalls": 0,
+            "ragExecutions": 0,
+            "neuronConsumption": 0
           }
         ],
         "statusLabel": "APROVADO",
         "blockedReason": null
       },
       "result": {
-        "obtained": "Você tem 94 horários disponíveis em dezembro.",
+        "obtained": "Você tem 84 horários disponíveis em dezembro.",
         "comparison": "match",
-        "evidence": "mirian-ai-local-deterministic-2026-12-09T10-02-retest.ndjson",
+        "evidence": "campaign-2026-12-11T00-29-15.759Z:AVAIL-010",
         "status": "approved",
-        "correction": "Prior failure was an incorrect independent oracle; corrected RPC comparison passed individually.",
+        "correction": null,
         "httpStatus": 200,
         "testType": "isolated-functional-e2e-required",
-        "independentReference": "PostgreSQL isolated list_client_available_starts per date/service with distinct date/start-time count.",
-        "functionVersion": "worktree-a8fea356-af4c35556c5f5b2cdc50f1b98c68a30eadfd9a045970d2d4cc605c24c3839957"
+        "independentReference": "PostgreSQL isolado, consulta SQL independente (availability-count-rpc), comparada individualmente à resposta.",
+        "functionVersion": "worktree-a8fea356-d48bef4c63598522feca04114055de1a1fd9ceeb5b1ab6bf42576f952bb01f07",
+        "responseClass": null
       }
     },
     {

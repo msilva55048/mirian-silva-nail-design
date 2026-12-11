@@ -7,7 +7,34 @@ export type KnowledgeSource = {
   content: string;
 };
 
-/** Select a fixed, non-identifying retrieval query instead of embedding user text. */
+/**
+ * Documentation questions have no operational tool intent. Keep a narrow
+ * syntactic allowlist so business-data reads and writes still require tools.
+ */
+export function isKnowledgeOnlyRequest(message: string): boolean {
+  const normalized = message.normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .toLocaleLowerCase("pt-BR").trim();
+  const explicitDocumentationRequest = /^(?:explique|explica|descreva|descreve|quais regras documentadas|quais informacoes documentadas|qual procedimento documentado|como cuidar|como funciona|o que dizem os documentos)\b/
+    .test(normalized);
+  const asksForBusinessData =
+    /\b(?:quant[oa]s?|tenho|meus?|minhas?|consulte|liste|mostre|exiba)\b/.test(normalized) &&
+    /\b(?:clientes?|agenda|agend\w*|atendiment\w*|horari\w*|vagas?|servic\w*|fatur\w*|pre[cç]o\w*|valor\w*)\b/.test(normalized);
+  return explicitDocumentationRequest && !asksForBusinessData;
+}
+
+function safeRetrievalTopic(message: string): string {
+  return message
+    .replace(/\[DADO_PRIVADO_\d{4}\]/g, " ")
+    .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, " ")
+    .replace(/(?:\+?55\s*)?(?:\(?\d{2}\)?\s*)?(?:9\s*)?\d(?:[\s.-]*\d){7,10}/g, " ")
+    .replace(/\b(?:telefone|celular|e-?mail)\s+[\p{L}\p{N}._%+-]+/giu, " ")
+    .replace(/\bcliente(?:\s+(?:chamada?|nova|cadastrada))?\s+[\p{Lu}][\p{L}'-]*(?:\s+[\p{Lu}][\p{L}'-]*){0,2}/gu, " cliente ")
+    .replace(/\bpara\s+[\p{Lu}][\p{L}'-]*(?:\s+[\p{Lu}][\p{L}'-]*){0,2}/gu, " para cliente ")
+    .replace(/\b(?:cliente(?:\s+(?:chamada?|nova|cadastrada))?|clienta|agendamento|agenda|atendimento)\s+(?:de|da|do|para)\s+[\p{Lu}][\p{L}'-]*(?:\s+[\p{Lu}][\p{L}'-]*){0,2}/gu, " cliente ")
+    .replace(/\s+/g, " ").trim().slice(0, 700);
+}
+
+/** Build a domain query enriched with the already privacy-masked user topic. */
 export function knowledgeQueryForRequest(message: string): string | null {
   const normalized = message.normalize("NFD").replace(/[\u0300-\u036f]/g, "")
     .toLocaleLowerCase("pt-BR");
@@ -19,42 +46,39 @@ export function knowledgeQueryForRequest(message: string): string | null {
     /\b(regra\w*|politic\w*|procediment\w*|base de conhecimento|document\w*|orientac\w*|funciona\w*|explique\w*|explica\w*|descreva\w*|criter\w*|como cuidar|como fazer|como devo|o que fazer|quando devo|quando fazer|qual criterio|quais criterios)\b/
       .test(normalized);
   if (!asksForDocumentedGuidance) return null;
+  let query: string;
   if (/\b(manuten\w*|cuidad\w*|unha\w*)\b/.test(normalized)) {
-    return "informações documentadas sobre cuidados estéticos e manutenção das unhas";
-  }
-  if (/\b(espera|fila|encaix\w*|oportunidade\w*)\b/.test(normalized)) {
-    return "regras documentadas de lista de espera e oportunidades de horário";
-  }
-  if (/\b(indicacao|recompensa|desconto|beneficio)\b/.test(normalized)) {
-    return "regras documentadas de indicações e recompensas";
-  }
-  if (
+    query = "informações documentadas sobre cuidados estéticos e manutenção das unhas";
+  } else if (/\b(espera|fila|encaix\w*|oportunidade\w*)\b/.test(normalized)) {
+    query = "regras documentadas de lista de espera e oportunidades de horário";
+  } else if (/\b(indicacao|recompensa|desconto|beneficio)\b/.test(normalized)) {
+    query = "regras documentadas de indicações e recompensas";
+  } else if (
     /\b(whatsapp|mensag\w*|lembret\w*|push|confirm\w*|notific\w*)\b/.test(
       normalized,
     )
   ) {
-    return "regras documentadas de mensagens, WhatsApp e notificações";
-  }
-  if (
+    query = "regras documentadas de mensagens, WhatsApp e notificações";
+  } else if (
     /\b(financeir\w*|fatur\w*|anamnese|cadast\w*|dado pessoal)\b/.test(
       normalized,
     )
   ) {
-    return "regras documentadas de financeiro, cadastros e privacidade";
-  }
-  if (asksForScheduleRule) {
-    return "regras documentadas da grade semanal, horários e expediente";
-  }
-  if (
+    query = "regras documentadas de financeiro, cadastros e privacidade";
+  } else if (asksForScheduleRule) {
+    query = "regras documentadas da grade semanal, horários e expediente";
+  } else if (
     /\b(agenda|agend\w*|atendiment\w*|horari\w*|disponibil\w*|bloque\w*|feriad\w*|remarc\w*|conflit\w*)\b/
       .test(normalized)
   ) {
-    return "regras documentadas de agenda, horários, duração, conflitos, bloqueios, feriados, criação e remarcação";
+    query = "regras documentadas de agenda, horários, duração, conflitos, bloqueios, feriados, criação e remarcação";
+  } else if (/\b(servic\w*|pre[cç]o\w*|valor\w*|durac\w*)\b/.test(normalized)) {
+    query = "regras documentadas sobre serviços, preços e durações";
+  } else {
+    query = "informações e regras documentadas sobre o funcionamento do site Mirian Silva Nail Design";
   }
-  if (/\b(servic\w*|pre[cç]o\w*|valor\w*|durac\w*)\b/.test(normalized)) {
-    return "regras documentadas sobre serviços, preços e durações";
-  }
-  return "informações e regras documentadas sobre o funcionamento do site Mirian Silva Nail Design";
+  const topic = safeRetrievalTopic(message);
+  return topic ? `${query}\nTema específico solicitado: ${topic}` : query;
 }
 
 export function filterKnowledgeMatches<T extends { similarity: number }>(

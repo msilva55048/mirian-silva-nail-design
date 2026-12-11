@@ -1,18 +1,56 @@
-import { knowledgeQueryForRequest } from "../_shared/knowledge.ts";
+import {
+  isKnowledgeOnlyRequest,
+  knowledgeQueryForRequest,
+} from "../_shared/knowledge.ts";
+import { isExplicitMutationRequest } from "../_shared/toolSelection.ts";
 
 const denoTest = (globalThis as typeof globalThis & {
   Deno: { test(name: string, test: () => void): void };
 }).Deno;
 
-denoTest.test("retrieval query omits names and phone numbers from an operational command", () => {
+denoTest.test("retrieval query preserves specific topic terms and omits identifiers", () => {
   const query = knowledgeQueryForRequest(
     "Quais regras documentadas determinam horários disponíveis para Cliente Teste, telefone TELEFONE_TESTE?",
   );
   if (!query?.includes("agenda")) {
-    throw new Error(`Unexpected fixed RAG query: ${query}`);
+    throw new Error(`Unexpected domain RAG query: ${query}`);
   }
   if (query.includes("Cliente Teste") || query.includes("TELEFONE_TESTE")) {
     throw new Error("User identifiers must not be sent to embeddings.");
+  }
+  const clientNameQuery = knowledgeQueryForRequest(
+    "Explique as regras documentadas para a cliente Claudete.",
+  );
+  if (clientNameQuery?.includes("Claudete")) {
+    throw new Error("A customer name must not be sent to the embedding request.");
+  }
+  const canary = knowledgeQueryForRequest(
+    "Explique os cuidados e a manutenção da esmaltação fictícia Azul-Teste.",
+  );
+  if (!canary?.toLocaleLowerCase("pt-BR").includes("azul-teste")) {
+    throw new Error("The specific synthetic subject must reach vector retrieval.");
+  }
+});
+
+denoTest.test("clear documentation questions do not require operational tools", () => {
+  const knowledgeQuestions = [
+    "Explique os cuidados e a manutenção da esmaltação fictícia Azul-Teste.",
+    "Descreva os cuidados da técnica fictícia Violeta-Teste.",
+    "Explique regras documentadas sobre o procedimento fictício Ônix-Lunar-Q7.",
+    "Explique informações e regras documentadas de cuidados estéticos e manutenção das unhas.",
+  ];
+  if (knowledgeQuestions.some((message) => !isKnowledgeOnlyRequest(message))) {
+    throw new Error("Explicit documentation-only intent should use RAG without forced tools.");
+  }
+  const mixedWrite = "Explique regras documentadas e agende uma cliente.";
+  if (isKnowledgeOnlyRequest(mixedWrite) && !isExplicitMutationRequest(mixedWrite)) {
+    throw new Error("A request that includes a write must not be classified as knowledge-only.");
+  }
+  if (isKnowledgeOnlyRequest("Explique as regras documentadas e quantas clientes tenho.")) {
+    throw new Error("A mixed documentation and business-data request must still require its read tool.");
+  }
+  if (knowledgeQuestions.some((message) => isExplicitMutationRequest(message))) {
+    throw new Error("Documentation-only questions must not be classified as mutations.");
   }
 });
 
