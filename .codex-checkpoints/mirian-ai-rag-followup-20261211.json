@@ -36,6 +36,12 @@
       "The client audience case did not expose the admin marker; the admin audience case also failed to recover its marker.",
       "Current code fixes and unit regressions have not yet passed replacement real provider E2Es; RAG remains a release blocker."
     ],
+    "diagnosedNoSource400ControlFlow": {
+      "evidence": "The previous no-source observation made one embedding call and zero LLM calls, then returned model-context-too-large HTTP 400.",
+      "cause": "The old route used hasOperationalIntent directly for requiresTool. The phrase 'procedimento' matches the operational root procediment\\w*, so the knowledge-only no-source fallback guarded by retrievalQuery && !requiresTool was skipped and the oversized model request reached the context-size guard.",
+      "currentCorrection": "Explicit documentation-only requests are now classified by isKnowledgeOnlyRequest, clear their selected tool list, and do not require a tool unless an explicit mutation is present. Thus the no-source path can return its safe abstention before serializing a model prompt.",
+      "realProviderConfirmation": "not yet verified because further provider calls are suspended pending same-window quota reconciliation"
+    },
     "previousProviderBatch": {
       "evidence": ".codex-checkpoints/mirian-ai-rag-e2e-2026-12-10T23-41-35.008Z.json",
       "chatModel": "@cf/zai-org/glm-4.7-flash",
