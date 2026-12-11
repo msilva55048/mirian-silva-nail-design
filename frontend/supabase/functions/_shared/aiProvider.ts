@@ -39,7 +39,8 @@ type ChatRequest = {
   tools?: ChatTool[];
   tool_choice?: "auto" | "required";
   store?: boolean;
-  max_tokens?: number;
+  max_completion_tokens?: number;
+  chat_template_kwargs?: { enable_thinking?: boolean };
 };
 
 type ChatResponse = {

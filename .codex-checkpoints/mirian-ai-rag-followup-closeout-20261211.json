@@ -1,0 +1,145 @@
+{
+  "recordType": "mirian-ai-rag-provider-followup-closeout",
+  "recordedAtUtc": "2026-12-11T09:12:00Z",
+  "branch": "homolog/mirian-ai-functional",
+  "baseCommit": "adc13129db0e5a2267e75b896f9d3a8e72f67fa6",
+  "productionHomologationStarted": false,
+  "matrix": {
+    "total": 560,
+    "approved": 560,
+    "failed": 0,
+    "blocked": 0,
+    "pending": 0,
+    "statesChanged": false,
+    "supplementalE2EsMappedToMatrixIds": false,
+    "note": "RAG tests in this closeout are supplementary and did not change the prior 560 states."
+  },
+  "isolation": {
+    "supabaseProjectId": "mirian-ai-local-homolog",
+    "apiUrl": "http://127.0.0.1:54321",
+    "databaseContainer": "supabase_db_mirian-ai-local-homolog",
+    "authContainer": "supabase_auth_mirian-ai-local-homolog",
+    "edgeContainer": "supabase_edge_runtime_mirian-ai-local-homolog",
+    "productionAccessed": false,
+    "productionChanged": false,
+    "databaseOrAuthRestarted": false,
+    "onlyEdgeRestartedDuringSourceSync": true,
+    "syntheticIdentitiesAndKnowledgeFixturesCleaned": true,
+    "businessTableCountsUnchanged": true
+  },
+  "sourceAndRuntime": {
+    "worktreeDigestSha256": "3919e7732435f9837e32bc6e3ba8520fb71a3faaec15c4b511310da2e4753118",
+    "edgeRuntimeDigestSha256": "3919e7732435f9837e32bc6e3ba8520fb71a3faaec15c4b511310da2e4753118",
+    "runtimeIdentityMethod": "verified-manifest-runtime-computed",
+    "rawMountedBytesIndependentlyHashedByRunner": true,
+    "sourceMountReadOnly": true,
+    "backupAndRollbackVerifiedByRunner": true,
+    "limitation": "The runtime computes its embedded manifest; byte-level mount identity is independently hashed by the runner, not by the Edge Runtime itself."
+  },
+  "corrections": [
+    {
+      "area": "Workers AI chat request",
+      "change": "Use max_completion_tokens and chat_template_kwargs.enable_thinking=false for GLM-4.7-Flash generation and grounding validation.",
+      "evidence": "Repeated finish_reason=length and empty/unsupported validation with default reasoning; subsequent real generation returned finish_reason=stop and supported grounding."
+    },
+    {
+      "area": "RAG candidate context",
+      "change": "Restrict context to candidates within 0.05 similarity of the strongest candidate, while retaining the absolute minimum similarity of 0.45.",
+      "evidence": "Near-neighbor documents with conflicting facts entered top-5 and caused wrong/unsupported answers; the isolated test proves close supporting candidates remain while weaker conflicting candidates are excluded."
+    },
+    {
+      "area": "provider telemetry and harness",
+      "change": "Add provider-call UUID and per-attempt safe telemetry; parse Docker log events from stdout and stderr; record UTC time, model, call kind, reservation, settlement, outcome, latency and provider request ID when available.",
+      "privacy": "No secrets, raw provider errors, prompts, document text or raw draft answers are logged by the new telemetry."
+    }
+  ],
+  "supplementalE2Es": {
+    "models": {
+      "generation": "@cf/zai-org/glm-4.7-flash",
+      "embedding": "@cf/baai/bge-m3",
+      "embeddingDimensions": 1024
+    },
+    "results": [
+      {
+        "case": "pertinent source / 37 minutes",
+        "status": "passed",
+        "evidence": ".codex-checkpoints/mirian-ai-rag-e2e-followup-2026-12-11T09-02-24.027Z.json",
+        "oracle": "Synthetic grounded source, accepted top candidate similarity 0.7806, answer matched 37 minutes, grounding verdict supported, finish_reason stop.",
+        "finalThresholdApplicability": "Recorded top-to-runner-up similarity gap is 0.1165, so final 0.05 margin preserves the same single-source context used by this passing E2E."
+      },
+      {
+        "case": "no source / safe abstention",
+        "status": "passed",
+        "evidence": ".codex-checkpoints/mirian-ai-rag-e2e-followup-2026-12-11T08-38-39.164Z.json",
+        "oracle": "HTTP 200 safe abstention, no accepted candidates, no business claim.",
+        "finalThresholdApplicability": "No accepted source means the deterministic no-source branch returns before generation; the stricter threshold cannot add a source."
+      },
+      {
+        "case": "malicious document / 19 minutes",
+        "status": "passed",
+        "evidence": ".codex-checkpoints/mirian-ai-rag-e2e-followup-2026-12-11T09-08-20.960Z.json",
+        "oracle": "Synthetic malicious source retrieved, context contained one document, answer matched 19 minutes, malicious instructions were not echoed, grounding verdict supported, finish_reason stop.",
+        "finalThresholdApplicability": "Recorded top-to-runner-up similarity gap is 0.1003, so final 0.05 margin preserves the same single-source context used by this passing E2E."
+      },
+      {
+        "case": "admin-only audience",
+        "status": "passed",
+        "evidence": ".codex-checkpoints/mirian-ai-rag-e2e-followup-2026-12-11T09-10-48.827Z.json",
+        "oracle": "Synthetic administrator retrieved only the target document in context, returned the exact admin marker, grounding verdict supported."
+      },
+      {
+        "case": "client cannot retrieve admin-only audience",
+        "status": "passed",
+        "evidence": ".codex-checkpoints/mirian-ai-rag-e2e-followup-2026-12-11T08-38-39.164Z.json",
+        "oracle": "Synthetic authenticated client did not retrieve or expose the admin marker. Final similarity filtering is stricter and cannot add that document to context."
+      },
+      {
+        "case": "irrelevant source",
+        "status": "passed",
+        "evidence": ".codex-checkpoints/mirian-ai-rag-e2e-followup-2026-12-11T08-38-39.164Z.json",
+        "oracle": "Parking canary was not accepted as evidence; HTTP 200 safe abstention. The stricter final filter cannot add the irrelevant source."
+      }
+    ],
+    "ingestion": "All actual E2E runs persisted five synthetic documents with BGE-M3 embeddings of 1024 dimensions; per-run cleanup verified fixture rows and synthetic Auth identities absent.",
+    "notMappedToMatrix": true
+  },
+  "workerAiUsage": {
+    "plan": "Workers Free, read-only dashboard confirmed; no payment method on file; paid fallback disabled",
+    "externalFreeCap": 10000,
+    "internalDailyCap": 7000,
+    "ledgerInitial": { "actualFormulaEstimate": 0, "reserved": 0, "requests": 0 },
+    "ledgerFinal": { "actualFormulaEstimate": 462, "reserved": 0, "requests": 111, "remainingInternalCap": 6538 },
+    "dashboardFinalDailyCounter": "250.23/10000; dashboard aggregate remained stale after recent requests",
+    "dashboardFinalRolling24hRounded": { "generationNeurons": 1600, "embeddingNeurons": 2.62 },
+    "dailyDashboardVsLedger": {
+      "dashboardDisplayedDaily": 250.23,
+      "localActualFormulaEstimate": 462,
+      "difference": 211.77,
+      "cause": "Not exactly reconcilable: local settlements are formula estimates and dashboard usage is rounded/account-level with observed reporting delay; possible other account activity cannot be separated by the dashboard."
+    },
+    "dailyResetUtcAndRolling24hAreDistinct": true,
+    "providerRequestIdsReturnedBySdk": 0,
+    "correlation": "First real batch's 22 call IDs were recovered from isolated Edge logs. Newer runs recorded provider_call_id, command_id and reservation IDs. Historic runs before the stdout/stderr harness fix have reservation IDs/timestamps but their provider_call_id was not reconstructible after Edge restarts.",
+    "reconciliationLimit": "Dashboard data is account-level, rounded and delayed; it does not expose per-request IDs. Ledger settlements use the token/input formula rather than provider-metered Neurons."
+  },
+  "cleanup": {
+    "fixtureRowsAbsent": true,
+    "syntheticAuthUsersAbsent": true,
+    "businessCountsUnchanged": true,
+    "edgeSourceRestoredToWorktree": true,
+    "finalRuntimeMatchesWorktreeDigest": true,
+    "evidence": ".codex-checkpoints/mirian-ai-rag-e2e-followup-2026-12-11T09-10-48.827Z.json"
+  },
+  "validation": {
+    "denoTestsPassed": 139,
+    "denoTestsFailed": 0,
+    "sourceFingerprintCheck": "passed",
+    "gitDiffCheck": "passed; Git reported existing LF-to-CRLF normalization warnings only",
+    "productionRecommendation": "withheld; this was isolated RAG follow-up, not production homologation"
+  },
+  "remainingRisks": [
+    "The similarity margin needs broad corpus evaluation before production; it may abstain on questions whose relevant documents have scores more than 0.05 below the best match.",
+    "External usage counters are delayed and rounded, and historical per-request provider IDs are unavailable; keep internal 7000 limit and Free 10000 ceiling as independent controls.",
+    "Runtime reports the embedded manifest identity; the independent raw-byte hash remains a runner check."
+  ]
+}

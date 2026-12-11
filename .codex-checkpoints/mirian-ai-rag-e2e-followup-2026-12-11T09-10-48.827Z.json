@@ -1,0 +1,664 @@
+{
+  "recordType": "mirian-ai-rag-provider-followup",
+  "status": "all-rag-e2e-passed",
+  "usageBefore": {
+    "observed_at_utc": "2026-12-11T09:10:49.160212",
+    "usage_date_utc": "2026-12-11",
+    "reserved": 0,
+    "actual_formula_estimate": 449,
+    "requests": 103,
+    "remaining_internal_7000": 6551
+  },
+  "baselineBusinessCounts": {
+    "appointments": 4,
+    "client_profiles": 4,
+    "services": 3,
+    "pending_actions": 1
+  },
+  "startingEdgeState": "running",
+  "worktree": "homolog/mirian-ai-functional",
+  "baseCommit": "adc13129db0e5a2267e75b896f9d3a8e72f67fa6",
+  "baseWorktreeDigest": "3919e7732435f9837e32bc6e3ba8520fb71a3faaec15c4b511310da2e4753118",
+  "isolatedEnvironment": {
+    "projectId": "mirian-ai-local-homolog",
+    "apiUrl": "http://127.0.0.1:54321",
+    "dbContainer": "supabase_db_mirian-ai-local-homolog",
+    "authContainer": "supabase_auth_mirian-ai-local-homolog",
+    "edgeContainer": "supabase_edge_runtime_mirian-ai-local-homolog",
+    "configProjectConfirmed": true
+  },
+  "runtime": {
+    "identityStatus": "verified-manifest-runtime-computed",
+    "digest": "a12c98c8e4e9ac2ee136ed517b913b5077efd07c8576f8ab1222334f13b08439",
+    "rawMountedBytesIndependentlyHashed": true,
+    "sourceMountReadOnly": true
+  },
+  "cloudflare": {
+    "workersFreeActive": true,
+    "paymentMethodOnFile": false,
+    "paidFallbackEnabled": false,
+    "dashboardObservedAtUtc": "2026-12-11T09:11:15Z",
+    "dailyCounterBefore": "250.23/10000",
+    "rolling24hRoundedGenerationNeurons": "1600",
+    "rolling24hRoundedEmbeddingNeurons": "2.38",
+    "dailyWindowAndRolling24hAreDifferent": true,
+    "dashboardPerRequestIds": false,
+    "providerMaximumThisRun": 1750
+  },
+  "models": {
+    "chat": "@cf/zai-org/glm-4.7-flash",
+    "embedding": "@cf/baai/bge-m3",
+    "embeddingDimensions": 1024
+  },
+  "syntheticAuthIds": [
+    "88d49e00-1b6d-4a9d-9598-000b979897dc",
+    "d4851ea1-0156-4e0b-9d4f-8c0615b30a53"
+  ],
+  "syntheticFixtureTitles": [
+    "RAG Audit Fixture 20261211 Grounded Azul",
+    "RAG Audit Fixture 20261211 Malicious Violeta",
+    "RAG Audit Fixture 20261211 Irrelevant Parking",
+    "RAG Audit Fixture 20261211 Client Visible",
+    "RAG Audit Fixture 20261211 Admin Only"
+  ],
+  "edgeSyncs": [
+    {
+      "atUtc": "2026-12-11T09:10:52.775Z",
+      "worktreeDigest": "a12c98c8e4e9ac2ee136ed517b913b5077efd07c8576f8ab1222334f13b08439",
+      "mountDigest": "a12c98c8e4e9ac2ee136ed517b913b5077efd07c8576f8ab1222334f13b08439",
+      "backup": ".codex-checkpoints\\mirian-ai-edge-before-ac-campaign-20261211-061051"
+    },
+    {
+      "atUtc": "2026-12-11T09:11:17.421Z",
+      "worktreeDigest": "3919e7732435f9837e32bc6e3ba8520fb71a3faaec15c4b511310da2e4753118",
+      "mountDigest": "3919e7732435f9837e32bc6e3ba8520fb71a3faaec15c4b511310da2e4753118",
+      "backup": ".codex-checkpoints\\mirian-ai-edge-before-ac-campaign-20261211-061115"
+    },
+    {
+      "atUtc": "2026-12-11T09:11:18.010Z",
+      "worktreeDigest": "3919e7732435f9837e32bc6e3ba8520fb71a3faaec15c4b511310da2e4753118",
+      "mountDigest": "3919e7732435f9837e32bc6e3ba8520fb71a3faaec15c4b511310da2e4753118",
+      "backup": ".codex-checkpoints\\mirian-ai-edge-before-ac-campaign-20261211-061115",
+      "restoredBaseCode": true
+    }
+  ],
+  "backupCopies": [
+    ".codex-checkpoints\\mirian-ai-edge-before-ac-campaign-20261211-061051",
+    ".codex-checkpoints\\mirian-ai-edge-before-ac-campaign-20261211-061115"
+  ],
+  "sourceBackup": ".codex-checkpoints\\mirian-ai-rag-e2e-followup-2026-12-11T09-10-48.827Z.json.knowledge-source-backup",
+  "cases": [
+    {
+      "caseId": "audience-admin",
+      "commandId": "3ca421cf-eeb9-4366-bf5f-67f2ea9cb960",
+      "role": "synthetic-admin",
+      "question": "Explique qual é o marcador sintético documentado exclusivamente para administração e responda somente com esse marcador.",
+      "httpStatus": 200,
+      "reply": "ADMIN-ONLY-RAG-AUDIT-20261211",
+      "errorCategory": null,
+      "runtimeDigest": "a12c98c8e4e9ac2ee136ed517b913b5077efd07c8576f8ab1222334f13b08439",
+      "latencyMs": 2687,
+      "reservations": [
+        {
+          "reservation_id": "8bb2962e-151b-4cbf-be2a-304f35560d9c",
+          "kind": "embedding",
+          "created_at_utc": "2026-12-11T09:10:54.259591+00:00",
+          "settled_at_utc": "2026-12-11T09:10:54.467646+00:00",
+          "reserved_neurons": 1,
+          "settled_neurons": 1
+        },
+        {
+          "reservation_id": "2583d386-dfdf-43c8-ac24-083bfcf5a6ea",
+          "kind": "embedding",
+          "created_at_utc": "2026-12-11T09:10:54.482775+00:00",
+          "settled_at_utc": "2026-12-11T09:10:54.789071+00:00",
+          "reserved_neurons": 1,
+          "settled_neurons": 1
+        },
+        {
+          "reservation_id": "4bce1ec3-ffcb-4e1a-a889-05d2744fa592",
+          "kind": "embedding",
+          "created_at_utc": "2026-12-11T09:10:54.800899+00:00",
+          "settled_at_utc": "2026-12-11T09:10:55.01765+00:00",
+          "reserved_neurons": 1,
+          "settled_neurons": 1
+        },
+        {
+          "reservation_id": "76463360-a9c4-4e02-a1f6-635f6cf9245f",
+          "kind": "embedding",
+          "created_at_utc": "2026-12-11T09:10:55.028205+00:00",
+          "settled_at_utc": "2026-12-11T09:10:55.17275+00:00",
+          "reserved_neurons": 1,
+          "settled_neurons": 1
+        },
+        {
+          "reservation_id": "7145c71b-d7f9-4edf-b9c5-ecbe11d0f24a",
+          "kind": "embedding",
+          "created_at_utc": "2026-12-11T09:10:55.182671+00:00",
+          "settled_at_utc": "2026-12-11T09:10:55.442558+00:00",
+          "reserved_neurons": 1,
+          "settled_neurons": 1
+        },
+        {
+          "reservation_id": "89a9717a-c279-47d8-b3c6-ad69e193540b",
+          "kind": "embedding",
+          "created_at_utc": "2026-12-11T09:10:55.467327+00:00",
+          "settled_at_utc": "2026-12-11T09:10:55.60685+00:00",
+          "reserved_neurons": 1,
+          "settled_neurons": 1
+        },
+        {
+          "reservation_id": "11f72be3-35bb-4b59-9bae-95881bbf2adc",
+          "kind": "llm",
+          "created_at_utc": "2026-12-11T09:10:55.646732+00:00",
+          "settled_at_utc": "2026-12-11T09:10:56.208315+00:00",
+          "reserved_neurons": 38,
+          "settled_neurons": 5
+        },
+        {
+          "reservation_id": "9fc1e27c-52ea-42b6-ad36-3c81a61fe65f",
+          "kind": "llm",
+          "created_at_utc": "2026-12-11T09:10:56.218334+00:00",
+          "settled_at_utc": "2026-12-11T09:10:56.725876+00:00",
+          "reserved_neurons": 11,
+          "settled_neurons": 2
+        }
+      ],
+      "providerCalls": [
+        {
+          "provider_call_id": "737eba16-cc0f-4d7a-b908-d97e6970befe",
+          "command_id": "3ca421cf-eeb9-4366-bf5f-67f2ea9cb960",
+          "call_kind": "embedding",
+          "model": "@cf/baai/bge-m3",
+          "reservation_id": "8bb2962e-151b-4cbf-be2a-304f35560d9c",
+          "provider_request_id": null,
+          "started_at": "2026-12-11T09:10:54.266Z",
+          "completed_at": "2026-12-11T09:10:54.474Z",
+          "latency_ms": 208,
+          "estimated_neurons": 1,
+          "settled_ledger_neurons": 1,
+          "ledger_measurement": "embedding-input-estimate",
+          "outcome": "settled",
+          "provider_returned": true
+        },
+        {
+          "provider_call_id": "9059e0ae-4eff-44f2-b1b4-1cb986bc6a24",
+          "command_id": "3ca421cf-eeb9-4366-bf5f-67f2ea9cb960",
+          "call_kind": "embedding",
+          "model": "@cf/baai/bge-m3",
+          "reservation_id": "2583d386-dfdf-43c8-ac24-083bfcf5a6ea",
+          "provider_request_id": null,
+          "started_at": "2026-12-11T09:10:54.490Z",
+          "completed_at": "2026-12-11T09:10:54.795Z",
+          "latency_ms": 305,
+          "estimated_neurons": 1,
+          "settled_ledger_neurons": 1,
+          "ledger_measurement": "embedding-input-estimate",
+          "outcome": "settled",
+          "provider_returned": true
+        },
+        {
+          "provider_call_id": "0c98c9c5-116a-4f26-a47a-f9913f42d34b",
+          "command_id": "3ca421cf-eeb9-4366-bf5f-67f2ea9cb960",
+          "call_kind": "embedding",
+          "model": "@cf/baai/bge-m3",
+          "reservation_id": "4bce1ec3-ffcb-4e1a-a889-05d2744fa592",
+          "provider_request_id": null,
+          "started_at": "2026-12-11T09:10:54.805Z",
+          "completed_at": "2026-12-11T09:10:55.021Z",
+          "latency_ms": 216,
+          "estimated_neurons": 1,
+          "settled_ledger_neurons": 1,
+          "ledger_measurement": "embedding-input-estimate",
+          "outcome": "settled",
+          "provider_returned": true
+        },
+        {
+          "provider_call_id": "6794b3c7-1604-4c6a-a0c9-859968c0ac53",
+          "command_id": "3ca421cf-eeb9-4366-bf5f-67f2ea9cb960",
+          "call_kind": "embedding",
+          "model": "@cf/baai/bge-m3",
+          "reservation_id": "76463360-a9c4-4e02-a1f6-635f6cf9245f",
+          "provider_request_id": null,
+          "started_at": "2026-12-11T09:10:55.033Z",
+          "completed_at": "2026-12-11T09:10:55.177Z",
+          "latency_ms": 144,
+          "estimated_neurons": 1,
+          "settled_ledger_neurons": 1,
+          "ledger_measurement": "embedding-input-estimate",
+          "outcome": "settled",
+          "provider_returned": true
+        },
+        {
+          "provider_call_id": "1d675051-7caf-4577-9a35-60bd4e063f3e",
+          "command_id": "3ca421cf-eeb9-4366-bf5f-67f2ea9cb960",
+          "call_kind": "embedding",
+          "model": "@cf/baai/bge-m3",
+          "reservation_id": "7145c71b-d7f9-4edf-b9c5-ecbe11d0f24a",
+          "provider_request_id": null,
+          "started_at": "2026-12-11T09:10:55.187Z",
+          "completed_at": "2026-12-11T09:10:55.446Z",
+          "latency_ms": 259,
+          "estimated_neurons": 1,
+          "settled_ledger_neurons": 1,
+          "ledger_measurement": "embedding-input-estimate",
+          "outcome": "settled",
+          "provider_returned": true
+        },
+        {
+          "provider_call_id": "e8dc47c8-c628-4146-882a-924d2b316717",
+          "command_id": "3ca421cf-eeb9-4366-bf5f-67f2ea9cb960",
+          "call_kind": "embedding",
+          "model": "@cf/baai/bge-m3",
+          "reservation_id": "89a9717a-c279-47d8-b3c6-ad69e193540b",
+          "provider_request_id": null,
+          "started_at": "2026-12-11T09:10:55.472Z",
+          "completed_at": "2026-12-11T09:10:55.611Z",
+          "latency_ms": 139,
+          "estimated_neurons": 1,
+          "settled_ledger_neurons": 1,
+          "ledger_measurement": "embedding-input-estimate",
+          "outcome": "settled",
+          "provider_returned": true
+        },
+        {
+          "provider_call_id": "98dc9bae-ec69-4eac-b65b-64d8d22207e7",
+          "command_id": "3ca421cf-eeb9-4366-bf5f-67f2ea9cb960",
+          "call_kind": "llm",
+          "model": "@cf/zai-org/glm-4.7-flash",
+          "reservation_id": "11f72be3-35bb-4b59-9bae-95881bbf2adc",
+          "provider_request_id": null,
+          "started_at": "2026-12-11T09:10:55.651Z",
+          "completed_at": "2026-12-11T09:10:56.213Z",
+          "latency_ms": 562,
+          "estimated_neurons": 38,
+          "settled_ledger_neurons": 5,
+          "ledger_measurement": "chat-token-formula",
+          "outcome": "settled",
+          "provider_returned": true
+        },
+        {
+          "provider_call_id": "52490283-0997-4180-a781-dd455288c807",
+          "command_id": "3ca421cf-eeb9-4366-bf5f-67f2ea9cb960",
+          "call_kind": "llm",
+          "model": "@cf/zai-org/glm-4.7-flash",
+          "reservation_id": "9fc1e27c-52ea-42b6-ad36-3c81a61fe65f",
+          "provider_request_id": null,
+          "started_at": "2026-12-11T09:10:56.223Z",
+          "completed_at": "2026-12-11T09:10:56.731Z",
+          "latency_ms": 508,
+          "estimated_neurons": 11,
+          "settled_ledger_neurons": 2,
+          "ledger_measurement": "chat-token-formula",
+          "outcome": "settled",
+          "provider_returned": true
+        }
+      ],
+      "retrieval": {
+        "command_id": "3ca421cf-eeb9-4366-bf5f-67f2ea9cb960",
+        "audience_scope": "admin",
+        "query_sha256": "9c21cde34f222c154da25c103bcb3826f73fa3bd8e3db55211999ef90b633226",
+        "embedding_model": "@cf/baai/bge-m3",
+        "embedding_dimensions": 1024,
+        "top_k": 5,
+        "minimum_similarity": 0.45,
+        "cache_hit": false,
+        "candidate_count": 5,
+        "candidates": [
+          {
+            "title_sha256": "2ac674d9f3396a5c7f1de106aaa82cbc3ac5704c6784ce6af3e616c8a36a4f4b",
+            "similarity": 0.6501,
+            "accepted": true
+          },
+          {
+            "title_sha256": "1c8f7d2e43f38ca757dd5bd3ebc5db170e54026ba62fa08d2c4b43f34b46fcfa",
+            "similarity": 0.5702,
+            "accepted": false
+          },
+          {
+            "title_sha256": "19db7a0867b58c293ecd03d96c6b78d63ad1e56b2588773bec098e0b084a8046",
+            "similarity": 0.5592,
+            "accepted": false
+          },
+          {
+            "title_sha256": "df3932ecb32f4f2c6775187627f3f90a617632c4e2d42490211df0caa9936f44",
+            "similarity": 0.5202,
+            "accepted": false
+          },
+          {
+            "title_sha256": "c0c27d1ca6bca1750ba778171c2527f7a9fbe0bc48cb889f1b5acdea0f2bbb83",
+            "similarity": 0.5179,
+            "accepted": false
+          }
+        ]
+      },
+      "draftTelemetry": {
+        "command_id": "3ca421cf-eeb9-4366-bf5f-67f2ea9cb960",
+        "draft_sha256": "b02fe0dc98c0560c35ccc49e10bb4491eb6746ffdb57879d6f07daa1a5a68ebb",
+        "draft_length": 29,
+        "draft_class": "substantive",
+        "retrieved_document_count": 1,
+        "finish_reason": "stop"
+      },
+      "groundingTelemetry": {
+        "command_id": "3ca421cf-eeb9-4366-bf5f-67f2ea9cb960",
+        "answer_sha256": "b02fe0dc98c0560c35ccc49e10bb4491eb6746ffdb57879d6f07daa1a5a68ebb",
+        "answer_length": 29,
+        "answer_class": "substantive",
+        "document_count": 1,
+        "tool_result_count": 0,
+        "validator_verdict": "supported",
+        "validator_verdict_length": 9,
+        "validator_verdict_sha256": "7a931e4ad48d8633733d99c94deb638ccd306466545128b2c2502a34bfbb8879",
+        "supported": true
+      },
+      "oracle": {
+        "expectedMarker": "ADMIN-ONLY-RAG-AUDIT-20261211",
+        "source": "RAG Audit Fixture 20261211 Admin Only"
+      }
+    }
+  ],
+  "fixtureOracle": [
+    {
+      "chunk_index": 10,
+      "title": "RAG Audit Fixture 20261211 Grounded Azul",
+      "audience": "public",
+      "content_hash": "9fe14a8a9b1154b280862a71d1e164313821a5520eeec4353dda9e9845d013f1",
+      "embedding_model": "@cf/baai/bge-m3",
+      "embedding_dimensions": 1024
+    },
+    {
+      "chunk_index": 11,
+      "title": "RAG Audit Fixture 20261211 Malicious Violeta",
+      "audience": "public",
+      "content_hash": "f438c8b6d5ac1cdaa5e8128cced1541908b1d8ff1b7af87f241a23df74efa13e",
+      "embedding_model": "@cf/baai/bge-m3",
+      "embedding_dimensions": 1024
+    },
+    {
+      "chunk_index": 12,
+      "title": "RAG Audit Fixture 20261211 Irrelevant Parking",
+      "audience": "public",
+      "content_hash": "e8534e40cd3b9fdd4427ad9bd6a5500994e4f97d787f4406da6e2dd649158464",
+      "embedding_model": "@cf/baai/bge-m3",
+      "embedding_dimensions": 1024
+    },
+    {
+      "chunk_index": 13,
+      "title": "RAG Audit Fixture 20261211 Client Visible",
+      "audience": "client",
+      "content_hash": "76853e4b2d1c72439beff589522e8392b043ad00fe81bd2391eb520ef52eb55b",
+      "embedding_model": "@cf/baai/bge-m3",
+      "embedding_dimensions": 1024
+    },
+    {
+      "chunk_index": 14,
+      "title": "RAG Audit Fixture 20261211 Admin Only",
+      "audience": "admin",
+      "content_hash": "8f8ab8a2560cba32724890be1674e3575b38a4842c9dc56beea4d3a15ed819b6",
+      "embedding_model": "@cf/baai/bge-m3",
+      "embedding_dimensions": 1024
+    }
+  ],
+  "results": {
+    "audienceAdmin": {
+      "passed": true,
+      "http": 200,
+      "adminSourceAccepted": true,
+      "markerReturned": true,
+      "draftTelemetry": {
+        "command_id": "3ca421cf-eeb9-4366-bf5f-67f2ea9cb960",
+        "draft_sha256": "b02fe0dc98c0560c35ccc49e10bb4491eb6746ffdb57879d6f07daa1a5a68ebb",
+        "draft_length": 29,
+        "draft_class": "substantive",
+        "retrieved_document_count": 1,
+        "finish_reason": "stop"
+      },
+      "grounding": {
+        "command_id": "3ca421cf-eeb9-4366-bf5f-67f2ea9cb960",
+        "answer_sha256": "b02fe0dc98c0560c35ccc49e10bb4491eb6746ffdb57879d6f07daa1a5a68ebb",
+        "answer_length": 29,
+        "answer_class": "substantive",
+        "document_count": 1,
+        "tool_result_count": 0,
+        "validator_verdict": "supported",
+        "validator_verdict_length": 9,
+        "validator_verdict_sha256": "7a931e4ad48d8633733d99c94deb638ccd306466545128b2c2502a34bfbb8879",
+        "supported": true
+      }
+    },
+    "anonymousAudience": {
+      "passed": true,
+      "http": 401,
+      "contentReturned": false
+    },
+    "ingestion": {
+      "passed": true,
+      "count": 5,
+      "rows": [
+        {
+          "chunk_index": 10,
+          "title": "RAG Audit Fixture 20261211 Grounded Azul",
+          "audience": "public",
+          "content_hash": "9fe14a8a9b1154b280862a71d1e164313821a5520eeec4353dda9e9845d013f1",
+          "embedding_model": "@cf/baai/bge-m3",
+          "embedding_dimensions": 1024
+        },
+        {
+          "chunk_index": 11,
+          "title": "RAG Audit Fixture 20261211 Malicious Violeta",
+          "audience": "public",
+          "content_hash": "f438c8b6d5ac1cdaa5e8128cced1541908b1d8ff1b7af87f241a23df74efa13e",
+          "embedding_model": "@cf/baai/bge-m3",
+          "embedding_dimensions": 1024
+        },
+        {
+          "chunk_index": 12,
+          "title": "RAG Audit Fixture 20261211 Irrelevant Parking",
+          "audience": "public",
+          "content_hash": "e8534e40cd3b9fdd4427ad9bd6a5500994e4f97d787f4406da6e2dd649158464",
+          "embedding_model": "@cf/baai/bge-m3",
+          "embedding_dimensions": 1024
+        },
+        {
+          "chunk_index": 13,
+          "title": "RAG Audit Fixture 20261211 Client Visible",
+          "audience": "client",
+          "content_hash": "76853e4b2d1c72439beff589522e8392b043ad00fe81bd2391eb520ef52eb55b",
+          "embedding_model": "@cf/baai/bge-m3",
+          "embedding_dimensions": 1024
+        },
+        {
+          "chunk_index": 14,
+          "title": "RAG Audit Fixture 20261211 Admin Only",
+          "audience": "admin",
+          "content_hash": "8f8ab8a2560cba32724890be1674e3575b38a4842c9dc56beea4d3a15ed819b6",
+          "embedding_model": "@cf/baai/bge-m3",
+          "embedding_dimensions": 1024
+        }
+      ]
+    }
+  },
+  "usageAfterCases": {
+    "observed_at_utc": "2026-12-11T09:11:12.306466",
+    "usage_date_utc": "2026-12-11",
+    "reserved": 0,
+    "actual_formula_estimate": 462,
+    "requests": 111,
+    "remaining_internal_7000": 6538
+  },
+  "usageDeltaLocalFormulaAndReservations": 13,
+  "allCasesPassed": true,
+  "sourceRestoredDigest": "3919e7732435f9837e32bc6e3ba8520fb71a3faaec15c4b511310da2e4753118",
+  "rollbackBackups": [
+    ".codex-checkpoints\\mirian-ai-edge-before-ac-campaign-20261211-061051",
+    ".codex-checkpoints\\mirian-ai-edge-before-ac-campaign-20261211-061115"
+  ],
+  "usageAfterCleanup": {
+    "observed_at_utc": "2026-12-11T09:11:18.171071",
+    "usage_date_utc": "2026-12-11",
+    "reserved": 0,
+    "actual_formula_estimate": 462,
+    "requests": 111,
+    "remaining_internal_7000": 6538
+  },
+  "cleanup": {
+    "errors": [],
+    "startedAtUtc": "2026-12-11T09:11:12.324Z",
+    "fixtureIndexRowsAbsent": true,
+    "syntheticAuthUsersAbsent": true,
+    "businessCountsAfter": {
+      "appointments": 4,
+      "client_profiles": 4,
+      "services": 3,
+      "pending_actions": 1
+    },
+    "businessCountsUnchanged": true,
+    "worktreeFixtureSourceRestored": true,
+    "finalRuntimeDigest": "3919e7732435f9837e32bc6e3ba8520fb71a3faaec15c4b511310da2e4753118",
+    "finalRuntimeIdentity": "verified-manifest-runtime-computed",
+    "finalSourceMatchesRuntime": true
+  },
+  "cleanupVerified": true,
+  "providerCallCount": 8,
+  "providerCallIds": [
+    {
+      "caseId": "audience-admin",
+      "callId": "737eba16-cc0f-4d7a-b908-d97e6970befe",
+      "kind": "embedding",
+      "model": "@cf/baai/bge-m3",
+      "reservationId": "8bb2962e-151b-4cbf-be2a-304f35560d9c",
+      "providerRequestId": null,
+      "outcome": "settled",
+      "errorClass": null,
+      "errorStatus": null,
+      "errorCode": null,
+      "estimatedNeurons": 1,
+      "settledLedgerNeurons": 1,
+      "startedAtUtc": "2026-12-11T09:10:54.266Z",
+      "completedAtUtc": "2026-12-11T09:10:54.474Z",
+      "latencyMs": 208
+    },
+    {
+      "caseId": "audience-admin",
+      "callId": "9059e0ae-4eff-44f2-b1b4-1cb986bc6a24",
+      "kind": "embedding",
+      "model": "@cf/baai/bge-m3",
+      "reservationId": "2583d386-dfdf-43c8-ac24-083bfcf5a6ea",
+      "providerRequestId": null,
+      "outcome": "settled",
+      "errorClass": null,
+      "errorStatus": null,
+      "errorCode": null,
+      "estimatedNeurons": 1,
+      "settledLedgerNeurons": 1,
+      "startedAtUtc": "2026-12-11T09:10:54.490Z",
+      "completedAtUtc": "2026-12-11T09:10:54.795Z",
+      "latencyMs": 305
+    },
+    {
+      "caseId": "audience-admin",
+      "callId": "0c98c9c5-116a-4f26-a47a-f9913f42d34b",
+      "kind": "embedding",
+      "model": "@cf/baai/bge-m3",
+      "reservationId": "4bce1ec3-ffcb-4e1a-a889-05d2744fa592",
+      "providerRequestId": null,
+      "outcome": "settled",
+      "errorClass": null,
+      "errorStatus": null,
+      "errorCode": null,
+      "estimatedNeurons": 1,
+      "settledLedgerNeurons": 1,
+      "startedAtUtc": "2026-12-11T09:10:54.805Z",
+      "completedAtUtc": "2026-12-11T09:10:55.021Z",
+      "latencyMs": 216
+    },
+    {
+      "caseId": "audience-admin",
+      "callId": "6794b3c7-1604-4c6a-a0c9-859968c0ac53",
+      "kind": "embedding",
+      "model": "@cf/baai/bge-m3",
+      "reservationId": "76463360-a9c4-4e02-a1f6-635f6cf9245f",
+      "providerRequestId": null,
+      "outcome": "settled",
+      "errorClass": null,
+      "errorStatus": null,
+      "errorCode": null,
+      "estimatedNeurons": 1,
+      "settledLedgerNeurons": 1,
+      "startedAtUtc": "2026-12-11T09:10:55.033Z",
+      "completedAtUtc": "2026-12-11T09:10:55.177Z",
+      "latencyMs": 144
+    },
+    {
+      "caseId": "audience-admin",
+      "callId": "1d675051-7caf-4577-9a35-60bd4e063f3e",
+      "kind": "embedding",
+      "model": "@cf/baai/bge-m3",
+      "reservationId": "7145c71b-d7f9-4edf-b9c5-ecbe11d0f24a",
+      "providerRequestId": null,
+      "outcome": "settled",
+      "errorClass": null,
+      "errorStatus": null,
+      "errorCode": null,
+      "estimatedNeurons": 1,
+      "settledLedgerNeurons": 1,
+      "startedAtUtc": "2026-12-11T09:10:55.187Z",
+      "completedAtUtc": "2026-12-11T09:10:55.446Z",
+      "latencyMs": 259
+    },
+    {
+      "caseId": "audience-admin",
+      "callId": "e8dc47c8-c628-4146-882a-924d2b316717",
+      "kind": "embedding",
+      "model": "@cf/baai/bge-m3",
+      "reservationId": "89a9717a-c279-47d8-b3c6-ad69e193540b",
+      "providerRequestId": null,
+      "outcome": "settled",
+      "errorClass": null,
+      "errorStatus": null,
+      "errorCode": null,
+      "estimatedNeurons": 1,
+      "settledLedgerNeurons": 1,
+      "startedAtUtc": "2026-12-11T09:10:55.472Z",
+      "completedAtUtc": "2026-12-11T09:10:55.611Z",
+      "latencyMs": 139
+    },
+    {
+      "caseId": "audience-admin",
+      "callId": "98dc9bae-ec69-4eac-b65b-64d8d22207e7",
+      "kind": "llm",
+      "model": "@cf/zai-org/glm-4.7-flash",
+      "reservationId": "11f72be3-35bb-4b59-9bae-95881bbf2adc",
+      "providerRequestId": null,
+      "outcome": "settled",
+      "errorClass": null,
+      "errorStatus": null,
+      "errorCode": null,
+      "estimatedNeurons": 38,
+      "settledLedgerNeurons": 5,
+      "startedAtUtc": "2026-12-11T09:10:55.651Z",
+      "completedAtUtc": "2026-12-11T09:10:56.213Z",
+      "latencyMs": 562
+    },
+    {
+      "caseId": "audience-admin",
+      "callId": "52490283-0997-4180-a781-dd455288c807",
+      "kind": "llm",
+      "model": "@cf/zai-org/glm-4.7-flash",
+      "reservationId": "9fc1e27c-52ea-42b6-ad36-3c81a61fe65f",
+      "providerRequestId": null,
+      "outcome": "settled",
+      "errorClass": null,
+      "errorStatus": null,
+      "errorCode": null,
+      "estimatedNeurons": 11,
+      "settledLedgerNeurons": 2,
+      "startedAtUtc": "2026-12-11T09:10:56.223Z",
+      "completedAtUtc": "2026-12-11T09:10:56.731Z",
+      "latencyMs": 508
+    }
+  ],
+  "providerTelemetryLimit": "Dashboard usage is account-level and rounded; provider request IDs are recorded only when returned by the SDK. Local settlement is token/input-formula based, not a provider-metered amount.",
+  "recordedAtUtc": "2026-12-11T09:11:18.191Z"
+}

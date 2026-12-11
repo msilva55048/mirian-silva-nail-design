@@ -4,6 +4,32 @@ import {
   createMirianAiProvider,
 } from "../_shared/aiProvider.ts";
 
+Deno.test("provider forwards bounded output and disables GLM reasoning for concise grounded answers", async () => {
+  const previousFetch = globalThis.fetch;
+  const captured: { payload?: Record<string, unknown> } = {};
+  globalThis.fetch = async (_input, init) => {
+    captured.payload = JSON.parse(String(init?.body)) as Record<string, unknown>;
+    return Response.json({ choices: [{ message: { role: "assistant", content: "Resposta sintética" } }] });
+  };
+  try {
+    const provider = createMirianAiProvider({
+      get: (name) => ({ CLOUDFLARE_ACCOUNT_ID: "c".repeat(32), CLOUDFLARE_API_TOKEN: "synthetic-test-token" } as Record<string, string>)[name],
+    });
+    await provider.client.chat.completions.create({
+      model: provider.model,
+      messages: [{ role: "user", content: "Pergunta sintética" }],
+      max_completion_tokens: 250,
+      chat_template_kwargs: { enable_thinking: false },
+    });
+    if (captured.payload?.max_completion_tokens !== 250) throw new Error("Bounded completion token parameter was not forwarded.");
+    if ((captured.payload?.chat_template_kwargs as { enable_thinking?: boolean } | undefined)?.enable_thinking !== false) {
+      throw new Error("GLM thinking mode must be explicitly disabled to reserve completion tokens for the answer.");
+    }
+  } finally {
+    globalThis.fetch = previousFetch;
+  }
+});
+
 Deno.test("provider errors preserve HTTP status and exclude the response body", async () => {
   const previousFetch = globalThis.fetch;
   const responseBody = "private-provider-detail account=do-not-log";

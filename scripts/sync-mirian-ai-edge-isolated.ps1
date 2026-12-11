@@ -8,6 +8,13 @@ $edgeName = 'supabase_edge_runtime_mirian-ai-local-homolog'
 $projectId = 'mirian-ai-local-homolog'
 $dockerContext = 'desktop-linux'
 
+function Get-FileSha256([string]$path) {
+    $stream = [IO.File]::OpenRead($path)
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try { return ([BitConverter]::ToString($sha.ComputeHash($stream)).Replace('-', '').ToLowerInvariant()) }
+    finally { $sha.Dispose(); $stream.Dispose() }
+}
+
 function Get-ScopedDigest([string]$root) {
     $lines = [Collections.Generic.List[string]]::new()
     foreach ($name in @('mirian-ai', '_shared', 'deno.json', 'deno.lock')) {
@@ -16,11 +23,11 @@ function Get-ScopedDigest([string]$root) {
             $prefix = (Get-Item -LiteralPath $path).FullName.TrimEnd('\') + '\'
             foreach ($item in Get-ChildItem -LiteralPath $path -File -Force -Recurse | Sort-Object FullName) {
                 $relative = $item.FullName.Substring($prefix.Length).Replace('\', '/')
-                $hash = (Get-FileHash -LiteralPath $item.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+                $hash = Get-FileSha256 $item.FullName
                 $lines.Add("$name/$relative|$hash")
             }
         } else {
-            $hash = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant()
+            $hash = Get-FileSha256 $path
             $lines.Add("$name|$hash")
         }
     }
@@ -51,8 +58,10 @@ try { $supabaseHost = ([Uri]$supabaseUrlEnv[0].Substring('SUPABASE_URL='.Length)
 if ($supabaseHost -cne 'kong') { throw 'Edge Supabase URL is not the isolated Kong service; no sync performed.' }
 $sourceRootEnv = @($edge.Config.Env | Where-Object { $_ -like 'MIRIAN_AI_SOURCE_ROOT=*' } | Select-Object -First 1)
 if ($sourceRootEnv.Count -gt 1 -or ($sourceRootEnv.Count -eq 1 -and $sourceRootEnv[0].Substring('MIRIAN_AI_SOURCE_ROOT='.Length).TrimEnd('/') -cne $mounts[0].Destination.TrimEnd('/'))) { throw 'Edge source root does not match the inspected mount; no sync performed.' }
-$dbLabel = & docker --context $dockerContext inspect supabase_db_mirian-ai-local-homolog --format '{{index .Config.Labels "com.docker.compose.project"}}' 2>$null
-if ($LASTEXITCODE -ne 0 -or ($dbLabel -join '').Trim() -cne $projectId) { throw 'Isolated database project label mismatch; no sync performed.' }
+$dbJson = & docker --context $dockerContext inspect supabase_db_mirian-ai-local-homolog 2>$null
+if ($LASTEXITCODE -ne 0) { throw 'Isolated database inspect failed; no sync performed.' }
+try { $db = ($dbJson -join "`n") | ConvertFrom-Json } catch { throw 'Isolated database inspect was invalid; no sync performed.' }
+if ($db.Count -ne 1 -or $db[0].Config.Labels.'com.docker.compose.project' -cne $projectId) { throw 'Isolated database project label mismatch; no sync performed.' }
 foreach ($uri in @('http://127.0.0.1:54321/auth/v1/health', 'http://127.0.0.1:54321/rest/v1/')) {
     try { $health = Invoke-WebRequest -UseBasicParsing -Uri $uri -TimeoutSec 5 } catch { throw 'Isolated Supabase endpoint preflight failed; no sync performed.' }
     if ([int]$health.StatusCode -lt 200 -or [int]$health.StatusCode -ge 300) { throw 'Isolated Supabase endpoint preflight failed; no sync performed.' }
@@ -74,7 +83,7 @@ $sourceFingerprintExisted = Test-Path -LiteralPath $sourceFingerprintPath -PathT
 if ($sourceFingerprintExisted) { Copy-Item -LiteralPath $sourceFingerprintPath -Destination $backup -Force }
 $beforeHash = Get-ScopedDigest $target
 if ((Get-ScopedDigest $backup) -ne $beforeHash) { throw 'Pre-sync backup verification failed; mount not changed.' }
-if ($sourceFingerprintExisted -and (Get-FileHash -LiteralPath $sourceFingerprintPath -Algorithm SHA256).Hash -ne (Get-FileHash -LiteralPath (Join-Path $backup 'sourceFingerprint.ts') -Algorithm SHA256).Hash) { throw 'Pre-sync runtime manifest backup verification failed; mount not changed.' }
+if ($sourceFingerprintExisted -and (Get-FileSha256 $sourceFingerprintPath) -ne (Get-FileSha256 (Join-Path $backup 'sourceFingerprint.ts'))) { throw 'Pre-sync runtime manifest backup verification failed; mount not changed.' }
 @{ project = $projectId; container = $edgeName; target = $target; mountedDestination = $mounts[0].Destination; mountedDigest = $beforeHash; sourceFingerprintExisted = $sourceFingerprintExisted; backedUpAt = (Get-Date).ToUniversalTime().ToString('o'); databaseRestarted = $false; otherContainersRestarted = $false } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $backup 'rollback-metadata.json') -Encoding UTF8
 foreach ($name in @('mirian-ai', '_shared')) {
     $destination = Join-Path $target $name
@@ -86,7 +95,7 @@ Copy-Item -LiteralPath (Join-Path $source 'sourceFingerprint.ts') -Destination (
 $worktreeHash = Get-ScopedDigest $source
 $mountHash = Get-ScopedDigest $target
 if ($worktreeHash -ne $mountHash) { throw 'Post-sync SHA mismatch; Edge was not restarted. Backup retained.' }
-if ((Get-FileHash -LiteralPath (Join-Path $source 'sourceFingerprint.ts') -Algorithm SHA256).Hash -ne (Get-FileHash -LiteralPath (Join-Path $target 'sourceFingerprint.ts') -Algorithm SHA256).Hash) { throw 'Runtime manifest copy mismatch; Edge was not restarted. Backup retained.' }
+if ((Get-FileSha256 (Join-Path $source 'sourceFingerprint.ts')) -ne (Get-FileSha256 (Join-Path $target 'sourceFingerprint.ts'))) { throw 'Runtime manifest copy mismatch; Edge was not restarted. Backup retained.' }
 & docker --context $dockerContext restart $edgeName | Out-Null
 if ($LASTEXITCODE -ne 0) { throw 'Only Edge restart failed. Backup retained.' }
 [pscustomobject]@{ project = $projectId; container = $edgeName; backup = $backup; backupSha256 = $beforeHash; worktreeAndMountSha256 = $worktreeHash; onlyEdgeRestarted = $true; databaseOrAuthRestarted = $false; productionTouched = $false } | ConvertTo-Json -Compress

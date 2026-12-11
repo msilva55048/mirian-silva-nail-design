@@ -1,5 +1,6 @@
 export const MIRIAN_AI_KNOWLEDGE_REVISION = "2026-11-29.1";
 export const MIN_KNOWLEDGE_SIMILARITY = 0.45;
+export const MAX_KNOWLEDGE_CONTEXT_SIMILARITY_GAP = 0.05;
 
 export type KnowledgeSource = {
   audience: "public" | "client" | "admin";
@@ -85,9 +86,22 @@ export function filterKnowledgeMatches<T extends { similarity: number }>(
   items: T[],
   minimumSimilarity = MIN_KNOWLEDGE_SIMILARITY,
 ) {
+  const strongestMatch = items.reduce(
+    (best, item) => Number.isFinite(item.similarity)
+      ? Math.max(best, item.similarity)
+      : best,
+    Number.NEGATIVE_INFINITY,
+  );
+  if (!Number.isFinite(strongestMatch) || strongestMatch < minimumSimilarity) {
+    return [];
+  }
+  const contextFloor = Math.max(
+    minimumSimilarity,
+    strongestMatch - MAX_KNOWLEDGE_CONTEXT_SIMILARITY_GAP,
+  );
   return items.filter((item) =>
     Number.isFinite(item.similarity) &&
-    item.similarity >= minimumSimilarity
+    item.similarity >= contextFloor
   );
 }
 

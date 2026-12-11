@@ -78,6 +78,20 @@ denoTest.test("irrelevant semantic matches are excluded and documented care can 
   }
 });
 
+denoTest.test("RAG context excludes weaker near-neighbor documents that can conflict with the best source", async () => {
+  const { filterKnowledgeMatches } = await import("../_shared/knowledge.ts");
+  const matches = filterKnowledgeMatches([
+    { id: "target", similarity: 0.704 },
+    { id: "close-supporting-source", similarity: 0.675 },
+    { id: "conflicting-neighbor", similarity: 0.653 },
+    { id: "unrelated", similarity: 0.542 },
+    { id: "below-minimum", similarity: 0.21 },
+  ]);
+  if (matches.length !== 2 || matches[0].id !== "target" || matches[1].id !== "close-supporting-source") {
+    throw new Error("Only the strongest source and its close supporting sources should enter the model context.");
+  }
+});
+
 denoTest.test("routine transaction commands skip semantic retrieval", () => {
   const examples = [
     "Consulte o faturamento deste mês e compare com o anterior",

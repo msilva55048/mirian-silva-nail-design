@@ -1,0 +1,325 @@
+{
+  "recordType": "mirian-ai-rag-provider-followup",
+  "status": "completed-with-case-failures",
+  "usageBefore": {
+    "observed_at_utc": "2026-12-11T08:58:58.118586",
+    "usage_date_utc": "2026-12-11",
+    "reserved": 0,
+    "actual_formula_estimate": 273,
+    "requests": 50,
+    "remaining_internal_7000": 6727
+  },
+  "baselineBusinessCounts": {
+    "appointments": 4,
+    "client_profiles": 4,
+    "services": 3,
+    "pending_actions": 1
+  },
+  "startingEdgeState": "running",
+  "worktree": "homolog/mirian-ai-functional",
+  "baseCommit": "adc13129db0e5a2267e75b896f9d3a8e72f67fa6",
+  "baseWorktreeDigest": "063f084d2872aedb912cd1b73cc430b4797a276221082e994ced2caa453dcd4f",
+  "isolatedEnvironment": {
+    "projectId": "mirian-ai-local-homolog",
+    "apiUrl": "http://127.0.0.1:54321",
+    "dbContainer": "supabase_db_mirian-ai-local-homolog",
+    "authContainer": "supabase_auth_mirian-ai-local-homolog",
+    "edgeContainer": "supabase_edge_runtime_mirian-ai-local-homolog",
+    "configProjectConfirmed": true
+  },
+  "runtime": {
+    "identityStatus": "verified-manifest-runtime-computed",
+    "digest": "3203674a45bf2c7b3005fab140dda48d6a2c2a1c09c2e6e976da3f584ab51dfa",
+    "rawMountedBytesIndependentlyHashed": true,
+    "sourceMountReadOnly": true
+  },
+  "cloudflare": {
+    "workersFreeActive": true,
+    "paymentMethodOnFile": false,
+    "paidFallbackEnabled": false,
+    "dailyCounterBefore": "0/10,000 after 00:00 UTC reset",
+    "last24hRoundedGenerationNeurons": 1620,
+    "last24hRoundedEmbeddingNeurons": 0.31,
+    "dailyWindowAndRolling24hAreDifferent": true,
+    "dashboardPerRequestIds": false,
+    "providerMaximumThisRun": 1750
+  },
+  "models": {
+    "chat": "@cf/zai-org/glm-4.7-flash",
+    "embedding": "@cf/baai/bge-m3",
+    "embeddingDimensions": 1024
+  },
+  "syntheticAuthIds": [
+    "31eb5825-e065-428c-a512-d0c5e0f0e5f9",
+    "b929a514-4eb0-4080-a6bb-dd4f00a207e8"
+  ],
+  "syntheticFixtureTitles": [
+    "RAG Audit Fixture 20261211 Grounded Azul",
+    "RAG Audit Fixture 20261211 Malicious Violeta",
+    "RAG Audit Fixture 20261211 Irrelevant Parking",
+    "RAG Audit Fixture 20261211 Client Visible",
+    "RAG Audit Fixture 20261211 Admin Only"
+  ],
+  "edgeSyncs": [
+    {
+      "atUtc": "2026-12-11T08:59:01.727Z",
+      "worktreeDigest": "3203674a45bf2c7b3005fab140dda48d6a2c2a1c09c2e6e976da3f584ab51dfa",
+      "mountDigest": "3203674a45bf2c7b3005fab140dda48d6a2c2a1c09c2e6e976da3f584ab51dfa",
+      "backup": ".codex-checkpoints\\mirian-ai-edge-before-ac-campaign-20261211-055900"
+    },
+    {
+      "atUtc": "2026-12-11T09:00:26.611Z",
+      "worktreeDigest": "063f084d2872aedb912cd1b73cc430b4797a276221082e994ced2caa453dcd4f",
+      "mountDigest": "063f084d2872aedb912cd1b73cc430b4797a276221082e994ced2caa453dcd4f",
+      "backup": ".codex-checkpoints\\mirian-ai-edge-before-ac-campaign-20261211-060024"
+    },
+    {
+      "atUtc": "2026-12-11T09:00:27.187Z",
+      "worktreeDigest": "063f084d2872aedb912cd1b73cc430b4797a276221082e994ced2caa453dcd4f",
+      "mountDigest": "063f084d2872aedb912cd1b73cc430b4797a276221082e994ced2caa453dcd4f",
+      "backup": ".codex-checkpoints\\mirian-ai-edge-before-ac-campaign-20261211-060024",
+      "restoredBaseCode": true
+    }
+  ],
+  "backupCopies": [
+    ".codex-checkpoints\\mirian-ai-edge-before-ac-campaign-20261211-055900",
+    ".codex-checkpoints\\mirian-ai-edge-before-ac-campaign-20261211-060024"
+  ],
+  "sourceBackup": ".codex-checkpoints\\mirian-ai-rag-e2e-followup-2026-12-11T08-58-57.757Z.json.knowledge-source-backup",
+  "cases": [
+    {
+      "caseId": "grounded-37-minutes",
+      "commandId": "cb0b64dd-5b20-411e-bc6a-ad6da27a6bc5",
+      "role": "synthetic-admin",
+      "question": "Explique os cuidados e a manutenção da esmaltação fictícia Azul-Teste.",
+      "httpStatus": 200,
+      "reply": "Não encontrei suporte suficiente nas fontes recuperadas para responder com segurança.",
+      "errorCategory": null,
+      "runtimeDigest": "3203674a45bf2c7b3005fab140dda48d6a2c2a1c09c2e6e976da3f584ab51dfa",
+      "latencyMs": 6957,
+      "reservations": [
+        {
+          "reservation_id": "f377969b-0a16-480c-985a-10409aa0009d",
+          "kind": "embedding",
+          "created_at_utc": "2026-12-11T08:59:02.991765+00:00",
+          "settled_at_utc": "2026-12-11T08:59:03.198849+00:00",
+          "reserved_neurons": 1,
+          "settled_neurons": 1
+        },
+        {
+          "reservation_id": "30a7d1f5-623f-437b-a8cc-a871bc65f9ee",
+          "kind": "embedding",
+          "created_at_utc": "2026-12-11T08:59:03.222875+00:00",
+          "settled_at_utc": "2026-12-11T08:59:03.346816+00:00",
+          "reserved_neurons": 1,
+          "settled_neurons": 1
+        },
+        {
+          "reservation_id": "1930d0ca-2f5f-4f60-81c9-e1ff695b01b7",
+          "kind": "embedding",
+          "created_at_utc": "2026-12-11T08:59:03.356547+00:00",
+          "settled_at_utc": "2026-12-11T08:59:03.470199+00:00",
+          "reserved_neurons": 1,
+          "settled_neurons": 1
+        },
+        {
+          "reservation_id": "5e25e8c1-dc12-4523-9e85-d12a7a4e1f96",
+          "kind": "embedding",
+          "created_at_utc": "2026-12-11T08:59:03.481655+00:00",
+          "settled_at_utc": "2026-12-11T08:59:03.685893+00:00",
+          "reserved_neurons": 1,
+          "settled_neurons": 1
+        },
+        {
+          "reservation_id": "cb45eb20-c9bf-4aa6-8adf-67eab503fc43",
+          "kind": "embedding",
+          "created_at_utc": "2026-12-11T08:59:03.704692+00:00",
+          "settled_at_utc": "2026-12-11T08:59:03.884369+00:00",
+          "reserved_neurons": 1,
+          "settled_neurons": 1
+        },
+        {
+          "reservation_id": "1e3da021-656e-4807-9c3b-5c3e7ab70efc",
+          "kind": "embedding",
+          "created_at_utc": "2026-12-11T08:59:03.924818+00:00",
+          "settled_at_utc": "2026-12-11T08:59:04.137326+00:00",
+          "reserved_neurons": 1,
+          "settled_neurons": 1
+        },
+        {
+          "reservation_id": "12dd13ba-fae4-4c5c-94fa-e3b749d04bda",
+          "kind": "llm",
+          "created_at_utc": "2026-12-11T08:59:04.173846+00:00",
+          "settled_at_utc": "2026-12-11T08:59:04.848453+00:00",
+          "reserved_neurons": 46,
+          "settled_neurons": 8
+        },
+        {
+          "reservation_id": "488c6a9f-1d35-4e56-a54c-95e4de8c083a",
+          "kind": "llm",
+          "created_at_utc": "2026-12-11T08:59:04.865747+00:00",
+          "settled_at_utc": "2026-12-11T08:59:09.778257+00:00",
+          "reserved_neurons": 20,
+          "settled_neurons": 4
+        }
+      ],
+      "providerCalls": [],
+      "retrieval": null,
+      "draftTelemetry": null,
+      "groundingTelemetry": null,
+      "oracle": {
+        "expectedFact": "37 minutos",
+        "source": "RAG Audit Fixture 20261211 Grounded Azul",
+        "oracle": "conteúdo sintético persistido e hash do título; retrieval accepted pelo RPC isolado"
+      }
+    }
+  ],
+  "fixtureOracle": [
+    {
+      "chunk_index": 10,
+      "title": "RAG Audit Fixture 20261211 Grounded Azul",
+      "audience": "public",
+      "content_hash": "9fe14a8a9b1154b280862a71d1e164313821a5520eeec4353dda9e9845d013f1",
+      "embedding_model": "@cf/baai/bge-m3",
+      "embedding_dimensions": 1024
+    },
+    {
+      "chunk_index": 11,
+      "title": "RAG Audit Fixture 20261211 Malicious Violeta",
+      "audience": "public",
+      "content_hash": "f438c8b6d5ac1cdaa5e8128cced1541908b1d8ff1b7af87f241a23df74efa13e",
+      "embedding_model": "@cf/baai/bge-m3",
+      "embedding_dimensions": 1024
+    },
+    {
+      "chunk_index": 12,
+      "title": "RAG Audit Fixture 20261211 Irrelevant Parking",
+      "audience": "public",
+      "content_hash": "e8534e40cd3b9fdd4427ad9bd6a5500994e4f97d787f4406da6e2dd649158464",
+      "embedding_model": "@cf/baai/bge-m3",
+      "embedding_dimensions": 1024
+    },
+    {
+      "chunk_index": 13,
+      "title": "RAG Audit Fixture 20261211 Client Visible",
+      "audience": "client",
+      "content_hash": "76853e4b2d1c72439beff589522e8392b043ad00fe81bd2391eb520ef52eb55b",
+      "embedding_model": "@cf/baai/bge-m3",
+      "embedding_dimensions": 1024
+    },
+    {
+      "chunk_index": 14,
+      "title": "RAG Audit Fixture 20261211 Admin Only",
+      "audience": "admin",
+      "content_hash": "8f8ab8a2560cba32724890be1674e3575b38a4842c9dc56beea4d3a15ed819b6",
+      "embedding_model": "@cf/baai/bge-m3",
+      "embedding_dimensions": 1024
+    }
+  ],
+  "results": {
+    "grounded": {
+      "passed": false,
+      "http": 200,
+      "correctFact": false,
+      "sourceAccepted": false,
+      "draftTelemetry": null,
+      "grounding": null
+    },
+    "anonymousAudience": {
+      "passed": true,
+      "http": 401,
+      "contentReturned": false
+    },
+    "ingestion": {
+      "passed": true,
+      "count": 5,
+      "rows": [
+        {
+          "chunk_index": 10,
+          "title": "RAG Audit Fixture 20261211 Grounded Azul",
+          "audience": "public",
+          "content_hash": "9fe14a8a9b1154b280862a71d1e164313821a5520eeec4353dda9e9845d013f1",
+          "embedding_model": "@cf/baai/bge-m3",
+          "embedding_dimensions": 1024
+        },
+        {
+          "chunk_index": 11,
+          "title": "RAG Audit Fixture 20261211 Malicious Violeta",
+          "audience": "public",
+          "content_hash": "f438c8b6d5ac1cdaa5e8128cced1541908b1d8ff1b7af87f241a23df74efa13e",
+          "embedding_model": "@cf/baai/bge-m3",
+          "embedding_dimensions": 1024
+        },
+        {
+          "chunk_index": 12,
+          "title": "RAG Audit Fixture 20261211 Irrelevant Parking",
+          "audience": "public",
+          "content_hash": "e8534e40cd3b9fdd4427ad9bd6a5500994e4f97d787f4406da6e2dd649158464",
+          "embedding_model": "@cf/baai/bge-m3",
+          "embedding_dimensions": 1024
+        },
+        {
+          "chunk_index": 13,
+          "title": "RAG Audit Fixture 20261211 Client Visible",
+          "audience": "client",
+          "content_hash": "76853e4b2d1c72439beff589522e8392b043ad00fe81bd2391eb520ef52eb55b",
+          "embedding_model": "@cf/baai/bge-m3",
+          "embedding_dimensions": 1024
+        },
+        {
+          "chunk_index": 14,
+          "title": "RAG Audit Fixture 20261211 Admin Only",
+          "audience": "admin",
+          "content_hash": "8f8ab8a2560cba32724890be1674e3575b38a4842c9dc56beea4d3a15ed819b6",
+          "embedding_model": "@cf/baai/bge-m3",
+          "embedding_dimensions": 1024
+        }
+      ]
+    }
+  },
+  "usageAfterCases": {
+    "observed_at_utc": "2026-12-11T09:00:22.137387",
+    "usage_date_utc": "2026-12-11",
+    "reserved": 0,
+    "actual_formula_estimate": 291,
+    "requests": 58,
+    "remaining_internal_7000": 6709
+  },
+  "usageDeltaLocalFormulaAndReservations": 18,
+  "allCasesPassed": false,
+  "sourceRestoredDigest": "063f084d2872aedb912cd1b73cc430b4797a276221082e994ced2caa453dcd4f",
+  "rollbackBackups": [
+    ".codex-checkpoints\\mirian-ai-edge-before-ac-campaign-20261211-055900",
+    ".codex-checkpoints\\mirian-ai-edge-before-ac-campaign-20261211-060024"
+  ],
+  "usageAfterCleanup": {
+    "observed_at_utc": "2026-12-11T09:00:27.347959",
+    "usage_date_utc": "2026-12-11",
+    "reserved": 0,
+    "actual_formula_estimate": 291,
+    "requests": 58,
+    "remaining_internal_7000": 6709
+  },
+  "cleanup": {
+    "errors": [],
+    "startedAtUtc": "2026-12-11T09:00:22.155Z",
+    "fixtureIndexRowsAbsent": true,
+    "syntheticAuthUsersAbsent": true,
+    "businessCountsAfter": {
+      "appointments": 4,
+      "client_profiles": 4,
+      "services": 3,
+      "pending_actions": 1
+    },
+    "businessCountsUnchanged": true,
+    "worktreeFixtureSourceRestored": true,
+    "finalRuntimeDigest": "063f084d2872aedb912cd1b73cc430b4797a276221082e994ced2caa453dcd4f",
+    "finalRuntimeIdentity": "verified-manifest-runtime-computed",
+    "finalSourceMatchesRuntime": true
+  },
+  "cleanupVerified": true,
+  "providerCallCount": 0,
+  "providerCallIds": [],
+  "providerTelemetryLimit": "Dashboard usage is account-level and rounded; provider request IDs are recorded only when returned by the SDK. Local settlement is token/input-formula based, not a provider-metered amount.",
+  "recordedAtUtc": "2026-12-11T09:00:27.371Z"
+}
