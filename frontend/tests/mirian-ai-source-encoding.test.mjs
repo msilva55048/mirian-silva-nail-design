@@ -6,6 +6,11 @@ import {fileURLToPath} from "node:url";
 
 const frontendRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const functionsRoot = path.join(frontendRoot, "supabase/functions");
+const commonMojibake = /(?:Ã[\u0080-\u00BF]|Â[\u0080-\u00BF]|â€[\u0080-\u00BF]|â€™|â€œ|â€“|â€”)/u;
+
+function containsCommonMojibake(text) {
+  return commonMojibake.test(text);
+}
 
 async function sourceFiles(directory) {
   const entries = await readdir(directory, {withFileTypes: true});
@@ -27,8 +32,14 @@ test("Mirian AI runtime source is valid UTF-8 without replacement or common moji
     const bytes = await readFile(filename);
     const text = new TextDecoder("utf-8", {fatal: true}).decode(bytes);
     assert.equal(text.includes("\uFFFD"), false, `${filename} contains U+FFFD.`);
-    assert.equal(/(?:Ã.|Â.|â€|â€™|â€œ|â€“|â€”)/u.test(text), false, `${filename} contains mojibake.`);
+    assert.equal(containsCommonMojibake(text), false, `${filename} contains mojibake.`);
   }
+});
+
+test("UTF-8 source encoding distinguishes Portuguese accents from decoded mojibake", () => {
+  assert.equal(containsCommonMojibake("NÃO CONFIÁVEL; informações, atenção e horários."), false);
+  assert.equal(containsCommonMojibake("informaÃ§Ãµes"), true);
+  assert.equal(containsCommonMojibake("preÃ§o â€” atualizado"), true);
 });
 
 test("documented schedule guidance preserves the Portuguese word horários", async () => {
