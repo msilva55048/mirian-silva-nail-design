@@ -13,13 +13,14 @@ const adminEmail=process.env.MIRIAN_AI_TEST_ADMIN_EMAIL;
 const adminPassword=process.env.MIRIAN_AI_TEST_ADMIN_PASSWORD;
 const clientEmail=process.env.MIRIAN_AI_TEST_CLIENT_EMAIL;
 const evidencePath=process.env.MIRIAN_AI_EVIDENCE_PATH;
+const edgeLogPath=process.env.MIRIAN_AI_EDGE_LOG_PATH;
 const runId=process.env.GITHUB_RUN_ID;
 const commit=process.env.GITHUB_SHA;
 assert.equal(process.env.GITHUB_ACTIONS,"true","CTX-026 write E2E is restricted to a fresh hosted CI database.");
 assert.equal(new URL(apiUrl).origin,"http://127.0.0.1:54321");
 assert.equal(new URL(dbUrl).hostname,"127.0.0.1");
 assert.equal(new URL(dbUrl).port,"54322");
-assert.ok(key&&serviceKey&&adminEmail?.endsWith("@homolog.invalid")&&adminPassword&&clientEmail?.endsWith("@homolog.invalid")&&evidencePath&&runId&&/^[a-f0-9]{40}$/i.test(commit??""));
+assert.ok(key&&serviceKey&&adminEmail?.endsWith("@homolog.invalid")&&adminPassword&&clientEmail?.endsWith("@homolog.invalid")&&evidencePath&&edgeLogPath&&runId&&/^[a-f0-9]{40}$/i.test(commit??""));
 
 const fingerprintSource=readFileSync("frontend/supabase/functions/sourceFingerprint.ts","utf8");
 const sourceSha256=fingerprintSource.match(/MIRIAN_AI_SOURCE_FINGERPRINT_SHA256 = "([a-f0-9]{64})"/)?.[1];
@@ -41,6 +42,25 @@ const sql=(statement)=>{
   return result.stdout.trim();
 };
 const quote=(value)=>`'${String(value).replaceAll("'","''")}'`;
+const readSafeFailureDiagnostics=()=>{
+  try{
+    return readFileSync(edgeLogPath,"utf8").split(/\r?\n/)
+      .filter((line)=>line.includes("MIRIAN_AI_CONFIRMATION_FAILURE ")||line.includes("MIRIAN_AI_UPDATE_APPOINTMENT_FAILURE "))
+      .slice(-12).map((line)=>{
+        const marker=line.includes("MIRIAN_AI_CONFIRMATION_FAILURE ")?"MIRIAN_AI_CONFIRMATION_FAILURE ":"MIRIAN_AI_UPDATE_APPOINTMENT_FAILURE ";
+        const value=JSON.parse(line.slice(line.indexOf(marker)+marker.length));
+        return {
+          source:marker.trim(),
+          stage:["appointment-read","slot-validation","appointment-write"].includes(value.stage)?value.stage:null,
+          tool:value.tool==="update_appointment"?value.tool:null,
+          failureCategory:typeof value.failureCategory==="string"&&/^[a-z-]{1,64}$/.test(value.failureCategory)?value.failureCategory:null,
+          errorName:typeof value.errorName==="string"&&/^[A-Za-z0-9_]{1,64}$/.test(value.errorName)?value.errorName:null,
+          databaseCode:typeof value.databaseCode==="string"&&/^[A-Z0-9]{5}$/.test(value.databaseCode)?value.databaseCode:null,
+          dependencyStatus:Number.isInteger(value.dependencyStatus)?value.dependencyStatus:null,
+        };
+      });
+  }catch{return [];}
+};
 const request=async(path,body,token)=>fetch(`${apiUrl}${path}`,{method:"POST",headers:{apikey:key,authorization:`Bearer ${token}`,"content-type":"application/json"},body:JSON.stringify(body),signal:AbortSignal.timeout(30_000)});
 const baseline=JSON.parse(sql("select json_build_object('auth',(select count(*) from auth.users),'profiles',(select count(*) from public.client_profiles),'appointments',(select count(*) from public.appointments),'pending_actions',(select count(*) from public.mirian_ai_pending_actions),'open_reservations',(select count(*) from public.mirian_ai_neuron_reservations where settled_at is null))::text"));
 assert.equal(baseline.pending_actions,0,"Fresh CI DB unexpectedly contains a pending/indeterminate action; refusing CTX-026 write test.");
@@ -103,7 +123,7 @@ try{
   assert.deepEqual(invalidBefore,{status:"pending"});
   const invalidResponse=await request("/functions/v1/mirian-ai",{mode:"confirm",pending_action_id:invalidActionId},adminToken);
   const invalidBody=await invalidResponse.json();
-  const invalidStateAfter=JSON.parse(sql(`select json_build_object('status',(select status from public.mirian_ai_pending_actions where id=${quote(invalidActionId)}::uuid),'appointment_date',(select appointment_date::text from public.appointments where id=${quote(appointmentId)}::uuid),'start_time',(select to_char(start_time,'HH24:MI') from public.appointments where id=${quote(appointmentId)}::uuid),'failed_audit',(select count(*) from public.mirian_ai_operation_logs where actor_user_id=${quote(session.user.id)}::uuid and entity_id=${quote(appointmentId)}::uuid and tool_name='update_appointment' and outcome='failed' and created_at>=${quote(startedAt)}::timestamptz))::text`));
+  const invalidStateAfter=JSON.parse(sql(`select json_build_object('status',(select status from public.mirian_ai_pending_actions where id=${quote(invalidActionId)}::uuid),'appointment_date',(select appointment_date::text from public.appointments where id=${quote(appointmentId)}::uuid),'start_time',(select to_char(start_time,'HH24:MI') from public.appointments where id=${quote(appointmentId)}::uuid),'failed_audit',(select count(*) from public.mirian_ai_operation_logs where actor_user_id=${quote(session.user.id)}::uuid and event_type='action' and tool_name='update_appointment' and outcome='failed' and created_at>=${quote(startedAt)}::timestamptz))::text`));
   const validActionId=await createAction(validTime,selected.date);
   const validBefore=JSON.parse(sql(`select json_build_object('status',status)::text from public.mirian_ai_pending_actions where id=${quote(validActionId)}::uuid and owner_user_id=${quote(session.user.id)}::uuid`));
   const confirmation=await request("/functions/v1/mirian-ai",{mode:"confirm",pending_action_id:validActionId},adminToken);
@@ -130,11 +150,12 @@ finally{
 }
 
 const assessment=assessCtx026Evidence(record,record.cleanup,sourceSha256);
+record.safeFailureDiagnostics=readSafeFailureDiagnostics();
 record.evaluation={status:assessment.passed?"approved":"failed",comparison:assessment.comparison,checks:assessment.checks,failedChecks:assessment.failedChecks};
 const expected="Invalid input has no write effect; valid explicit confirmation is audited once and replay is idempotent.";
 const obtained=assessment.passed?expected:`Independent CTX-026 oracle mismatch: ${assessment.failedChecks.join(", ")||"E2E incomplete"}.`;
 appendFileSync(evidencePath,`${JSON.stringify({scenarioId:"CTX-026",testType:"isolated-write-e2e-required",httpStatus:record.validConfirmationHttpStatus??null,
   comparison:assessment.comparison,expected,obtained,evidence:`GitHub Actions run ${runId}:CTX-026`,independentReference:"Disposable GitHub Supabase PostgreSQL + authenticated Edge; independent before/after SQL, audit, replay and scoped cleanup.",
   functionVersion:`worktree-a8fea356-${sourceSha256}`,commit,providerCalls:record.providerCalls??0,embeddingCalls:record.embeddingCalls??0,ragExecutions:record.ragExecutions??0,neuronConsumption:0,ctx026Evidence:record})}\n`);
-if(caught||!assessment.passed)throw new Error(`CTX-026 disposable E2E did not satisfy the independent oracle (${assessment.failedChecks.join(",")||record.safeFailure||"unknown"}); scoped cleanup was ${record.cleanupVerified===true?"verified":"not verified"}.`);
+if(caught||!assessment.passed)throw new Error(`CTX-026 disposable E2E did not satisfy the independent oracle (${assessment.failedChecks.join(",")||record.safeFailure||"unknown"}); scoped cleanup was ${record.cleanupVerified===true?"verified":"not verified"}; safe failure diagnostics=${JSON.stringify(record.safeFailureDiagnostics)}.`);
 console.log(JSON.stringify({scenarioId:"CTX-026",status:"approved",comparison:"match",sourceSha256,cleanupVerified:true,protectedDatabaseAccess:false,projectId}));
