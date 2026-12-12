@@ -25,7 +25,7 @@ test("isolated Edge smoke env includes service role key without printing credent
 
     const result = spawnSync(process.execPath, [script, status, output], {
       encoding: "utf8",
-      env: {...process.env, RUNNER_TEMP: runnerTemp},
+      env: {...process.env, RUNNER_TEMP: runnerTemp, GITHUB_SHA: "local-source"},
     });
     assert.equal(result.status, 0, result.stderr);
     const visibleOutput = result.stdout.split(/\r?\n/).filter((line) => !line.startsWith("::add-mask::")).join("\n");
