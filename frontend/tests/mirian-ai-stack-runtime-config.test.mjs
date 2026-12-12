@@ -45,6 +45,11 @@ test("isolated Supabase stack preserves Edge runtime config, source identity and
     const prerequisite = await readFile(path.join(stackRoot, "supabase/migrations/00000000000001_homolog_admin_prerequisite.sql"), "utf8");
     assert.match(prerequisite, /admin_hidden_at\s+timestamptz/,
       "The isolated client_profiles baseline must match the production field used by client visibility queries.");
+    const anamnesis = prerequisite.match(/create table if not exists public\.client_anamnesis \(([\s\S]*?)\n\);/)?.[1] ?? "";
+    for (const column of ["birth_date date", "referral text", "pregnant text", "diabetes text", "bariatric text", "chemotherapy text", "thyroid text", "nail_biting text", "allergies text", "mycosis text", "continuous_medication text", "cleaning_products text", "profession text", "work_schedule text"]) {
+      assert.match(anamnesis, new RegExp(`\\b${column.replace(" ", "\\s+")}\\b`),
+        `The isolated anamnesis baseline must include ${column} with the source schema type.`);
+    }
     assert.deepEqual(
       await readFile(path.join(isolatedRoot, "admin-reset-client-password/index.ts")),
       await readFile(path.join(sourceRoot, "admin-reset-client-password/index.ts")),
