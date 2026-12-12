@@ -12,13 +12,15 @@ create function auth.uid() returns uuid language sql as $$ select null::uuid $$;
 create function auth.role() returns text language sql as $$ select null::text $$;
 create function public.is_admin() returns boolean language sql as $$ select true $$;
 create table appointments(id uuid primary key default gen_random_uuid(), client_id uuid, appointment_date date, start_time time, status text, duration_minutes integer default 90,
- confirmation_sent_at timestamptz, reminder_24h_sent_at timestamptz, reminder_2h_sent_at timestamptz, satisfaction_sent_at timestamptz,
- cancellation_requested_at timestamptz,cancellation_confirmed_at timestamptz,cancellation_reason text);
+ confirmation_sent_at timestamptz, reminder_2h_sent_at timestamptz);
 create table client_maintenance_reminders(id uuid primary key default gen_random_uuid(),appointment_id uuid unique,client_id uuid,status text default 'pending',completed_at timestamptz default now(),processed_at timestamptz);
 create table client_push_reminders(id uuid primary key default gen_random_uuid(),appointment_id uuid,client_id uuid,reminder_type text default 'two_hour',status text default 'pending',created_at timestamptz default now(),constraint client_push_reminders_appointment_id_reminder_type_key unique(appointment_id,reminder_type));
 `;
 await db.exec(schema);
-const sql = await readFile(new URL('../supabase/migrations/20261114211439_admin_reschedule_status_integrity.sql', import.meta.url), 'utf8');
+const sql = (await Promise.all([
+  '20261114211439_admin_reschedule_status_integrity.sql',
+  '20261212170000_admin_reschedule_schema_compatibility.sql',
+].map(file => readFile(new URL(`../supabase/migrations/${file}`, import.meta.url), 'utf8')))).join('\n');
 await db.exec(`
 insert into appointments(id,appointment_date,start_time,status) values
 ('00000000-0000-4000-8000-000000000001','2099-01-02','09:00','confirmed'),

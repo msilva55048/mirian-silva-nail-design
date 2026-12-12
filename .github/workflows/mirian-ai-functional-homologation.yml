@@ -160,7 +160,7 @@ jobs:
           else
             echo "No runtime scenario evidence was produced; preserving the checked-in matrix without changing scenario states."
           fi
-      - name: Verify matrix persistence changed only CTX-026
+      - name: Verify matrix persistence changed only evidenced scenarios
         if: always()
         run: node scripts/mirian-ai-ctx026-matrix-integrity.mjs assert "$RUNNER_TEMP/matrix-before-ctx026.json" "$RUNNER_TEMP/mirian-ai-evidence/matrix-results.jsonl"
       - name: Classify isolated Edge smoke diagnostics
