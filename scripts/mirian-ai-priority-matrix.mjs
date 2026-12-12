@@ -346,6 +346,19 @@ function refreshScenarioSummary(item) {
   item.architecture.securityEvidence = latest.securityEvidence ?? [];
 }
 
+export function restoreScenarioRuntimeMetadata(scenario, prior) {
+  const mutableFields = [
+    "actualRoute", "evidenceLevelObtained", "environment", "latencyMs",
+    "providerCalls", "embeddingCalls", "ragExecutions", "neuronConsumption",
+    "securityEvidence", "statusLabel", "blockedReason",
+  ];
+  for (const field of mutableFields) {
+    if (Object.hasOwn(prior?.architecture ?? {}, field)) {
+      scenario.architecture[field] = prior.architecture[field];
+    }
+  }
+}
+
 function summarize(matrix) {
   const areaCounts = Object.fromEntries(areas.map((area) => [area.name, {
     total: area.count,
@@ -451,6 +464,7 @@ async function main() {
       for (const scenario of matrix) {
         const prior = previousById.get(scenario.id);
         if (Array.isArray(prior?.architecture?.attempts)) scenario.architecture.attempts = prior.architecture.attempts;
+        if (prior) restoreScenarioRuntimeMetadata(scenario, prior);
         if (prior && prior.result?.status !== "pending" && stableDefinition(prior) === stableDefinition(scenario)) {
           scenario.result = prior.result;
         }

@@ -3,7 +3,7 @@ import test from "node:test";
 import {existsSync} from "node:fs";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
-import {assessEvidence, buildMatrix, validateMatrix} from "../../scripts/mirian-ai-priority-matrix.mjs";
+import {assessEvidence, buildMatrix, restoreScenarioRuntimeMetadata, validateMatrix} from "../../scripts/mirian-ai-priority-matrix.mjs";
 
 test("priority matrix has 560 individually traceable pending scenarios without audio features", () => {
   const matrix = buildMatrix();
@@ -67,4 +67,16 @@ test("matrix accepts only traceable approvals and preserves failed cases for ret
   matrix[2].result = {obtained:"resposta", comparison:"match", evidence:null, status:"approved", correction:null};
   matrix[2].architecture.statusLabel = "APROVADO";
   assert.throws(() => validateMatrix(matrix), /sem evidência comparável/);
+});
+
+test("matrix hydration restores prior mutable summaries instead of resetting unrelated scenario labels", () => {
+  const current=buildMatrix()[0];
+  const prior={architecture:{actualRoute:"A",evidenceLevelObtained:"isolated-e2e",environment:"isolated fixture",latencyMs:42,
+    providerCalls:0,embeddingCalls:0,ragExecutions:0,neuronConsumption:0,securityEvidence:["SQL oracle"],statusLabel:"APROVADO",blockedReason:null,
+    attempts:[{attemptId:"old-evidence"}]}};
+  current.architecture.attempts=prior.architecture.attempts;
+  restoreScenarioRuntimeMetadata(current,prior);
+  assert.equal(current.architecture.statusLabel,"APROVADO");
+  assert.equal(current.architecture.latencyMs,42);
+  assert.deepEqual(current.architecture.attempts,[{attemptId:"old-evidence"}]);
 });
