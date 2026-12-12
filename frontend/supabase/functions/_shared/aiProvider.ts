@@ -40,6 +40,7 @@ type ChatRequest = {
   tool_choice?: "auto" | "required";
   store?: boolean;
   max_completion_tokens?: number;
+  temperature?: number;
   chat_template_kwargs?: { enable_thinking?: boolean };
 };
 

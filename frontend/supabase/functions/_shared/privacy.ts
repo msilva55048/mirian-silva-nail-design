@@ -35,11 +35,21 @@ export function createPrivacyContext(): PrivacyContext {
 
   function maskText(value: string) {
     let result = value;
+    const structuredIdentifierRanges = [...value.matchAll(
+      /\b[A-Z][A-Z0-9]*(?:-[A-Z0-9]+){2,}-\d{6,12}\b/g,
+    )].map((match) => ({ start: match.index ?? 0, end: (match.index ?? 0) + match[0].length }));
+    const phoneMatches = [...value.matchAll(
+      /(?:\+?55\s*)?(?:\(?\d{2}\)?\s*)?(?:9\s*)?\d(?:[\s.-]*\d){7,10}/g,
+    )];
     const detected = [
       ...value.matchAll(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi),
-      ...value.matchAll(
-        /(?:\+?55\s*)?(?:\(?\d{2}\)?\s*)?(?:9\s*)?\d(?:[\s.-]*\d){7,10}/g,
-      ),
+      ...phoneMatches.filter((match) => {
+        const start = match.index ?? 0;
+        const end = start + match[0].length;
+        return !structuredIdentifierRanges.some((range) =>
+          range.start <= start && range.end >= end
+        );
+      }),
     ].map((match) => match[0]);
     const contextualNames = [
       ...value.matchAll(
@@ -48,9 +58,15 @@ export function createPrivacyContext(): PrivacyContext {
     ]
       .flatMap((marker) => {
         const end = (marker.index ?? 0) + marker[0].length;
-        const candidate = value.slice(end).match(
+        const remaining = value.slice(end);
+        const candidate = remaining.match(
           /^([\p{Lu}][\p{L}'-]*(?:\s+[\p{Lu}][\p{L}'-]*){0,3})/u,
         )?.[1];
+        const completeCandidate = candidate?.replace(/-+$/, "");
+        if (completeCandidate && completeCandidate.includes("-") &&
+          new RegExp(`^${escapeRegExp(completeCandidate)}-\\d+\\b`, "u").test(remaining)) {
+          return [];
+        }
         return candidate ? [candidate] : [];
       });
     detected.push(...contextualNames);

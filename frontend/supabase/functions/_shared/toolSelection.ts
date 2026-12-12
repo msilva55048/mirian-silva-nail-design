@@ -364,7 +364,7 @@ export function explicitWhatsAppPreviewQuery(messages: Array<{role:string;conten
   const last = [...messages].reverse().find((item) => item.role === "user");
   if (!last) return null;
   const text = NORMALIZE(last.content);
-  if (!/\b(prepar\w*|mont\w*|confer\w*|confir\w*)\b/.test(text) || !/\b(mensagem|confirmac\w*|lembrete|reagendament\w*)\b/.test(text)) return null;
+  if (!/\b(?:prepar\w*|mont\w*|conferir|confira|confere|conferem|conferiu|confirmar|confirme|confirma|confirmem|confirmou)\b/.test(text) || !/\b(mensagem|confirmac\w*|lembrete|reagendament\w*)\b/.test(text)) return null;
   const match = last.content.match(/\bcliente\s+(?:(?:fict[ií]cia)\s+)?([\p{L}\p{N}][\p{L}\p{N}'’-]*(?:\s+[\p{L}\p{N}][\p{L}\p{N}'’-]*){0,5})\s*[?.!]*$/iu);
   const client = match?.[1]?.trim().replace(/[.!?]+$/, "").replace(/\s+/g," ") ?? "";
   if (client.length < 2 || client.length > 100) return null;
@@ -377,7 +377,7 @@ export function needsWhatsAppTargetClarification(messages: Array<{role:string;co
   const last = [...messages].reverse().find((item) => item.role === "user");
   if (!last) return false;
   const text = NORMALIZE(last.content);
-  return /\b(prepar\w*|mont\w*|confer\w*|confir\w*)\b/.test(text) &&
+  return /\b(?:prepar\w*|mont\w*|conferir|confira|confere|conferem|conferiu|confirmar|confirme|confirma|confirmem|confirmou)\b/.test(text) &&
     /\b(mensagem|confirmac\w*|lembrete|reagendament\w*)\b/.test(text) &&
     !/\bcliente\s+(?:(?:fict[ií]cia)\s+)?[\p{L}][\p{L}'’-]*/u.test(last.content);
 }
@@ -462,7 +462,7 @@ export function deterministicAdminReadPlan(
   const text = NORMALIZE(last.content);
   if (!isExplicitMutationRequest(last.content) &&
     /\b(?:proxim\w*|seguinte)\s+(?:agendament\w*|atendiment\w*)\b/.test(text)) {
-    const match = last.content.match(/\b(?:pr[oó]xim\w*|seguinte)\s+(?:agendament\w*|atendiment\w*)\s+(?:da\s+cliente\s+|de\s+)([\p{L}][\p{L}'’-]*(?:\s+[\p{L}][\p{L}'’-]*){0,3})\s*[?.!]*$/iu);
+    const match = last.content.match(/\b(?:pr[oó]xim\w*|seguinte)\s+(?:agendament\w*|atendiment\w*)\s+(?:da\s+cliente\s+|de\s+)([\p{L}\p{N}][\p{L}\p{N}'’-]*(?:\s+[\p{L}\p{N}][\p{L}\p{N}'’-]*){0,3})\s*[?.!]*$/iu);
     const clientQuery = match?.[1]?.trim().replace(/\s+/g, " ") ?? "";
     if (clientQuery.length >= 2 && clientQuery.length <= 100) {
       return {name: "list_appointments", args: {response_focus: "upcoming", period: "upcoming", client_query: clientQuery}};
@@ -510,7 +510,7 @@ export function deterministicAdminReadPlan(
     /\b(faturamento|receb\w*|financeir\w*|ticket|media)\b/.test(text)) return null;
   if (/\b(?:procure|busque|pesquise|localize)\b/.test(text) &&
     /\b(?:cliente|clienta)\b/.test(text) && /\b(?:pelo nome|por nome)\b/.test(text)) {
-    const match = last.content.match(/\b(?:cliente|clienta)\s+(?:fict[ií]cia\s+)?([\p{L}][\p{L}'’-]*(?:\s+[\p{L}][\p{L}'’-]*){0,3})\s+(?:pelo nome|por nome)\b/iu);
+    const match = last.content.match(/\b(?:cliente|clienta)\s+(?:fict[ií]cia\s+)?([\p{L}\p{N}][\p{L}\p{N}'’-]*(?:\s+[\p{L}\p{N}][\p{L}\p{N}'’-]*){0,3})\s+(?:pelo nome|por nome)\b/iu);
     const query = match?.[1]?.trim();
     if (query && query.length >= 2) return {name:"query_clients",args:{response_focus:"list",segment:"all",query,limit:20,fields:[]}};
   }
@@ -755,7 +755,7 @@ export function structuredWriteClarification(message: string) {
     const hasTime = /\b(?:[01]?\d|2[0-3]):[0-5]\d\b/.test(text);
     if (!hasDate || !hasTime) return "Qual data e quais horários de início e término devo usar? Nenhum horário foi alterado.";
   }
-  if (/\b(bloque\w*|intervalo do bloqueio|libere o bloqueio)\b/.test(text) && /\b(bloque\w*|altere|libere|remov\w*)\b/.test(text)) {
+  if (/\b(?:bloqueie|bloquear|bloquearem|bloqueia|altere|alterar|libere|liberar|remova|remover)\b/.test(text) && /\b(?:horario|intervalo|bloqueio)\b/.test(text)) {
     const hasDate = /\b(hoje|amanh\w*|segunda|terca|quarta|quinta|sexta|sabado|domingo|\d{1,2}[/-]\d{1,2})\b/.test(text);
     const hasTime = /\b(?:[01]?\d|2[0-3]):[0-5]\d\b/.test(text);
     if (!hasDate || !hasTime) return "Qual data e intervalo de início e término devo usar para esse bloqueio? Nenhum bloqueio foi alterado.";
@@ -1130,3 +1130,4 @@ export function selectToolNames(message: string, allowedNames: string[]) {
   );
   return allowedNames.filter((name) => selected.has(name));
 }
+

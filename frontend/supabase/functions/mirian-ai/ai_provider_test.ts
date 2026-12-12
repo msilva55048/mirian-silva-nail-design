@@ -7,9 +7,9 @@ import {
 Deno.test("provider forwards bounded output and disables GLM reasoning for concise grounded answers", async () => {
   const previousFetch = globalThis.fetch;
   const captured: { payload?: Record<string, unknown> } = {};
-  globalThis.fetch = async (_input, init) => {
+  globalThis.fetch = (_input, init) => {
     captured.payload = JSON.parse(String(init?.body)) as Record<string, unknown>;
-    return Response.json({ choices: [{ message: { role: "assistant", content: "Resposta sintética" } }] });
+    return Promise.resolve(Response.json({ choices: [{ message: { role: "assistant", content: "Resposta sintética" } }] }));
   };
   try {
     const provider = createMirianAiProvider({
@@ -19,9 +19,11 @@ Deno.test("provider forwards bounded output and disables GLM reasoning for conci
       model: provider.model,
       messages: [{ role: "user", content: "Pergunta sintética" }],
       max_completion_tokens: 250,
+      temperature: 0,
       chat_template_kwargs: { enable_thinking: false },
     });
     if (captured.payload?.max_completion_tokens !== 250) throw new Error("Bounded completion token parameter was not forwarded.");
+    if (captured.payload?.temperature !== 0) throw new Error("Deterministic low-temperature sampling must be forwarded for grounded requests.");
     if ((captured.payload?.chat_template_kwargs as { enable_thinking?: boolean } | undefined)?.enable_thinking !== false) {
       throw new Error("GLM thinking mode must be explicitly disabled to reserve completion tokens for the answer.");
     }
@@ -33,8 +35,8 @@ Deno.test("provider forwards bounded output and disables GLM reasoning for conci
 Deno.test("provider errors preserve HTTP status and exclude the response body", async () => {
   const previousFetch = globalThis.fetch;
   const responseBody = "private-provider-detail account=do-not-log";
-  globalThis.fetch = async () =>
-    new Response(responseBody, { status: 503 });
+  globalThis.fetch = () =>
+    Promise.resolve(new Response(responseBody, { status: 503 }));
 
   try {
     const provider = createMirianAiProvider({
@@ -76,8 +78,8 @@ Deno.test("provider errors preserve HTTP status and exclude the response body", 
 
 Deno.test("provider quota errors remain classifiable by status without body parsing", async () => {
   const previousFetch = globalThis.fetch;
-  globalThis.fetch = async () =>
-    new Response("private quota account detail", { status: 429 });
+  globalThis.fetch = () =>
+    Promise.resolve(new Response("private quota account detail", { status: 429 }));
   try {
     const provider = createMirianAiProvider({
       get: (name) => ({
@@ -92,12 +94,12 @@ Deno.test("provider quota errors remain classifiable by status without body pars
       });
       throw new Error("Expected a quota response to reject.");
     } catch (error) {
-      if (!(error instanceof Error)) throw new Error("Expected Error.");
+      if (!(error instanceof Error)) throw new Error("Expected Error.", {cause:error});
       if ((error as Error & { status?: number }).status !== 429) {
-        throw new Error("HTTP 429 must remain available to the quota guard.");
+        throw new Error("HTTP 429 must remain available to the quota guard.", {cause:error});
       }
       if (error.message.includes("private quota account detail")) {
-        throw new Error("Quota response details must remain private.");
+        throw new Error("Quota response details must remain private.", {cause:error});
       }
     }
   } finally {

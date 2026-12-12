@@ -135,6 +135,12 @@ denoTest.test("WhatsApp previews require an exact client and requests without a 
       throw new Error(`WhatsApp preview did not keep the exact fictional client: ${content}`);
     }
   }
+  if (explicitWhatsAppPreviewQuery([{role:"user",content:"Há mensagens de confirmação pendentes?"}]) !== null) {
+    throw new Error("A pending-confirmation count must not become a preview request.");
+  }
+  if (needsWhatsAppTargetClarification([{role:"user",content:"Há mensagens de confirmação pendentes?"}])) {
+    throw new Error("A read-only pending-confirmation count was misclassified as a WhatsApp preparation request.");
+  }
   for (const content of ["Prepare o lembrete do atendimento fictício.","Confira telefone e mensagem de reagendamento sem enviar."]) {
     const messages=[{role:"user",content}];
     if (!needsWhatsAppTargetClarification(messages) || explicitWhatsAppPreviewQuery(messages)) {
@@ -989,6 +995,15 @@ denoTest.test("incomplete and compound writes ask for required arguments before 
   for (const [message, expected] of cases) {
     if (structuredWriteClarification(message) !== expected) throw new Error(`Structured write clarification mismatch: ${message}`);
   }
+  if (structuredWriteClarification("Tenho algum horário bloqueado nesta semana?") !== null) {
+    throw new Error("A read-only blocked-hours question was misclassified as an incomplete write.");
+  }
+  if (structuredWriteClarification("Substitua ou remova a foto do registro fictício após confirmação.") !== "Você quer substituir ou remover a foto? Informe a cliente e o atendimento; nenhuma foto foi alterada.") {
+    throw new Error("An ambiguous replace-or-remove request must clarify both action and target without a write.");
+  }
+  if (structuredWriteClarification("Tenho algum horário bloqueado nesta semana?") !== null) {
+    throw new Error("A read-only blocked-hours question was misclassified as an incomplete write.");
+  }
   if (structuredWriteClarification("Remarque o agendamento para 12/12/2026 às 14:30 no Serviço X.") !== null) {
     throw new Error("A complete appointment request was incorrectly stopped by the missing-argument guard.");
   }
@@ -1007,6 +1022,10 @@ denoTest.test("explicit client search and future-free count use strict provider-
     if (plan?.name !== "query_clients" || (plan.args as Record<string,unknown>).query !== "Aurora" || plan.args.response_focus !== "list" || (plan.args as Record<string,unknown>).segment !== "all") {
       throw new Error(`Exact named-client search was not parsed safely: ${message}`);
     }
+  }
+  const syntheticSuffix = deterministicAdminReadPlan([{role:"user",content:"Procure a cliente fictícia Aurora 7fa91c pelo nome."}]);
+  if (syntheticSuffix?.name !== "query_clients" || (syntheticSuffix.args as Record<string,unknown>).query !== "Aurora 7fa91c") {
+    throw new Error("Synthetic alphanumeric fixture suffix must remain in the exact client search plan.");
   }
   const count = deterministicAdminReadPlan([{role:"user",content:"Você pode me dizer quantas clientes estão sem agendamento futuro?"}]);
   if (count?.name !== "query_clients" || count.args.response_focus !== "count" || (count.args as Record<string,unknown>).segment !== "without_future_appointments") {
@@ -1135,3 +1154,4 @@ denoTest.test("targetless concurrent mutation asks before acting and UTF-8 probe
   }
   if (explicitUtf8Probe("Retorne os dados da cliente com acentos.")) throw new Error("A business-data request was captured as an encoding probe.");
 });
+
