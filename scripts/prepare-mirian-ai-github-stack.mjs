@@ -11,11 +11,24 @@ if (!process.argv[2] || !runnerTemp || dest === repo || !dest.startsWith(`${runn
 const migrationSource = path.join(repo, "frontend/supabase/migrations");
 const migrationFiles = readdirSync(migrationSource).filter((name) => name.endsWith(".sql")).sort();
 const ai = migrationFiles.filter((name) => name.includes("mirian_ai"));
-if (ai.length !== 3) throw new Error(`Expected exactly three AI migrations; found ${ai.length}.`);
+const requiredAi = [
+  "20261129180000_mirian_ai_foundation.sql",
+  "20261129193000_mirian_ai_cloudflare_bge_m3_budget.sql",
+  "20261202150000_mirian_ai_execution_safety.sql",
+  "20261210190000_mirian_ai_knowledge_privilege_hardening.sql",
+  "20261211140130_mirian_ai_neuron_reservation_lifecycle.sql",
+  "20261211140645_mirian_ai_knowledge_freshness.sql",
+  "20261212120000_mirian_ai_private_table_privilege_hardening.sql",
+  "20261212130000_mirian_ai_service_only_budget_rpc.sql",
+].sort();
+if (JSON.stringify(ai) !== JSON.stringify(requiredAi)) {
+  throw new Error(`Mirian AI migration set does not match the eight reviewed migrations: ${ai.length} found.`);
+}
 const requiredMain = [
   "20261203160000_reserve_dynamic_lunch_slot.sql",
   "20261204185603_admin_personal_schedule_blocks.sql",
   "20261204185713_close_personal_block_bypasses.sql",
+  "20261212140000_admin_delete_appointment_expected_status.sql",
 ];
 for (const name of requiredMain) if (!migrationFiles.includes(name)) throw new Error(`Current-main migration missing: ${name}`);
 const versions = migrationFiles.map((name) => name.slice(0, 14));
@@ -25,8 +38,9 @@ if (versions.some((version) => !/^\d{14}$/.test(version)) || new Set(versions).s
 const supabaseDir = path.join(dest, "supabase");
 const migrationsDir = path.join(supabaseDir, "migrations");
 mkdirSync(migrationsDir, {recursive: true});
-mkdirSync(path.join(supabaseDir, "functions", "mirian-ai"), {recursive: true});
-mkdirSync(path.join(supabaseDir, "functions", "_shared"), {recursive: true});
+for (const dir of ["mirian-ai", "_shared", "admin-reset-client-password"]) {
+  mkdirSync(path.join(supabaseDir, "functions", dir), {recursive: true});
+}
 const functionSourceRoot = path.join(repo, "frontend/supabase/functions");
 const functionRuntimeConfigs = ["deno.json", "deno.lock"];
 for (const name of functionRuntimeConfigs) {
@@ -35,7 +49,7 @@ for (const name of functionRuntimeConfigs) {
   copyFileSync(source, path.join(supabaseDir, "functions", name));
 }
 writeFileSync(path.join(supabaseDir, "config.toml"), [
-  'project_id = "mirian-ai-functional-homologation"', "", "[db]", "major_version = 17", "", "[analytics]", "enabled = false", "", "[functions.mirian-ai]", "verify_jwt = true", "",
+  'project_id = "mirian-ai-functional-homologation"', "", "[db]", "major_version = 17", "", "[analytics]", "enabled = false", "", "[functions.mirian-ai]", "verify_jwt = true", "", "[functions.admin-reset-client-password]", "verify_jwt = true", "",
 ].join("\n"), {mode: 0o600});
 const adminIdentityMigration = "20260901000000_admin_web_push.sql";
 const syntheticAdminEmail = "mirian-ai-admin@homolog.invalid";
@@ -248,7 +262,7 @@ as $$ select public.is_admin() $$;
 `;
 
 writeFileSync(path.join(migrationsDir, "00000000000001_homolog_admin_prerequisite.sql"), bootstrap, {mode: 0o600});
-for (const dir of ["mirian-ai", "_shared"]) {
+for (const dir of ["mirian-ai", "_shared", "admin-reset-client-password"]) {
   for (const entry of readdirSync(path.join(functionSourceRoot, dir), {withFileTypes: true})) {
     if (!entry.isFile()) continue;
     copyFileSync(path.join(functionSourceRoot, dir, entry.name), path.join(supabaseDir, "functions", dir, entry.name));

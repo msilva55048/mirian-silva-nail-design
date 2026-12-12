@@ -95,7 +95,7 @@ jobs:
         shell: bash
         run: |
           cd "$RUNNER_TEMP/mirian-ai-supabase"
-          if ! supabase start --exclude studio,logflare,vector,imgproxy,mailpit,storage-api,realtime,supavisor > "$RUNNER_TEMP/supabase-start.log" 2>&1; then
+          if ! supabase start --exclude studio,logflare,vector,imgproxy,mailpit,realtime,supavisor > "$RUNNER_TEMP/supabase-start.log" 2>&1; then
             echo "Supabase startup failed; emitting only filtered, masked diagnostics."
             node "$GITHUB_WORKSPACE/scripts/summarize-supabase-failure.mjs" "$RUNNER_TEMP/supabase-start.log"
             exit 1
@@ -113,6 +113,12 @@ jobs:
           echo "Hosted isolated Supabase stack started; raw logs remain private to the runner."
       - name: Seed fictitious admin and appointment
         run: node scripts/mirian-ai-github-prepare.mjs "$RUNNER_TEMP/supabase-status.env"
+      - name: Verify isolated Mirian AI table grants and RLS
+        shell: pwsh
+        run: ./scripts/test-mirian-ai-knowledge-rls-isolated.ps1 -DockerContext default
+      - name: Verify isolated Neuron budget and service-only RPCs
+        shell: pwsh
+        run: ./scripts/test-mirian-ai-neuron-budget-isolated.ps1 -DockerContext default
       - name: Validate real isolated Auth and RLS
         run: node scripts/mirian-ai-auth-rsl-e2e.mjs
       - name: Prepare Edge auth smoke environment
@@ -264,7 +270,7 @@ jobs:
         shell: bash
         run: |
           cd "$RUNNER_TEMP/mirian-ai-supabase"
-          if ! supabase start --exclude studio,logflare,vector,imgproxy,mailpit,storage-api,realtime,supavisor > "$RUNNER_TEMP/supabase-start.log" 2>&1; then
+          if ! supabase start --exclude studio,logflare,vector,imgproxy,mailpit,realtime,supavisor > "$RUNNER_TEMP/supabase-start.log" 2>&1; then
             node "$GITHUB_WORKSPACE/scripts/summarize-supabase-failure.mjs" "$RUNNER_TEMP/supabase-start.log"
             exit 1
           fi
