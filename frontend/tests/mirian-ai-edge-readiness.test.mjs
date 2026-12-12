@@ -27,6 +27,9 @@ test("Edge smoke warms only the deterministic next-appointment read and does not
   assert.match(smoke, /classifyMirianAiEdgeReadiness/);
   assert.match(smoke, /"Qual minha próxima cliente\?"/);
   assert.match(smoke, /providerInference: false/);
+  assert.ok(smoke.indexOf("const login = await fetch") < smoke.indexOf("for (attempts = 1"));
+  assert.ok(smoke.indexOf("assert.ok(ready") < smoke.indexOf("const anonymous = await fetch"),
+    "Anonymous authorization assertion must run after authenticated Edge readiness, so gateway cold starts are not mistaken for auth failures.");
   assert.ok(edge.indexOf("if (isAdmin && rawLastUser && asksNextAppointment") < edge.indexOf("const provider = createMirianAiProvider"),
     "Warmup intent must resolve through the deterministic read branch before provider initialization.");
   assert.match(e2e, /body\.mirian_ai_version, `worktree-a8fea356-\$\{expectedSourceDigest\}`/);
