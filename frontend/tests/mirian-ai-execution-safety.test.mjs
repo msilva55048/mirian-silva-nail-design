@@ -57,7 +57,7 @@ test("live command constants are the requested hard limits", () => {
   assert.match(endpoint, /reserve_mirian_ai_execution/);
   assert.match(endpoint, /start_mirian_ai_command/);
   assert.match(provider, /max_completion_tokens\?: number/);
-  assert.match(endpoint, /max_completion_tokens:\s*knowledgeOnlyRequest[\s\S]{0,200}MIRIAN_AI_EXECUTION_LIMITS\.maxOutputTokens/);
+  assert.match(endpoint, /max_completion_tokens:\s*(?:knowledgeOnlyRequest\s*\?\s*Math\.min\(120,\s*)?MIRIAN_AI_EXECUTION_LIMITS\.maxOutputTokens/);
 });
 
 test("concurrent administrator commands are rejected across invocations", async () => {
