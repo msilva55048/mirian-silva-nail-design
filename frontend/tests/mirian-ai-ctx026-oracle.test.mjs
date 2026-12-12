@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {assessCtx026Evidence} from "../../scripts/mirian-ai-ctx026-oracle.mjs";
-import {assertOnlyCtx026Changed} from "../../scripts/mirian-ai-ctx026-matrix-integrity.mjs";
+import {assertOnlyEvidenceScenariosChanged} from "../../scripts/mirian-ai-ctx026-matrix-integrity.mjs";
 
 const fingerprint = "a".repeat(64);
 const evidence = () => ({
@@ -58,10 +58,12 @@ test("CTX-026 cannot be approved when cleanup leaves a synthetic action or reser
   assert.deepEqual(assessment.failedChecks,["cleanupVerified"]);
 });
 
-test("matrix persistence allows only CTX-026 to change and rejects collateral ID changes", () => {
+test("matrix persistence allows only scenarios backed by this run's evidence rows", () => {
   const before=[{id:"CTX-026",status:"pending",expected:{oracle:"independent"}},{id:"CTX-027",status:"pending",command:"baseline"}];
   const after=[{id:"CTX-026",status:"approved",expected:{oracle:"independent"}},{id:"CTX-027",status:"pending",command:"baseline"}];
-  assert.deepEqual(assertOnlyCtx026Changed(before,after),["CTX-026"]);
-  assert.throws(()=>assertOnlyCtx026Changed(before,[after[0],{id:"CTX-027",status:"approved"}]),/only the individually tested CTX-026/);
-  assert.throws(()=>assertOnlyCtx026Changed(before,[after[0],{...before[1],command:"silently mutated"}]),/only the individually tested CTX-026/);
+  assert.deepEqual(assertOnlyEvidenceScenariosChanged(before,after,[{scenarioId:"CTX-026"}]),["CTX-026"]);
+  const changedTwo=[after[0],{...before[1],status:"approved"}];
+  assert.deepEqual(assertOnlyEvidenceScenariosChanged(before,changedTwo,[{scenarioId:"CTX-026"},{scenarioId:"CTX-027"}]),["CTX-026","CTX-027"]);
+  assert.throws(()=>assertOnlyEvidenceScenariosChanged(before,changedTwo,[{scenarioId:"CTX-026"}]),/no matching independent evidence row/);
+  assert.throws(()=>assertOnlyEvidenceScenariosChanged(before,after,[{scenarioId:"CTX-027"}]),/isolated CTX-026 evidence row is required/);
 });

@@ -142,7 +142,15 @@ jobs:
         env:
           MIRIAN_AI_EVIDENCE_PATH: ${{ runner.temp }}/mirian-ai-evidence/matrix-results.jsonl
         run: node scripts/mirian-ai-next-appointment-e2e.mjs
-      - name: Persist prerequisite read evidence before CTX-026
+      - name: Snapshot matrix IDs before CTX-026 evidence
+        if: always()
+        run: node scripts/mirian-ai-ctx026-matrix-integrity.mjs snapshot "$RUNNER_TEMP/matrix-before-ctx026.json"
+      - name: CTX-026 independent confirmation E2E in disposable CI database
+        env:
+          MIRIAN_AI_EVIDENCE_PATH: ${{ runner.temp }}/mirian-ai-evidence/matrix-results.jsonl
+          MIRIAN_AI_EDGE_LOG_PATH: ${{ runner.temp }}/mirian-ai-edge-smoke.log
+        run: node scripts/mirian-ai-ctx026-ci-e2e.mjs
+      - name: Persist matrix evidence even when functional checks fail
         if: always()
         shell: bash
         run: |
@@ -150,29 +158,11 @@ jobs:
           if [ -f "$evidence" ]; then
             node scripts/mirian-ai-priority-matrix.mjs --ingest "$evidence"
           else
-            echo "No prerequisite scenario evidence was produced; preserving their current states."
-          fi
-      - name: Snapshot matrix IDs before CTX-026 evidence
-        if: always()
-        run: node scripts/mirian-ai-ctx026-matrix-integrity.mjs snapshot "$RUNNER_TEMP/matrix-before-ctx026.json"
-      - name: CTX-026 independent confirmation E2E in disposable CI database
-        env:
-          MIRIAN_AI_EVIDENCE_PATH: ${{ runner.temp }}/mirian-ai-evidence/ctx026-results.jsonl
-          MIRIAN_AI_EDGE_LOG_PATH: ${{ runner.temp }}/mirian-ai-edge-smoke.log
-        run: node scripts/mirian-ai-ctx026-ci-e2e.mjs
-      - name: Persist CTX-026 evidence even when its E2E fails
-        if: always()
-        shell: bash
-        run: |
-          evidence="$RUNNER_TEMP/mirian-ai-evidence/ctx026-results.jsonl"
-          if [ -f "$evidence" ]; then
-            node scripts/mirian-ai-priority-matrix.mjs --ingest "$evidence"
-          else
-            echo "No CTX-026 runtime evidence was produced; preserving the scenario without changing its state."
+            echo "No runtime scenario evidence was produced; preserving the checked-in matrix without changing scenario states."
           fi
       - name: Verify matrix persistence changed only CTX-026
         if: always()
-        run: node scripts/mirian-ai-ctx026-matrix-integrity.mjs assert "$RUNNER_TEMP/matrix-before-ctx026.json"
+        run: node scripts/mirian-ai-ctx026-matrix-integrity.mjs assert "$RUNNER_TEMP/matrix-before-ctx026.json" "$RUNNER_TEMP/mirian-ai-evidence/matrix-results.jsonl"
       - name: Classify isolated Edge smoke diagnostics
         if: failure()
         run: node scripts/summarize-mirian-ai-edge-log.mjs "$RUNNER_TEMP/mirian-ai-edge-smoke.log"
@@ -261,7 +251,6 @@ jobs:
           name: mirian-ai-homologation-${{ github.run_id }}
           path: |
             ${{ runner.temp }}/mirian-ai-evidence/matrix-results.jsonl
-            ${{ runner.temp }}/mirian-ai-evidence/ctx026-results.jsonl
             .codex-checkpoints/mirian-ai-priority-matrix.json
           if-no-files-found: warn
           retention-days: 30
