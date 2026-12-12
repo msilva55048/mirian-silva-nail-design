@@ -17,6 +17,19 @@ test("homologation CI starts Supabase Storage for profile-photo flows", () => {
     "CI must not exclude Storage while auditing profile-photo operations.");
 });
 
+test("rollback-only database audits accept only explicit isolated project IDs", async () => {
+  const rlsAudit = await readFile(path.join(repoRoot, "scripts/test-mirian-ai-knowledge-rls-isolated.ps1"), "utf8");
+  const budgetAudit = await readFile(path.join(repoRoot, "scripts/test-mirian-ai-neuron-budget-isolated.ps1"), "utf8");
+  for (const script of [rlsAudit, budgetAudit]) {
+    assert.match(script, /ProjectId\s*=\s*'mirian-ai-local-homolog'/);
+    assert.match(script, /ProjectId -cnotin @\('mirian-ai-local-homolog', 'mirian-ai-functional-homologation'\)/);
+    assert.match(script, /\$dbName = "supabase_db_\$ProjectId"/);
+    assert.match(script, /Labels\.'com\.docker\.compose\.project'/);
+  }
+  assert.match(homologationWorkflow, /test-mirian-ai-knowledge-rls-isolated\.ps1 -DockerContext default -ProjectId mirian-ai-functional-homologation/);
+  assert.match(homologationWorkflow, /test-mirian-ai-neuron-budget-isolated\.ps1 -DockerContext default -ProjectId mirian-ai-functional-homologation/);
+});
+
 test("isolated Supabase stack preserves Edge runtime config, source identity and lock", async () => {
   const runnerTemp = await mkdtemp(path.join(os.tmpdir(), "mirian-runtime-config-"));
   const stackRoot = path.join(runnerTemp, "mirian-ai-supabase");

@@ -1,7 +1,10 @@
-param([string]$DockerContext = 'desktop-linux')
+param(
+  [string]$DockerContext = 'desktop-linux',
+  [string]$ProjectId = 'mirian-ai-local-homolog'
+)
 $ErrorActionPreference = 'Stop'
-$projectId = 'mirian-ai-local-homolog'
-$dbName = 'supabase_db_mirian-ai-local-homolog'
+if ($ProjectId -cnotin @('mirian-ai-local-homolog', 'mirian-ai-functional-homologation')) { throw 'Refusing budget test outside an explicitly isolated homologation project.' }
+$dbName = "supabase_db_$ProjectId"
 $inspectJson = (& docker --context $DockerContext inspect $dbName 2>$null)
 if ($LASTEXITCODE -ne 0) { throw 'Refusing budget test unless the database container is the isolated homologation project.' }
 $label = (($inspectJson -join "`n") | ConvertFrom-Json)[0].Config.Labels.'com.docker.compose.project'

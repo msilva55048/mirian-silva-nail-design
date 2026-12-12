@@ -1,10 +1,11 @@
 param(
   [string]$DockerContext = 'desktop-linux',
+  [string]$ProjectId = 'mirian-ai-local-homolog',
   [switch]$AssumeApplied
 )
 $ErrorActionPreference = 'Stop'
-$projectId = 'mirian-ai-local-homolog'
-$dbName = 'supabase_db_mirian-ai-local-homolog'
+if ($ProjectId -cnotin @('mirian-ai-local-homolog', 'mirian-ai-functional-homologation')) { throw 'Refusing to run outside an explicitly isolated homologation project.' }
+$dbName = "supabase_db_$ProjectId"
 $repo = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $migrationPath = Join-Path $repo 'frontend\supabase\migrations\20261210190000_mirian_ai_knowledge_privilege_hardening.sql'
 $privateTablesMigrationPath = Join-Path $repo 'frontend\supabase\migrations\20261212120000_mirian_ai_private_table_privilege_hardening.sql'
