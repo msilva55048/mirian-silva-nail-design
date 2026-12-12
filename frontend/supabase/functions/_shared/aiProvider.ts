@@ -44,7 +44,10 @@ type ChatRequest = {
 };
 
 type ChatResponse = {
-  choices: Array<{ message: Extract<ChatMessage, { role: "assistant" }> }>;
+  choices: Array<{
+    message: Extract<ChatMessage, { role: "assistant" }>;
+    finish_reason?: string | null;
+  }>;
   usage?: { prompt_tokens: number; completion_tokens: number } | null;
 };
 
