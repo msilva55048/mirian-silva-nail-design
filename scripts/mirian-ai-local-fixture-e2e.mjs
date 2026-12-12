@@ -5,6 +5,7 @@ import path from "node:path";
 import {spawnSync} from "node:child_process";
 import {fileURLToPath} from "node:url";
 import {assertProviderFreeDailyLedgerUnchanged} from "./mirian-ai-ledger-date-oracle.mjs";
+import {assessCtx026Evidence} from "./mirian-ai-ctx026-oracle.mjs";
 import {assertInternalNeuronBudget,MIRIAN_AI_INTERNAL_NEURON_BUDGET} from "./mirian-ai-internal-neuron-budget.mjs";
 import {assertWebhookReady,readWebhookState} from "./mirian-ai-webhook-recovery.mjs";
 
@@ -436,6 +437,8 @@ function appendCleanupEvidence(runId, ids, cleanup, verified, failure = null) {
 function recordCtx026Approval(result, cleanup, runId) {
   assert.ok(result&&cleanup,"CTX-026 evidence and verified cleanup are required before matrix approval.");
   result.cleanupVerified=true;
+  result.evaluation=assessCtx026Evidence(result,cleanup,expectedSourceDigest);
+  if (!result.evaluation.passed) throw new Error(`CTX-026 independent oracle rejected evidence: ${result.evaluation.failedChecks.join(", ")}. Matrix was not changed.`);
   result.cleanup={pendingActions:cleanup.pending_actions,appointments:cleanup.appointments,authUsers:cleanup.auth_users};
   appendFileSync(evidencePath,JSON.stringify(result)+"\n",{encoding:"utf8",mode:0o600});
   const evidenceName=path.basename(evidencePath);
@@ -672,9 +675,9 @@ try {
     assert.deepEqual(provider,{llm:0,embeddings:0,rag:0},"CTX-026 confirmation must not call the provider.");
     ctx026Result={recordType:"ctx026-independent-correction-e2e",scenarioId:"CTX-026",runId,projectId,apiOrigin:new URL(apiUrl).origin,databasePort:database.port,
       originalActionTouched:false,syntheticAdminId:ids[0],syntheticAppointmentId:appointmentId,invalidActionId,validActionId,invalidTime:"11:00:00",validDate:initial.date,validTime,
+      initialState:{date:initial.date,time:initial.time,status:initial.status,synthetic:initial.synthetic},validBefore,
       invalidHttpStatus:invalidResponse.status,invalidErrorSanitized:true,invalidStateAfter:invalidAfter,validConfirmationHttpStatus:confirmation.status,confirmationSourceSha256:confirmationDigest,
-      validStateAfter:afterConfirm,replayHttpStatus:replay.status,replayStateAfter:afterReplay,providerCalls:0,neurons:0,productionWrites:false,
-      evaluation:{status:"approved",comparison:"invalid-validation-remains-pending-valid-confirmation-audited-and-idempotent"}};
+      validStateAfter:afterConfirm,replayHttpStatus:replay.status,replayStateAfter:afterReplay,providerCalls:0,neurons:0,productionWrites:false};
   }
 
   const dailyUsageStart=JSON.parse(query("select json_build_object('usageDate',(now() at time zone 'UTC')::date::text,'total',coalesce((select reserved_neurons+actual_neurons from public.mirian_ai_neuron_daily_usage where usage_date=(now() at time zone 'UTC')::date),0))::text;"));
