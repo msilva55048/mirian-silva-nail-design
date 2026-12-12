@@ -42,8 +42,8 @@ for (const dir of ["mirian-ai", "_shared", "admin-reset-client-password"]) {
   mkdirSync(path.join(supabaseDir, "functions", dir), {recursive: true});
 }
 const functionSourceRoot = path.join(repo, "frontend/supabase/functions");
-const functionRuntimeConfigs = ["deno.json", "deno.lock"];
-for (const name of functionRuntimeConfigs) {
+const functionRuntimeFiles = ["deno.json", "deno.lock", "sourceFingerprint.ts"];
+for (const name of functionRuntimeFiles) {
   const source = path.join(functionSourceRoot, name);
   if (!readFileSync(source).length) throw new Error(`Required Edge runtime config is empty: ${name}.`);
   copyFileSync(source, path.join(supabaseDir, "functions", name));
@@ -274,7 +274,7 @@ const report = {
   schemaOnlyBaselineUploaded: false,
   sourceMigrationsReplayedFromEmptyDatabase: true,
   sourceMigrationCount: migrationFiles.length,
-  edgeRuntimeConfigsCopied: functionRuntimeConfigs,
+  edgeRuntimeFilesCopied: functionRuntimeFiles,
   aiMigrationsAppliedOnce: ai.map((name) => ({name, sha256: sha(path.join(migrationSource, name))})),
   currentMainBusinessDeltasAppliedOnce: requiredMain.map((name) => ({name, sha256: sha(path.join(migrationSource, name))})),
   productionLunchMigrationVersion: "20261203185758",

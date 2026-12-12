@@ -17,7 +17,7 @@ test("homologation CI starts Supabase Storage for profile-photo flows", () => {
     "CI must not exclude Storage while auditing profile-photo operations.");
 });
 
-test("isolated Supabase stack preserves Edge Runtime Deno import map and lock", async () => {
+test("isolated Supabase stack preserves Edge runtime config, source identity and lock", async () => {
   const runnerTemp = await mkdtemp(path.join(os.tmpdir(), "mirian-runtime-config-"));
   const stackRoot = path.join(runnerTemp, "mirian-ai-supabase");
   try {
@@ -33,7 +33,7 @@ test("isolated Supabase stack preserves Edge Runtime Deno import map and lock", 
     const supabaseConfig = await readFile(path.join(stackRoot, "supabase/config.toml"), "utf8");
     assert.match(supabaseConfig, /\[functions\.admin-reset-client-password\]\s+verify_jwt = true/,
       "The isolated password-reset Edge function must be declared and retain JWT verification.");
-    for (const name of ["deno.json", "deno.lock"]) {
+    for (const name of ["deno.json", "deno.lock", "sourceFingerprint.ts"]) {
       assert.deepEqual(
         await readFile(path.join(isolatedRoot, name)),
         await readFile(path.join(sourceRoot, name)),

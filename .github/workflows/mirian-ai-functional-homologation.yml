@@ -75,9 +75,6 @@ jobs:
       - name: Mirian AI Node tests
         run: node --test tests/mirian-ai-*.test.mjs
         working-directory: frontend
-      - name: Reconcile source fingerprint for hosted filesystem
-        run: node ../../../scripts/mirian-ai-source-fingerprint.mjs .
-        working-directory: frontend/supabase/functions
       - name: Deno tests and type check
         run: |
           deno test --frozen --allow-env --allow-read --allow-net mirian-ai
@@ -244,7 +241,6 @@ jobs:
           path: |
             ${{ runner.temp }}/mirian-ai-evidence/matrix-results.jsonl
             .codex-checkpoints/mirian-ai-priority-matrix.json
-            frontend/supabase/functions/sourceFingerprint.ts
           if-no-files-found: warn
           retention-days: 30
 
