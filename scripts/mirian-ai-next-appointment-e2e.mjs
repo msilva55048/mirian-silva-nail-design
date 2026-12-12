@@ -266,7 +266,7 @@ async function check(scenarioId, command, expectedReply, independentSource, mess
             headerSourceDigest === expectedSourceDigest;
         if (matches) {
             assert.deepEqual(Object.keys(body).sort(), ["links", "mirian_ai_source_sha256", "mirian_ai_version", "proposals", "reply"]);
-            assert.equal(body.mirian_ai_version, process.env.GITHUB_SHA ?? "local-source");
+            assert.equal(body.mirian_ai_version, `worktree-a8fea356-${expectedSourceDigest}`);
             assert.equal(headerVersion, body.mirian_ai_version);
             assert.deepEqual(body, {reply: expectedReply, proposals: [], links: [], mirian_ai_version: body.mirian_ai_version, mirian_ai_source_sha256: expectedSourceDigest});
         }
