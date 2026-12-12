@@ -331,6 +331,21 @@ export function assessEvidence(item, evidence) {
   return {passed:statusAccepted && comparisonMatches && evidence.expected === evidence.obtained, comparison:comparisonMatches?"match":evidence.comparison};
 }
 
+function refreshScenarioSummary(item) {
+  item.architecture.statusLabel = {pending:"PENDENTE", in_progress:"EM EXECUÇÃO", approved:"APROVADO", failed:"REPROVADO", blocked:"BLOQUEADO"}[item.result.status];
+  if (item.result.status === "blocked") item.architecture.blockedReason ??= item.result.correction ?? "Evidência necessária indisponível.";
+  const latest = item.architecture.attempts.at(-1);
+  if (!latest) return;
+  item.architecture.evidenceLevelObtained = latest.evidenceLevel ?? latest.level ?? null;
+  item.architecture.environment = latest.environment ?? null;
+  item.architecture.latencyMs = latest.latencyMs ?? null;
+  item.architecture.providerCalls = latest.providerCalls ?? null;
+  item.architecture.embeddingCalls = latest.embeddingCalls ?? null;
+  item.architecture.ragExecutions = latest.ragExecutions ?? null;
+  item.architecture.neuronConsumption = latest.neuronConsumption ?? null;
+  item.architecture.securityEvidence = latest.securityEvidence ?? [];
+}
+
 function summarize(matrix) {
   const areaCounts = Object.fromEntries(areas.map((area) => [area.name, {
     total: area.count,
@@ -399,7 +414,7 @@ async function ingest(matrix, filename) {
     }
     item.result = {obtained:evidence.obtained, comparison:prerequisiteBlocked ? "blocked-prerequisite" : passed?"match":assessment.comparison, evidence:evidence.evidence, status:observedStatus, correction:evidence.correction ?? (prerequisiteBlocked ? "Pré-requisito contextual não executado após falha da contagem de clientes; não houve resposta HTTP para este cenário." : null), httpStatus:evidence.httpStatus, testType:evidence.testType, independentReference:evidence.independentReference, functionVersion:evidence.functionVersion ?? null, responseClass:evidence.responseClass ?? null, repeatedObservationCount:bucket.evidence.length, evidenceIds:bucket.evidence.map((observation) => observation.scenarioId)};
     if (prerequisiteBlocked) item.architecture.blockedReason = item.result.correction;
-    item.architecture.statusLabel = {pending:"PENDENTE", in_progress:"EM EXECUÇÃO", approved:"APROVADO", failed:"REPROVADO", blocked:"BLOQUEADO"}[observedStatus];
+    refreshScenarioSummary(item);
     await writeReport(matrix);
   }
   const runId = runIds.size === 1 ? [...runIds][0] : null;
@@ -480,6 +495,7 @@ async function main() {
         responseClass:null,
       };
       scenario.architecture.blockedReason = reason;
+      scenario.architecture.statusLabel = "BLOQUEADO";
       scenario.architecture.attempts.push({
         attemptId:gateEvidence,
         level:"provider-resource-gate",
@@ -509,6 +525,7 @@ async function main() {
     const scenario = matrix.find((item) => item.id === observation.scenarioId);
     if (!scenario.architecture.attempts.some((attempt) => attempt.attemptId === observation.attemptId)) {
       scenario.architecture.attempts.push({...observation, expectedRoute:scenario.architecture.expectedRoute, actualRoute:null, comparison:"match", securityEvidence:["sessão administrativa autenticada", "SQL independente somente leitura"]});
+      refreshScenarioSummary(scenario);
     }
   }
   if (!supplementalObservations.some((item) => item.attemptId === supplemental.attemptId)) supplementalObservations.push(supplemental);
@@ -525,21 +542,6 @@ async function main() {
         if (typeof attempt.observed === "string") attempt.observed = "Resposta conferida com SQL independente; dados pessoais omitidos.";
         if (typeof attempt.observedSummary === "string") attempt.observedSummary = "Resposta de cliente/serviço/horário conferida com SQL independente; dados pessoais omitidos.";
       }
-    }
-  }
-  for (const item of matrix) {
-    item.architecture.statusLabel = {pending:"PENDENTE", in_progress:"EM EXECUÇÃO", approved:"APROVADO", failed:"REPROVADO", blocked:"BLOQUEADO"}[item.result.status];
-    if (item.result.status === "blocked") item.architecture.blockedReason ??= item.result.correction ?? "Evidência necessária indisponível.";
-    const latest = item.architecture.attempts.at(-1);
-    if (latest) {
-      item.architecture.evidenceLevelObtained = latest.evidenceLevel ?? latest.level ?? null;
-      item.architecture.environment = latest.environment ?? null;
-      item.architecture.latencyMs = latest.latencyMs ?? null;
-      item.architecture.providerCalls = latest.providerCalls ?? null;
-      item.architecture.embeddingCalls = latest.embeddingCalls ?? null;
-      item.architecture.ragExecutions = latest.ragExecutions ?? null;
-      item.architecture.neuronConsumption = latest.neuronConsumption ?? null;
-      item.architecture.securityEvidence = latest.securityEvidence ?? [];
     }
   }
   const evidenceIndex = process.argv.indexOf("--ingest");

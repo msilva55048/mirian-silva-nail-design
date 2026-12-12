@@ -24,6 +24,13 @@ export function safeFailureDiagnostic(error: unknown) {
   if (typeof value.code === "string" && /^[A-Z0-9]{5}$/.test(value.code)) {
     diagnostic.databaseCode = value.code;
   }
+  if (value.code === "42703" && typeof value.message === "string") {
+    const missingColumn = value.message.match(
+      /(?:column\s+"?([a-z_][a-z0-9_]*)"?(?:\s+of relation\s+"?[a-z_][a-z0-9_]*"?)?\s+does not exist|record\s+"(?:new|old)"\s+has no field\s+"([a-z_][a-z0-9_]*)")/i,
+    );
+    const column = missingColumn?.[1] ?? missingColumn?.[2];
+    if (column) diagnostic.databaseColumn = column;
+  }
   if (typeof value.status === "number" && Number.isInteger(value.status) && value.status >= 400 && value.status <= 599) {
     diagnostic.dependencyStatus = value.status;
   }

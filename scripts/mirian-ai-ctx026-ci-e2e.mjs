@@ -56,6 +56,7 @@ const readSafeFailureDiagnostics=()=>{
           failureCategory:typeof value.failureCategory==="string"&&/^[a-z-]{1,64}$/.test(value.failureCategory)?value.failureCategory:null,
           errorName:typeof value.errorName==="string"&&/^[A-Za-z0-9_]{1,64}$/.test(value.errorName)?value.errorName:null,
           databaseCode:typeof value.databaseCode==="string"&&/^[A-Z0-9]{5}$/.test(value.databaseCode)?value.databaseCode:null,
+          databaseColumn:typeof value.databaseColumn==="string"&&/^[a-z_][a-z0-9_]{0,62}$/.test(value.databaseColumn)?value.databaseColumn:null,
           dependencyStatus:Number.isInteger(value.dependencyStatus)?value.dependencyStatus:null,
         };
       });

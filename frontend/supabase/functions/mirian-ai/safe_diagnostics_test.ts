@@ -13,3 +13,14 @@ Deno.test("safe confirmation diagnostics classify known validation errors withou
     dependencyStatus: 409,
   });
 });
+
+Deno.test("undefined-column diagnostics expose only the schema identifier, never the raw database message", () => {
+  assertEquals(safeFailureDiagnostic(Object.assign(
+    new Error('record "new" has no field "missing_trigger_column"; client@example.invalid'),
+    { code: "42703" },
+  )), {
+    errorName: "Error",
+    databaseCode: "42703",
+    databaseColumn: "missing_trigger_column",
+  });
+});
