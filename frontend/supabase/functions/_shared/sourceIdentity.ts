@@ -1,5 +1,15 @@
 const encoder = new TextEncoder();
 
+/** Source identity uses LF bytes on every OS so Git checkout settings cannot change it. */
+export function canonicalizeSourceBytes(bytes: Uint8Array): Uint8Array {
+  const canonical: number[] = [];
+  for (let index = 0; index < bytes.length; index += 1) {
+    if (bytes[index] === 0x0d && bytes[index + 1] === 0x0a) continue;
+    canonical.push(bytes[index]);
+  }
+  return new Uint8Array(canonical);
+}
+
 async function sha256(bytes: Uint8Array): Promise<string> {
   const ownedBytes = new Uint8Array(new ArrayBuffer(bytes.byteLength));
   ownedBytes.set(bytes);
@@ -89,7 +99,7 @@ async function collectFiles(
     if (entry.isDirectory) {
       await collectFiles(path, relative, rows);
     } else if (entry.isFile) {
-      rows.push(`${relative}|${await sha256(await Deno.readFile(path))}`);
+      rows.push(`${relative}|${await sha256(canonicalizeSourceBytes(await Deno.readFile(path)))}`);
     }
   }
 }
@@ -102,7 +112,7 @@ export async function computeMirianAiSourceDigest(functionsRoot: URL): Promise<s
     await collectFiles(directory, directoryName, rows);
   }
   for (const fileName of ["deno.json", "deno.lock"]) {
-    rows.push(`${fileName}|${await sha256(await Deno.readFile(new URL(fileName, functionsRoot)))}`);
+    rows.push(`${fileName}|${await sha256(canonicalizeSourceBytes(await Deno.readFile(new URL(fileName, functionsRoot))))}`);
   }
   return await digestMirianAiSourceRows(rows);
 }

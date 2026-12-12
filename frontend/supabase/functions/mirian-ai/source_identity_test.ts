@@ -1,4 +1,5 @@
 import {
+  canonicalizeSourceBytes,
   computeMirianAiSourceDigest,
   digestMirianAiSourceRows,
   resolveSourceFunctionsRoot,
@@ -35,6 +36,14 @@ Deno.test("source digest is stable and changes when a source entry changes", asy
     ...firstRows.slice(2),
   ]);
   assertEquals(changed === first, false);
+});
+
+Deno.test("source file identity canonicalizes Windows and Unix line endings", () => {
+  const windows = canonicalizeSourceBytes(new TextEncoder().encode("first\r\nsecond\r\n"));
+  const unix = canonicalizeSourceBytes(new TextEncoder().encode("first\nsecond\n"));
+  assertEquals(new TextDecoder().decode(windows), "first\nsecond\n");
+  assertEquals(windows.length, unix.length);
+  assertEquals(windows.every((byte, index) => byte === unix[index]), true);
 });
 
 Deno.test("source manifest matches the current worktree files", async () => {

@@ -9,6 +9,7 @@ const functionsRoot = path.resolve(rootArgument ?? path.join(repositoryRoot, "fr
 const outputFile = path.join(functionsRoot, "sourceFingerprint.ts");
 const checkOnly = process.argv.includes("--check");
 const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
+const canonicalSourceBytes = (bytes) => Buffer.from(bytes.toString("utf8").replace(/\r\n/g, "\n"), "utf8");
 const rows = [];
 
 async function collect(directory, prefix) {
@@ -20,7 +21,7 @@ async function collect(directory, prefix) {
     const info = await lstat(absolute);
     if (info.isSymbolicLink()) throw new Error(`Source fingerprint refuses symbolic links: ${relative}`);
     if (info.isDirectory()) await collect(absolute, relative);
-    else if (info.isFile()) rows.push(`${relative}|${hash(await readFile(absolute))}`);
+    else if (info.isFile()) rows.push(`${relative}|${hash(canonicalSourceBytes(await readFile(absolute)))}`);
   }
 }
 
@@ -28,7 +29,7 @@ for (const directory of ["mirian-ai", "_shared"]) {
   await collect(path.join(functionsRoot, directory), directory);
 }
 for (const file of ["deno.json", "deno.lock"]) {
-  rows.push(`${file}|${hash(await readFile(path.join(functionsRoot, file)))}`);
+  rows.push(`${file}|${hash(canonicalSourceBytes(await readFile(path.join(functionsRoot, file))))}`);
 }
 
 const manifest = rows.join("\n");
@@ -42,7 +43,7 @@ const generated = [
 
 if (checkOnly) {
   const current = await readFile(outputFile, "utf8");
-  if (current !== generated) throw new Error("Generated source fingerprint is stale.");
+  if (current.replace(/\r\n/g, "\n") !== generated) throw new Error("Generated source fingerprint is stale.");
 } else {
   await writeFile(outputFile, generated, "utf8");
 }
