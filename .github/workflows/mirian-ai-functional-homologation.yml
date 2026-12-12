@@ -77,8 +77,8 @@ jobs:
         working-directory: frontend
       - name: Deno tests and type check
         run: |
-          deno test --allow-env --allow-read --allow-net mirian-ai
-          deno check mirian-ai/index.ts
+          deno test --frozen --allow-env --allow-read --allow-net mirian-ai
+          deno check --frozen mirian-ai/index.ts
         working-directory: frontend/supabase/functions
       - name: Install headless browser
         run: npx playwright install --with-deps chromium
