@@ -428,7 +428,6 @@ async function ingest(matrix, filename) {
     item.result = {obtained:evidence.obtained, comparison:prerequisiteBlocked ? "blocked-prerequisite" : passed?"match":assessment.comparison, evidence:evidence.evidence, status:observedStatus, correction:evidence.correction ?? (prerequisiteBlocked ? "Pré-requisito contextual não executado após falha da contagem de clientes; não houve resposta HTTP para este cenário." : null), httpStatus:evidence.httpStatus, testType:evidence.testType, independentReference:evidence.independentReference, functionVersion:evidence.functionVersion ?? null, responseClass:evidence.responseClass ?? null, repeatedObservationCount:bucket.evidence.length, evidenceIds:bucket.evidence.map((observation) => observation.scenarioId)};
     if (prerequisiteBlocked) item.architecture.blockedReason = item.result.correction;
     refreshScenarioSummary(item);
-    await writeReport(matrix);
   }
   const runId = runIds.size === 1 ? [...runIds][0] : null;
   if (runId && !executionHistory.some((entry) => String(entry.runId) === runId)) {
@@ -447,9 +446,20 @@ async function ingest(matrix, filename) {
 }
 
 async function main() {
-  const matrix = buildMatrix();
+  const evidenceIndex = process.argv.indexOf("--ingest");
   const reset = process.argv.includes("--reset");
-  if (!reset) {
+  assert.ok(!(evidenceIndex >= 0 && reset), "Evidence ingestion cannot be combined with --reset.");
+  let matrix;
+  if (evidenceIndex >= 0) {
+    const previous = JSON.parse(await readFile(reportPath, "utf8"));
+    assert.ok(Array.isArray(previous.scenarios), "Existing matrix report has no scenario list.");
+    matrix = previous.scenarios;
+    executionHistory = Array.isArray(previous.executionHistory) ? previous.executionHistory : [];
+    supplementalObservations = Array.isArray(previous.supplementalObservations) ? previous.supplementalObservations : [];
+  } else {
+    matrix = buildMatrix();
+  }
+  if (!reset && evidenceIndex < 0) {
     try {
       const previous = JSON.parse(await readFile(reportPath, "utf8"));
       executionHistory = Array.isArray(previous.executionHistory) ? previous.executionHistory : [];
@@ -535,14 +545,16 @@ async function main() {
     {attemptId:"real-readonly-20261208-services",scenarioId:"SERV-001",operation:"Serviços cadastrados",status:"match",observedSummary:"3 serviços ativos; conferido com SQL independente.",environment:"UI local :5174 + Edge local :8000; Supabase de produção consultado somente para leitura",latencyMs:1872,providerCalls:0,embeddingCalls:0,ragExecutions:0,neuronConsumption:0,evidenceLevel:"consulta-real-somente-leitura"},
   ];
   const supplemental = {attemptId:"real-readonly-20261208-appointments-tomorrow",operation:"Contagem de agendamentos de amanhã",status:"match",observedSummary:"9 agendamentos; conferido com SQL independente.",environment:"UI local :5174 + Edge local :8000; Supabase de produção consultado somente para leitura",latencyMs:1146,providerCalls:0,embeddingCalls:0,ragExecutions:0,neuronConsumption:0,evidenceLevel:"consulta-real-somente-leitura",matrixScenarioId:null,reason:"A matriz original não possui cenário equivalente exato; observação suplementar, sem criar nem alterar ID."};
-  for (const observation of realReadOnlyObservations) {
-    const scenario = matrix.find((item) => item.id === observation.scenarioId);
-    if (!scenario.architecture.attempts.some((attempt) => attempt.attemptId === observation.attemptId)) {
-      scenario.architecture.attempts.push({...observation, expectedRoute:scenario.architecture.expectedRoute, actualRoute:null, comparison:"match", securityEvidence:["sessão administrativa autenticada", "SQL independente somente leitura"]});
-      refreshScenarioSummary(scenario);
+  if (evidenceIndex < 0) {
+    for (const observation of realReadOnlyObservations) {
+      const scenario = matrix.find((item) => item.id === observation.scenarioId);
+      if (!scenario.architecture.attempts.some((attempt) => attempt.attemptId === observation.attemptId)) {
+        scenario.architecture.attempts.push({...observation, expectedRoute:scenario.architecture.expectedRoute, actualRoute:null, comparison:"match", securityEvidence:["sessão administrativa autenticada", "SQL independente somente leitura"]});
+        refreshScenarioSummary(scenario);
+      }
     }
+    if (!supplementalObservations.some((item) => item.attemptId === supplemental.attemptId)) supplementalObservations.push(supplemental);
   }
-  if (!supplementalObservations.some((item) => item.attemptId === supplemental.attemptId)) supplementalObservations.push(supplemental);
   const firstTomorrow = matrix.find((item) => item.id === "APPT-006");
   const hasPassingIsolatedE2E = firstTomorrow.architecture.attempts.some((attempt) => attempt.level === "isolated-e2e" && attempt.status === "approved");
   if (!hasPassingIsolatedE2E && ["approved", "pending"].includes(firstTomorrow.result.status) && firstTomorrow.architecture.attempts.some((attempt) => attempt.level === "consulta-real-somente-leitura")) {
@@ -558,7 +570,6 @@ async function main() {
       }
     }
   }
-  const evidenceIndex = process.argv.indexOf("--ingest");
   if (evidenceIndex >= 0) await ingest(matrix, process.argv[evidenceIndex+1]);
   validateMatrix(matrix);
   await writeReport(matrix);
