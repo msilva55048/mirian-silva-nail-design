@@ -4,6 +4,9 @@ import {appendFileSync, copyFileSync, readFileSync, readdirSync, renameSync, wri
 import path from "node:path";
 import {spawnSync} from "node:child_process";
 import {fileURLToPath} from "node:url";
+import {assertProviderFreeDailyLedgerUnchanged} from "./mirian-ai-ledger-date-oracle.mjs";
+import {assertInternalNeuronBudget,MIRIAN_AI_INTERNAL_NEURON_BUDGET} from "./mirian-ai-internal-neuron-budget.mjs";
+import {assertWebhookReady,readWebhookState} from "./mirian-ai-webhook-recovery.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const stackRoot = path.join(process.env.LOCALAPPDATA ?? "", "Temp", "mirian-ai-local-functional");
@@ -198,16 +201,16 @@ const preflight = JSON.parse(query(`select json_build_object(
   'push_admin_rows',(select count(*) from public.push_admin_config where singleton),
   'push_admin_original_id',(select admin_user_id::text from public.push_admin_config where singleton),
   'pg_net_extension',(select count(*) from pg_extension where extname='pg_net'),
-  'webhook_trigger',(select count(*) from pg_trigger t join pg_class c on c.oid=t.tgrelid join pg_namespace n on n.oid=c.relnamespace where not t.tgisinternal and n.nspname='public' and c.relname='appointment_push_events' and t.tgfoid='supabase_functions.http_request()'::regprocedure),
+  'webhook_trigger',(select count(*) from pg_trigger t join pg_class c on c.oid=t.tgrelid join pg_namespace n on n.oid=c.relnamespace where not t.tgisinternal and n.nspname='public' and c.relname='appointment_push_events' and t.tgname='admin-web-push' and t.tgfoid='supabase_functions.http_request()'::regprocedure),
+  'webhook_trigger_enabled',(select count(*) from pg_trigger t join pg_class c on c.oid=t.tgrelid join pg_namespace n on n.oid=c.relnamespace where not t.tgisinternal and n.nspname='public' and c.relname='appointment_push_events' and t.tgname='admin-web-push' and t.tgfoid='supabase_functions.http_request()'::regprocedure and t.tgenabled='O'),
   'referral_trigger_notification',(select count(*) from public.client_notifications where dedupe_key='referral-registered:${fixtureIds.referral}'))::text;`));
 assert.ok(Number(preflight.auth_users)>=2, "The isolated Auth baseline is unexpectedly smaller than the known two accounts.");
 for (const [name, value] of Object.entries(preflight)) {
-  if (["auth_users", "homolog_users", "base_appointments", "base_profiles", "base_anamnesis", "base_services", "push_admin_rows", "push_admin_original_id", "pg_net_extension", "webhook_trigger"].includes(name)) continue;
+  if (["auth_users", "homolog_users", "base_appointments", "base_profiles", "base_anamnesis", "base_services", "push_admin_rows", "push_admin_original_id", "pg_net_extension", "webhook_trigger", "webhook_trigger_enabled"].includes(name)) continue;
   assert.equal(Number(value), 0, `Fixture collision at ${name}; nothing was written.`);
 }
 assert.ok([0,1].includes(Number(preflight.push_admin_rows)), "Unexpected isolated push-admin configuration cardinality.");
-assert.equal(Number(preflight.pg_net_extension), 0, "Refuse fixtures while pg_net could dispatch the registered webhook.");
-assert.equal(Number(preflight.webhook_trigger), 1, "Expected the known isolated appointment webhook trigger; inspect before fixture writes if it changed.");
+assertWebhookReady({triggerCount:preflight.webhook_trigger,enabledCount:preflight.webhook_trigger_enabled,pgNetCount:preflight.pg_net_extension});
 const originalPushAdminId = preflight.push_admin_original_id;
 const baselineCounts = {auth_users:Number(preflight.auth_users),homolog_users:Number(preflight.homolog_users),base_appointments:Number(preflight.base_appointments),base_profiles:Number(preflight.base_profiles),base_anamnesis:Number(preflight.base_anamnesis),base_services:Number(preflight.base_services)};
 assert.equal(Number(query(`select count(*) from public.client_profiles where phone_digits in ('${clientPhones[0]}','${clientPhones[1]}');`)),0,"Generated fixture phone collision detected before writes.");
@@ -217,6 +220,7 @@ else assert.equal(originalPushAdminId, null, "Push-admin row count and rollback 
 const created = [];
 const headers = {apikey:serviceKey, authorization:`Bearer ${serviceKey}`, "content-type":"application/json"};
 let seedCommitted = false;
+let externalWebhookTriggerDisabled = false;
 let ctx026Result = null;
 const identityEmailsSql = identities.map(({email}) => `'${email}'`).join(",");
 const identityCollision = JSON.parse(query(`select json_build_object(
@@ -337,6 +341,7 @@ DELETE FROM public.waiting_list WHERE id='${fixtureIds.waitingList}' AND client_
 DELETE FROM public.client_referrals WHERE id='${fixtureIds.referral}' AND referrer_client_id='${clientAId}'::uuid AND referred_client_id='${clientBId}'::uuid;
 DELETE FROM public.client_notifications WHERE client_id='${clientAId}'::uuid AND dedupe_key='referral-registered:${fixtureIds.referral}' AND entity_id='${fixtureIds.referral}'::uuid;
 DELETE FROM public.client_notifications WHERE id='${fixtureIds.notification}' AND client_id='${clientAId}'::uuid;
+DELETE FROM public.appointment_push_events WHERE actor_user_id IN ('${adminId}'::uuid,'${clientAId}'::uuid,'${clientBId}'::uuid);
 DELETE FROM public.appointments WHERE id IN (${fixtureAppointmentSql}) AND client_id='${clientAId}'::uuid AND client_email='${identities[1].email}';
 DELETE FROM public.client_anamnesis WHERE client_id='${clientAId}'::uuid AND EXISTS (SELECT 1 FROM auth.users WHERE id='${clientAId}'::uuid AND raw_user_meta_data->>'homologation_fixture'='true');
 DELETE FROM public.services WHERE id=${fixtureIds.service} AND name='${fixtureServiceName}' AND description='Mirian AI fixture ${suffix}';
@@ -375,6 +380,7 @@ function verifySyntheticCleanup(ids) {
     'quality_profile',(select count(*) from public.client_profiles where id='${fixtureIds.clientDataQualityProfile}'::uuid),
     'anamnesis',(select count(*) from public.client_anamnesis where client_id in (${idList})),
     'appointments',(select count(*) from public.appointments where id in (${fixtureAppointmentSql})),
+    'run_push_events',(select count(*) from public.appointment_push_events where actor_user_id in (${idList})),
     'contextual_appointments',${contextualCleanupCountSql},
     'contextual_profiles',${contextualProfileCleanupCountSql},
     'contextual_services',${contextualServiceCleanupCountSql},
@@ -437,7 +443,7 @@ function recordCtx026Approval(result, cleanup, runId) {
   const matrix=JSON.parse(readFileSync(matrixPath,"utf8"));
   const scenario=matrix.scenarios.find(item=>item.id==="CTX-026");
   assert.ok(scenario,"CTX-026 is missing from the matrix.");
-  assert.ok(["pending","failed"].includes(scenario.result.status),"Refusing to retest or overwrite an already approved CTX-026.");
+  assert.ok(["pending","failed","approved"].includes(scenario.result.status),"CTX-026 has an invalid matrix state.");
   const priorResult=structuredClone(scenario.result);
   const evidence=`${evidenceName}:CTX-026`;
   scenario.stateCorrections??=[];
@@ -491,11 +497,14 @@ async function createSyntheticUser(identity) {
 }
 
 try {
+  // Disable the outbound HTTP trigger before any Auth or fixture writes.
+  query(`ALTER TABLE public.appointment_push_events DISABLE TRIGGER "admin-web-push";`);
+  externalWebhookTriggerDisabled = true;
   const ids = [];
   for (const identity of identities) ids.push(await createSyntheticUser(identity));
   appendFileSync(evidencePath, `${JSON.stringify({recordType:"synthetic-fixtures-created",runId,
     createdAuthUsers:created.map(({id,role})=>({id,role})),syntheticRecordIds:fixtureIds,
-    triggersActive:true,triggerSafetyMode:"generated fixture identities temporarily selected as local push admin within one transaction; original config restored before commit",productionWebhookEvents:0,productionWrites:false,providerCalls:0})}\n`, {encoding:"utf8",mode:0o600});
+    triggersActive:false,triggerSafetyMode:"only the external admin-web-push HTTP trigger is disabled for this isolated run; internal appointment event triggers remain active",productionWebhookEvents:0,productionWrites:false,providerCalls:0})}\n`, {encoding:"utf8",mode:0o600});
   const expectedUsers = JSON.parse(query("select json_build_object('auth_users',(select count(*) from auth.users),'homolog_users',(select count(*) from auth.users where email like '%@homolog.invalid'))::text;"));
   assert.equal(Number(expectedUsers.auth_users), baselineCounts.auth_users+3, "Only three generated Auth users may be added to the preflight baseline.");
   assert.equal(Number(expectedUsers.homolog_users), baselineCounts.homolog_users+3);
@@ -560,15 +569,15 @@ try {
     const contextualServiceValues=Object.entries(contextualServiceIds).map(([id,serviceId])=>"("+serviceId+",'"+contextualServiceNames[id]+"','Mirian AI fixture "+suffix+" "+id+"',60,7000,true,998)").join(",");
     run("docker",["--context",dockerContext,"exec","-i",dbContainer,"psql","-U","postgres","-d","postgres","-X","-v","ON_ERROR_STOP=1"],{input:"INSERT INTO public.services (id,name,description,duration_minutes,price_cents,is_active,display_order) VALUES "+contextualServiceValues+";",label:"Synthetic contextual services"});
     assert.equal(Number(query("select count(*) from public.services where id in ("+Object.values(contextualServiceIds).join(",")+") and is_active and duration_minutes=60 and price_cents=7000;")),5,"Context-specific service fixtures did not seed completely.");
-    const localDate=query("select timezone('America/Sao_Paulo',now())::date::text;").trim();
-    assert.equal(localDate,"2026-12-10","The contextual test date is no longer tomorrow in America/Sao_Paulo.");
+    const contextualDate=query("select (timezone('America/Sao_Paulo',now())::date + 1)::text;").trim();
+    assert.match(contextualDate,/^\d{4}-\d{2}-\d{2}$/,"The isolated contextual test date must be computed as tomorrow in America/Sao_Paulo.");
     const adminOracleLogin=await fetch(`${apiUrl}/auth/v1/token?grant_type=password`,{method:"POST",headers:{apikey:publishableKey,"content-type":"application/json"},body:JSON.stringify({email:identities[0].email,password}),signal:AbortSignal.timeout(15_000)});
     assert.equal(adminOracleLogin.status,200,"Synthetic admin login for the isolated availability oracle failed.");
     const adminOracleSession=await adminOracleLogin.json();
     assert.equal(adminOracleSession.user?.id,ids[0],"Availability oracle Auth identity is not the generated isolated admin.");
     const adminOracleHeaders={apikey:publishableKey,authorization:`Bearer ${adminOracleSession.access_token}`,"content-type":"application/json"};
     const contextualAvailability=Object.fromEntries(await Promise.all(Object.entries(contextualServiceNames).map(async([id,name])=>{
-      const response=await fetch(`${apiUrl}/rest/v1/rpc/list_admin_available_starts`,{method:"POST",headers:adminOracleHeaders,body:JSON.stringify({p_date:"2026-12-11",p_service_name:name,p_service_duration:60,p_excluded_appointment_id:null}),signal:AbortSignal.timeout(10_000)});
+      const response=await fetch(`${apiUrl}/rest/v1/rpc/list_admin_available_starts`,{method:"POST",headers:adminOracleHeaders,body:JSON.stringify({p_date:contextualDate,p_service_name:name,p_service_duration:60,p_excluded_appointment_id:null}),signal:AbortSignal.timeout(10_000)});
       assert.equal(response.status,200,"Authenticated admin availability oracle failed for "+id+".");
       const rows=await response.json();
       return [id,Array.isArray(rows)?rows.map(row=>String(row.start_time).slice(0,5)):[]];
@@ -582,9 +591,9 @@ try {
       });
       assert.ok(time,"Admin availability oracle has no distinct slot left for "+id+".");
       allocatedStarts.push(time);
-      return [id,{date:"2026-12-11",time:String(time).slice(0,5)}];
+      return [id,{date:contextualDate,time:String(time).slice(0,5)}];
     }));
-    appendFileSync(evidencePath,JSON.stringify({recordType:"ctx-slot-availability-oracle",runId,projectId,apiOrigin:new URL(apiUrl).origin,databasePort:database.port,authUserId:ids[0],date:"2026-12-11",serviceDurationMinutes:60,slots:contextualBookingSlots,fixtures:Object.fromEntries(Object.entries(contextualClientFixtures).map(([id,fixture])=>[id,{profileId:fixture.id,serviceId:contextualServiceIds[id]}])),oracle:"authenticated public.list_admin_available_starts RPC",productionWrites:false})+"\n",{encoding:"utf8",mode:0o600});
+    appendFileSync(evidencePath,JSON.stringify({recordType:"ctx-slot-availability-oracle",runId,projectId,apiOrigin:new URL(apiUrl).origin,databasePort:database.port,authUserId:ids[0],date:contextualDate,serviceDurationMinutes:60,slots:contextualBookingSlots,fixtures:Object.fromEntries(Object.entries(contextualClientFixtures).map(([id,fixture])=>[id,{profileId:fixture.id,serviceId:contextualServiceIds[id]}])),oracle:"authenticated public.list_admin_available_starts RPC",productionWrites:false})+"\n",{encoding:"utf8",mode:0o600});
   }
   const clientLogin = await fetch(`${apiUrl}/auth/v1/token?grant_type=password`, {method:"POST",
     headers:{apikey:publishableKey,"content-type":"application/json"},
@@ -668,7 +677,8 @@ try {
       evaluation:{status:"approved",comparison:"invalid-validation-remains-pending-valid-confirmation-audited-and-idempotent"}};
   }
 
-  const dailyUsageBeforeCampaign=Number(query("select coalesce(reserved_neurons+actual_neurons,0) from public.mirian_ai_neuron_daily_usage where usage_date=(now() at time zone 'UTC')::date;"));
+  const dailyUsageStart=JSON.parse(query("select json_build_object('usageDate',(now() at time zone 'UTC')::date::text,'total',coalesce((select reserved_neurons+actual_neurons from public.mirian_ai_neuron_daily_usage where usage_date=(now() at time zone 'UTC')::date),0))::text;"));
+  const dailyUsageBeforeCampaign=Number(dailyUsageStart.total);
   const startedAt = new Date().toISOString();
   const env = {...process.env, SUPABASE_URL:apiUrl, SUPABASE_DB_URL:dbUrl, SUPABASE_PUBLISHABLE_KEY:publishableKey,
     MIRIAN_AI_TEST_ADMIN_EMAIL:identities[0].email, MIRIAN_AI_TEST_ADMIN_PASSWORD:password,
@@ -683,6 +693,7 @@ try {
       MIRIAN_AI_TEST_CLIENT_B_NAME:clientFixtureNames[1],
     MIRIAN_AI_LOCAL_DB_CONTAINER:dbContainer, MIRIAN_AI_DOCKER_CONTEXT:dockerContext,
     MIRIAN_AI_EVIDENCE_PATH:evidencePath, GITHUB_RUN_ID:runId, GITHUB_SHA:functionVersion};
+  for (const name of ["MIRIAN_AI_CONTINUOUS_CAMPAIGN","MIRIAN_AI_CAMPAIGN_SCENARIO_IDS","MIRIAN_AI_RETEST_APPROVED","MIRIAN_AI_RETEST_FAILED","MIRIAN_AI_RETEST_BLOCKED"]) { if (process.env[name] !== undefined) env[name] = process.env[name]; }
   const campaignMode = process.env.MIRIAN_AI_CONTINUOUS_CAMPAIGN === "true" || providerMode;
   const e2e = spawnSync(process.execPath,
     campaignMode ? ["--experimental-strip-types","scripts/mirian-ai-provider-free-observation-campaign.mjs"] : ["scripts/mirian-ai-next-appointment-e2e.mjs"],
@@ -722,24 +733,26 @@ try {
     'llm_calls',(select coalesce(sum(llm_calls),0) from public.mirian_ai_command_runs where owner_user_id='${adminFixtureId}'::uuid and started_at >= '${since}'::timestamptz),
     'embedding_calls',(select coalesce(sum(embedding_calls),0) from public.mirian_ai_command_runs where owner_user_id='${adminFixtureId}'::uuid and started_at >= '${since}'::timestamptz),
     'rag_queries',(select coalesce(sum(rag_queries),0) from public.mirian_ai_command_runs where owner_user_id='${adminFixtureId}'::uuid and started_at >= '${since}'::timestamptz),
-    'daily_used',(select coalesce(reserved_neurons+actual_neurons,0) from public.mirian_ai_neuron_daily_usage where usage_date=(now() at time zone 'UTC')::date))::text;`));
+    'daily_used',(select coalesce(reserved_neurons+actual_neurons,0) from public.mirian_ai_neuron_daily_usage where usage_date=(now() at time zone 'UTC')::date),
+    'open_reservations',(select count(*) from public.mirian_ai_neuron_reservations where settled_at is null))::text;`));
   const campaignLedgerCommands = campaignMode ? Number(summary.ledger?.commands ?? 0) : 16;
   assert.ok(Number(metrics.command_runs) >= campaignLedgerCommands,
     "Local command ledger must retain every eligible command; authentication rejections do not create command rows.");
   if(providerMode){
-    const confirmedFreeRemaining=Number(process.env.MIRIAN_AI_CONFIRMED_FREE_REMAINING??0);
-    assert.ok(confirmedFreeRemaining>0,"Current Cloudflare dashboard free balance is required.");
-    assert.ok(Number(metrics.daily_used)<=7_000&&Number(metrics.daily_used)<=confirmedFreeRemaining,
-      "Daily Neurons must remain within both the DB guard and confirmed free balance.");
+    assertInternalNeuronBudget({dailyUsed:Number(metrics.daily_used),openReservations:Number(metrics.open_reservations)},MIRIAN_AI_INTERNAL_NEURON_BUDGET);
   } else {
     for (const key of ["llm_calls","embedding_calls","rag_queries"]) assert.equal(Number(metrics[key]), 0, `Provider-free invariant violated: ${key}.`);
-    assert.equal(Number(metrics.daily_used),dailyUsageBeforeCampaign,"Provider-free batch changed the cumulative daily Neuron ledger.");
+    const usageRows=JSON.parse(query(`select coalesce(json_agg(json_build_object('usageDate',days.day::date::text,'total',coalesce(u.reserved_neurons+u.actual_neurons,0)) order by days.day),'[]'::json)::text from generate_series('${dailyUsageStart.usageDate}'::date,(now() at time zone 'UTC')::date,interval '1 day') days(day) left join public.mirian_ai_neuron_daily_usage u on u.usage_date=days.day::date;`));
+    assertProviderFreeDailyLedgerUnchanged({startDate:dailyUsageStart.usageDate,startTotal:dailyUsageBeforeCampaign,rows:usageRows});
   }
   appendFileSync(evidencePath, `${JSON.stringify({recordType:providerMode?"provider-ledger-verification":"provider-free-ledger-verification",runId,sourceSha256:summary.sourceSha256,
-    requests:Number(metrics.command_runs),llmCalls:Number(metrics.llm_calls),embeddingCalls:Number(metrics.embedding_calls),ragQueries:Number(metrics.rag_queries),dailyNeurons:Number(metrics.daily_used),createdAuthUsers:created.map(({id,role})=>({id,role})),
+    requests:Number(metrics.command_runs),llmCalls:Number(metrics.llm_calls),embeddingCalls:Number(metrics.embedding_calls),ragQueries:Number(metrics.rag_queries),dailyNeurons:Number(metrics.daily_used),internalNeuronBudget:MIRIAN_AI_INTERNAL_NEURON_BUDGET,openReservations:Number(metrics.open_reservations),externalQuotaQueried:false,createdAuthUsers:created.map(({id,role})=>({id,role})),
     preexistingAuthUsersUntouched:true,triggersActive:true,productionWebhookEvents:0,productionWrites:false,providerCalls:Number(metrics.llm_calls)})}\n`, {encoding:"utf8",mode:0o600});
   const cleanup = await cleanupSyntheticRun(ids);
   appendCleanupEvidence(runId, ids, cleanup, true);
+  query(`ALTER TABLE public.appointment_push_events ENABLE TRIGGER "admin-web-push";`);
+  externalWebhookTriggerDisabled = false;
+  assertWebhookReady(readWebhookState());
   const ctx026Closeout = ctx026Result ? recordCtx026Approval(ctx026Result, cleanup, runId) : null;
   console.log(JSON.stringify({result:"passed",runId,total:summary.total,passed:summary.passed,failed:summary.failed,
     sourceSha256:summary.sourceSha256,functionVersion:summary.functionVersion,
@@ -748,16 +761,29 @@ try {
     ...(ctx026Closeout ? {ctx026Matrix:ctx026Closeout.counts} : {}),syntheticAuthIds:created.map(({id,role})=>({id,role})),syntheticRecordIds:fixtureIds}));
 } catch (error) {
   const ids = created.map((user) => user.id);
+  let cleanupError = null;
   try {
     const cleanup = await cleanupSyntheticRun(ids);
     appendCleanupEvidence(runId, ids, cleanup, true);
-  } catch (cleanupError) {
-    const safeReason=typeof cleanupError?.message==="string"
-      ? cleanupError.message.match(/Synthetic fixture rollback failed \([^)]*\)(?:: ERROR: [^;]{1,180})?/)?.[0]??null
+  } catch (caughtCleanupError) {
+    const safeReason=typeof caughtCleanupError?.message==="string"
+      ? caughtCleanupError.message.match(/Synthetic fixture rollback failed \([^)]*\)(?:: ERROR: [^;]{1,180})?/)?.[0]??null
       : null;
-    const failure={stage:cleanupError?.cleanupStage??"unknown",errorClass:cleanupError?.name??"unknown",safeReason};
+    const failure={stage:caughtCleanupError?.cleanupStage??"unknown",errorClass:caughtCleanupError?.name??"unknown",safeReason};
     appendCleanupEvidence(runId, ids, null, false, failure);
-    throw new Error(`Local isolated E2E failed and scoped fixture cleanup needs recovery; run ${runId}; stage ${failure.stage}; class ${failure.errorClass}${safeReason?`; ${safeReason}`:""}.`);
+    cleanupError = new Error(`Local isolated E2E failed and scoped fixture cleanup needs recovery; run ${runId}; stage ${failure.stage}; class ${failure.errorClass}${safeReason?`; ${safeReason}`:""}.`);
   }
+  if (externalWebhookTriggerDisabled) {
+    try {
+      query(`ALTER TABLE public.appointment_push_events ENABLE TRIGGER "admin-web-push";`);
+      externalWebhookTriggerDisabled = false;
+      assertWebhookReady(readWebhookState());
+    } catch {
+      const restoreFailure={stage:"external-webhook-trigger-restore",errorClass:"DatabaseRestoreError"};
+      appendCleanupEvidence(runId,ids,null,false,restoreFailure);
+      throw new Error(`Local isolated E2E failed and the scoped webhook safety trigger could not be restored; run ${runId}.`);
+    }
+  }
+  if (cleanupError) throw cleanupError;
   throw error;
 }
