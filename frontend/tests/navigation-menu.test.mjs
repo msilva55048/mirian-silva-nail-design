@@ -29,12 +29,23 @@ test('administradora tem menu próprio com todos os destinos e mesmo dispatcher'
   assert.match(adminMenu, /aria-controls="admin-navigation-options"/);
   assert.match(adminMenu, /onClick=\{\(\) => setIsAdminMenuOpen\(\(open\) => !open\)\}/);
   assert.match(adminMenu, /onBlur=\{\(event\) => \{[\s\S]*?setIsAdminMenuOpen\(false\)/);
-  for (const label of ['Agendamentos', 'Novo agendamento', 'Lista de espera', 'Clientes', 'Financeiro', 'Configuração de horários', 'Configuração de serviços', 'Bloquear horários', 'Notificações']) {
+  for (const label of ['Visão geral', 'Agendamentos', 'Agenda do dia', 'Novo agendamento', 'Lista de espera', 'Clientes', 'Financeiro', 'Configuração de horários', 'Configuração de serviços', 'Bloquear horários', 'Notificações']) {
     assert.ok(adminMenu.includes(label), label);
   }
   assert.match(adminMenu, /openAdminDashboardView\(view\)/);
   assert.doesNotMatch(clientMenu, /admin-navigation-options|Financeiro|Bloquear horários/);
   assert.doesNotMatch(adminMenu, /client-navigation-options|Indicação/);
+});
+
+test('visão geral e agendamentos preservam destinos distintos e os dados são derivados do sistema', () => {
+  assert.match(source, /useState<\s*"overview"\s*\|/);
+  assert.match(source, /overview: "Visão geral"/);
+  assert.match(source, /month: "Agendamentos"/);
+  assert.match(source, /adminView === "overview" \?\s*\(/);
+  assert.match(source, /adminView === "month" \?\s*\(/);
+  assert.match(source, /monthlyAgendaAppointments\.filter\(\(item\) => item\.appointment_date === date\)/);
+  assert.match(source, /getAppointmentDateTime\(item\)\.getTime\(\) >= adminNow\.getTime\(\)/);
+  assert.match(source, /agenda: "Agenda do dia"/);
 });
 
 test('ambos os menus fecham com Escape e clique externo e devolvem foco pelo teclado', () => {

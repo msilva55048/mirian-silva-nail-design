@@ -12,6 +12,10 @@ process.env.VITE_WEB_PUSH_VAPID_PUBLIC_KEY = Buffer.concat([Buffer.from([4]), Bu
 process.env.VITE_MIRIAN_AI_ENVIRONMENT = "isolated";
 
 const api = process.env.VITE_SUPABASE_URL;
+const sampleDateObject = new Date();
+sampleDateObject.setDate(sampleDateObject.getDate() + 1);
+const sampleDate = `${sampleDateObject.getFullYear()}-${String(sampleDateObject.getMonth() + 1).padStart(2, "0")}-${String(sampleDateObject.getDate()).padStart(2, "0")}`;
+const sampleMonth = sampleDate.slice(0, 7);
 const server = await createServer({server: {host: "127.0.0.1", port: 5191, strictPort: true}});
 await server.listen();
 const origin = server.resolvedUrls.local[0].replace(/\/$/, "");
@@ -42,6 +46,7 @@ try {
                 if (resource === "token") return json({access_token: jwt, refresh_token: "synthetic-only", expires_in: 3600, user});
                 if (resource === "get_my_client_profile") return json([{id: "synthetic-profile", full_name: "Cliente Sintética", phone: "48999999999", email: user.email, user_id: user.id}]);
                 if (resource === "services") return json([{id: 1, name: "Serviço sintético", description: "Somente fixture", duration_minutes: 60, price_cents: 1000, display_order: 1}]);
+                if (resource === "appointments" && scope === "admin") return json([{id: "appointment-fixture", client_id: "profile-fixture", client_name: "Cliente Sintética ADM", client_phone: "48999999999", client_email: null, musical_taste: null, service_name: "Serviço sintético", appointment_date: sampleDate, start_time: "12:00:00", duration_minutes: 60, price_cents: 1000, client_hidden: false, status: "confirmed", confirmation_sent_at: null, created_at: "2026-01-01T00:00:00Z"}]);
                 return json([]);
             });
 
@@ -50,21 +55,33 @@ try {
             await page.goto(origin + (scope === "admin" ? "/admin" : "/"));
             await page.locator(scope === "admin" ? ".admin-screen-heading h1" : ".client-redesign-heading h1").waitFor({state: "visible", timeout: 15000});
             if (scope === "admin") {
-                const calendar = page.locator(".admin-manual-month-calendar").first();
+                const calendar = page.locator(".admin-prototype-calendar").first();
                 await calendar.waitFor({state: "visible", timeout: 10000});
+                if (sampleMonth !== `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, "0")}`) await calendar.getByRole("button", {name: "Próximo mês", exact: true}).click();
+                const sampleDay = page.locator(`.admin-prototype-calendar__days button[aria-label^="${Number(sampleDate.slice(8, 10))} de "]`);
+                await sampleDay.waitFor({state: "visible"});
+                assert.match(await sampleDay.getAttribute("aria-label"), /1 agendamentos/);
+                const upcomingFixture = page.locator(".admin-prototype-upcoming").getByRole("button", {name: /Cliente Sintética ADM/});
+                await upcomingFixture.waitFor({state: "visible"});
+                await upcomingFixture.click();
+                assert.equal(await page.locator(".admin-screen-heading h1").innerText(), "Agenda do dia");
+                if (desktop) await page.locator(".admin-desktop-sidebar").getByRole("button", {name: /Visão geral/}).click();
+                else { const menuTrigger = page.getByRole("button", {name: "Menu", exact: true}); await menuTrigger.click(); await page.locator("#admin-navigation-options").getByRole("button", {name: "Visão geral", exact: true}).click(); }
                 const calendarBounds = await calendar.evaluate((element) => { const r = element.getBoundingClientRect(); return {left:r.left,right:r.right,top:r.top,bottom:r.bottom}; });
                 assert(calendarBounds.left >= -1 && calendarBounds.right <= width + 1, `admin calendar outside ${width}px viewport: ${JSON.stringify(calendarBounds)}`);
             }
             const navName = scope === "admin" ? "Navegação administrativa" : "Navegação da cliente";
             const nav = page.getByRole("navigation", {name: navName, exact: true});
             const desktopLabels = scope === "admin"
-                ? ["Agendamentos", "Novo agendamento", "Lista de espera", "Clientes", "Financeiro", "Configuração de horários", "Configuração de serviços", "Bloquear horários", "Notificações"]
+                ? ["Visão geral", "Agendamentos", "Agenda do dia", "Novo agendamento", "Lista de espera", "Clientes", "Financeiro", "Configuração de horários", "Configuração de serviços", "Bloquear horários", "Notificações"]
                 : ["Início", "Agendar", "Meus horários", "Meu perfil", "Indicação", "Lista de espera"];
             const mobileLabels = scope === "admin"
                 ? desktopLabels
                 : ["Início", "Agendar", "Meu perfil", "Meus horários", "Indicação", "Lista de espera"];
             const adminTitles = {
+                "Visão geral": "Visão geral",
                 "Agendamentos": "Agendamentos",
+                "Agenda do dia": "Agenda do dia",
                 "Novo agendamento": "Novo agendamento",
                 "Lista de espera": "Lista de espera",
                 "Clientes": "Clientes",
