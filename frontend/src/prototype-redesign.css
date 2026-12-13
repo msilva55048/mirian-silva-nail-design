@@ -399,7 +399,7 @@ button, input, select, textarea { font-family: inherit; }
   .admin-header { position: absolute !important; top: 0; right: 0; left: 244px; display: flex !important; width: auto !important; height: 74px; min-height: 74px !important; margin: 0 !important; padding: 0 30px !important; border: 0 !important; border-bottom: 1px solid var(--redesign-border) !important; border-radius: 0 !important; background: #fff !important; box-shadow: none !important; }
   .admin-header .admin-brand { display: none !important; }
   .admin-header__actions { margin-left: auto; }
-  .admin-screen-heading { position: absolute; z-index: 1; top: 24px; left: 276px; height: 30px; margin: 0 !important; pointer-events: none; }
+  .admin-screen-heading { position: absolute; z-index: 51; top: 24px; left: 276px; height: 30px; margin: 0 !important; pointer-events: none; }
   .admin-screen-heading .admin-screen-eyebrow, .admin-screen-heading p { display: none !important; }
   .admin-screen-heading h1 { margin: 0 !important; color: var(--redesign-muted) !important; font: 600 .83rem/1.4 Arial,Helvetica,sans-serif !important; }
   .admin-desktop-sidebar { top: 0 !important; bottom: 0; left: 0 !important; width: 244px !important; max-height: none !important; gap: 6px; padding: 112px 16px 18px !important; border: 0 !important; border-right: 1px solid var(--redesign-border) !important; border-radius: 0 !important; background: #fff !important; box-shadow: none !important; }
