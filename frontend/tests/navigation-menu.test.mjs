@@ -8,14 +8,14 @@ const adminStart = source.indexOf('className="admin-bottom-menu"');
 const clientMenu = source.slice(clientStart, source.indexOf('client-fixed-bottom-bar', clientStart));
 const adminMenu = source.slice(adminStart, source.indexOf('<section className="admin-message-center"', adminStart));
 
-test('cliente tem botão Menu e conserva seus quatro destinos e fluxos', () => {
+test('cliente tem menu de protótipo e conserva os destinos anteriores', () => {
   assert.notEqual(clientStart, -1);
   assert.match(clientMenu, />Menu<\/button>/);
   assert.match(clientMenu, /aria-expanded=\{isClientMenuOpen\}/);
   assert.match(clientMenu, /aria-controls="client-navigation-options"/);
   assert.match(clientMenu, /onClick=\{\(\) => setIsClientMenuOpen\(\(open\) => !open\)\}/);
   assert.match(clientMenu, /onBlur=\{\(event\) => \{[\s\S]*?setIsClientMenuOpen\(false\)/);
-  for (const label of ['Perfil', 'Agendamentos', 'Indicação', 'Lista de espera']) assert.ok(clientMenu.includes(label), label);
+  for (const label of ['Início', 'Agendar', 'Meu perfil', 'Meus horários', 'Indicação', 'Lista de espera']) assert.ok(clientMenu.includes(label), label);
   assert.match(clientMenu, /openClientAppointments\(\)/);
   assert.match(clientMenu, /setShowClientAccount\(true\)/);
   assert.match(clientMenu, /loadReferralSummary\(\)/);
@@ -29,7 +29,7 @@ test('administradora tem menu próprio com todos os destinos e mesmo dispatcher'
   assert.match(adminMenu, /aria-controls="admin-navigation-options"/);
   assert.match(adminMenu, /onClick=\{\(\) => setIsAdminMenuOpen\(\(open\) => !open\)\}/);
   assert.match(adminMenu, /onBlur=\{\(event\) => \{[\s\S]*?setIsAdminMenuOpen\(false\)/);
-  for (const label of ['Agendamentos', 'Novo agendamento', 'Lista de espera', 'Clientes', 'Financeiro', 'Configuração de horários', 'Configuração de serviços', 'Bloquear horários']) {
+  for (const label of ['Agendamentos', 'Novo agendamento', 'Lista de espera', 'Clientes', 'Financeiro', 'Configuração de horários', 'Configuração de serviços', 'Bloquear horários', 'Notificações']) {
     assert.ok(adminMenu.includes(label), label);
   }
   assert.match(adminMenu, /openAdminDashboardView\(view\)/);
