@@ -407,6 +407,25 @@ button, input, select, textarea { font-family: inherit; }
   .admin-desktop-sidebar::after { position: absolute; top: 26px; left: 76px; color: var(--redesign-ink); content: 'Mirian Silva\A NAIL DESIGN · ADMIN'; white-space: pre; font: 700 .85rem/1.5 Georgia,'Times New Roman',serif; }
   .admin-prototype-overview__grid { grid-template-columns: minmax(0,1.35fr) minmax(300px,.9fr) !important; gap: 16px !important; }
   .admin-prototype-card { border-color: var(--redesign-border) !important; border-radius: 16px !important; background: var(--redesign-card) !important; box-shadow: var(--redesign-shadow) !important; }
+  .admin-desktop-sidebar::after { font-size: .78rem; }
+}
+
+/* The prototype uses a quiet message list; keep production links and copy factual. */
+.admin-page .admin-message-center { margin-top: 34px !important; padding: 20px !important; border-color: var(--redesign-border) !important; border-radius: 16px !important; background: var(--redesign-card) !important; box-shadow: var(--redesign-shadow) !important; }
+.admin-page .admin-message-center__header h2 { color: var(--redesign-ink) !important; font: 500 1.2rem/1.25 Georgia,'Times New Roman',serif !important; }
+.admin-page .admin-message-center__header p { color: var(--redesign-muted) !important; font-size: .74rem !important; }
+.admin-page .admin-message-center__count { min-width: auto !important; height: 28px !important; padding: 0 11px !important; border: 0 !important; border-radius: 999px !important; background: #fbf1dd !important; color: #92723c !important; box-shadow: none !important; font-size: .66rem !important; }
+.admin-page .admin-message-center__list { gap: 0 !important; }
+.admin-page .admin-message-item { padding: 14px 2px !important; border: 0 !important; border-bottom: 1px solid #f0e8e9 !important; border-radius: 0 !important; background: transparent !important; }
+.admin-page .admin-message-item:last-child { border-bottom: 0 !important; }
+.admin-page .admin-message-item strong { color: var(--redesign-ink) !important; font-size: .82rem !important; }
+.admin-page .admin-message-item span { color: var(--redesign-muted) !important; font-size: .68rem !important; }
+.admin-page .admin-message-item a { min-height: 34px; padding: 0 12px !important; border: 1px solid var(--redesign-border) !important; border-radius: 10px !important; background: #fff !important; color: #8c6873 !important; font-size: .68rem !important; font-weight: 700 !important; }
+.admin-page .admin-message-item a:hover { background: var(--redesign-soft) !important; color: var(--redesign-accent) !important; }
+@media (max-width: 700px) {
+  .admin-page .admin-message-center { margin-top: 18px !important; padding: 14px !important; }
+  .admin-page .admin-message-item { grid-template-columns: minmax(0,1fr); }
+  .admin-page .admin-message-item a { justify-self: start; }
 }
 
 @media (max-width: 959px) {
