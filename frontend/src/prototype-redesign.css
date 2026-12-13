@@ -165,6 +165,38 @@ button, input, select, textarea { font-family: inherit; }
 .admin-page .admin-panel .admin-primary-button, .admin-page .admin-panel .admin-action { border-color: var(--redesign-accent) !important; background: var(--redesign-accent) !important; color: white !important; }
 .admin-page .admin-panel .admin-secondary-button { border-color: var(--redesign-border) !important; background: white !important; color: var(--redesign-accent) !important; }
 
+/* Dashboard composition mirrors the approved panel prototype, with live app data. */
+.admin-prototype-overview { display: grid; gap: 16px; }
+.admin-prototype-overview__grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(300px, .85fr); align-items: start; gap: 16px; }
+.admin-prototype-card { min-width: 0; padding: 18px; border: 1px solid var(--redesign-border); border-radius: 16px; background: var(--redesign-card); box-shadow: var(--redesign-shadow); }
+.admin-prototype-card > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+.admin-prototype-card > header span { color: var(--redesign-accent); font-size: .61rem; font-weight: 800; letter-spacing: .15em; }
+.admin-prototype-card > header h2 { margin: 4px 0 0; color: var(--redesign-ink); font: 500 1.3rem/1.15 Georgia, 'Times New Roman', serif; }
+.admin-prototype-calendar__actions { display: flex; align-items: center; gap: 6px; }
+.admin-prototype-calendar__actions button:not(.admin-secondary-button) { width: 36px; height: 36px; border: 1px solid var(--redesign-border); border-radius: 10px; background: white; color: var(--redesign-accent); font-size: 1.2rem; cursor: pointer; }
+.admin-prototype-calendar__weekdays, .admin-prototype-calendar__days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
+.admin-prototype-calendar__weekdays { margin-bottom: 6px; color: var(--redesign-muted); text-align: center; font-size: .65rem; font-weight: 800; }
+.admin-prototype-calendar__days > button, .admin-prototype-calendar__days > span { display: grid; min-width: 0; min-height: 50px; place-content: center; justify-items: center; gap: 3px; border: 1px solid transparent; border-radius: 10px; background: transparent; color: var(--redesign-ink); font-size: .78rem; }
+.admin-prototype-calendar__days > button { cursor: pointer; }
+.admin-prototype-calendar__days > button:hover, .admin-prototype-calendar__days > button.has-appointments { border-color: var(--redesign-border); background: #fff8fa; }
+.admin-prototype-calendar__days > button.is-today { outline: 2px solid #bd6a86; outline-offset: -2px; }
+.admin-prototype-calendar__days small { color: var(--redesign-accent); font-size: .55rem; font-weight: 800; }
+.admin-prototype-calendar > p, .admin-prototype-empty { margin: 12px 0 0; color: var(--redesign-muted); font-size: .72rem; }
+.admin-prototype-upcoming { display: grid; gap: 8px; }
+.admin-prototype-upcoming > header { margin-bottom: 4px; }
+.admin-prototype-upcoming__item { display: grid; gap: 4px; width: 100%; padding: 11px 12px; border: 1px solid var(--redesign-border); border-radius: 12px; background: #fff; color: var(--redesign-ink); text-align: left; cursor: pointer; }
+.admin-prototype-upcoming__item:hover { background: #fff8fa; }
+.admin-prototype-upcoming__item span, .admin-prototype-upcoming__item small { color: var(--redesign-muted); font-size: .65rem; }
+.admin-prototype-upcoming__item strong { font-size: .78rem; }
+@media (max-width: 800px) { .admin-prototype-overview__grid { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 520px) {
+  .admin-prototype-card { padding: 14px; }
+  .admin-prototype-card > header { align-items: flex-start; }
+  .admin-prototype-calendar__actions .admin-secondary-button { padding: 0 8px !important; font-size: .65rem; }
+  .admin-prototype-calendar__weekdays, .admin-prototype-calendar__days { gap: 2px; }
+  .admin-prototype-calendar__days > button, .admin-prototype-calendar__days > span { min-height: 42px; }
+}
+
 @media (min-width: 960px) {
   .client-logged-page { position: relative; min-height: 100vh; padding-bottom: 36px !important; }
   .client-logged-header { position: sticky; top: 0; }

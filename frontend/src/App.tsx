@@ -10712,8 +10712,8 @@ function AdminPanel() {
     }, [isAuthenticated]);
 
     const [adminView, setAdminView] = useState<
-        "agenda" | "week" | "month" | "new" | "waiting" | "clients" | "finance" | "schedule" | "settings" | "blocks"
-    >("month");
+        "overview" | "agenda" | "week" | "month" | "new" | "waiting" | "clients" | "finance" | "schedule" | "settings" | "blocks"
+    >("overview");
     const [isAdminMenuOpen, setIsAdminMenuOpen] = useState(false);
     const adminMenuTriggerRef = useRef<HTMLButtonElement | null>(null);
     const adminMenuContainerRef = useRef<HTMLDivElement | null>(null);
@@ -13538,27 +13538,6 @@ function AdminPanel() {
             );
     }, [appointments, getDueNotificationTypes]);
 
-    const adminTodayAppointments = useMemo(() => {
-        const today = formatDateForInput(adminNow);
-        return appointments.filter((appointment) =>
-            appointment.appointment_date === today &&
-            appointment.status !== "cancelled" &&
-            appointment.status !== "no-show",
-        );
-    }, [appointments, adminNow]);
-
-    const adminNextAppointment = useMemo(() => appointments
-        .filter((appointment) =>
-            appointment.status !== "cancelled" &&
-            appointment.status !== "no-show" &&
-            appointment.status !== "completed" &&
-            getAppointmentDateTime(appointment).getTime() >= adminNow.getTime(),
-        )
-        .sort((first, second) =>
-            getAppointmentDateTime(first).getTime() - getAppointmentDateTime(second).getTime(),
-        )[0] ?? null, [appointments, adminNow]);
-
-
     const scheduleConfigVisibleWeekDates = useMemo(
         () => getManualWeekDates(scheduleConfigWeekReferenceDate),
         [scheduleConfigWeekReferenceDate],
@@ -14231,6 +14210,7 @@ function AdminPanel() {
     }
 
     type AdminDashboardView =
+        | "overview"
         | "agenda"
         | "week"
         | "month"
@@ -14281,9 +14261,10 @@ function AdminPanel() {
     const adminScreenTitle = showAdminNotifications
         ? "Notificações"
         : ({
-            agenda: "Agendamentos",
+            overview: "Visão geral",
+            agenda: "Agenda do dia",
             week: "Agendamentos da semana",
-            month: "Visão geral",
+            month: "Agendamentos",
             new: "Novo agendamento",
             waiting: "Lista de espera",
             clients: "Clientes",
@@ -14293,8 +14274,10 @@ function AdminPanel() {
             blocks: "Bloquear horários",
         } satisfies Record<AdminDashboardView, string>)[adminView];
 
-    const adminScreenDescription = adminView === "month"
+    const adminScreenDescription = adminView === "overview"
         ? "Resumo do painel administrativo para acompanhar sua rotina."
+        : adminView === "month"
+            ? "Consulte os agendamentos e compromissos do mês."
         : adminView === "agenda"
             ? "Consulte os atendimentos e gerencie a agenda do dia."
             : adminView === "week"
@@ -14783,7 +14766,7 @@ function AdminPanel() {
 
                 <nav className="admin-desktop-sidebar" aria-label="Navegação administrativa">
                     <span className="redesign-sidebar-eyebrow">NAVEGAÇÃO</span>
-                    {([ ["month", "▦", "Visão geral"], ["agenda", "▣", "Agendamentos"], ["new", "＋", "Novo agendamento"], ["waiting", "◷", "Lista de espera"], ["clients", "◉", "Clientes"], ["finance", "▤", "Financeiro"], ["schedule", "◷", "Configuração de horários"], ["settings", "✦", "Configuração de serviços"], ["blocks", "⊘", "Bloquear horários"] ] as const).map(([view, icon, label]) => <button type="button" key={view} className={adminView === view ? "is-active" : ""} aria-current={adminView === view ? "page" : undefined} onClick={() => openAdminDashboardView(view)}><span aria-hidden="true">{icon}</span>{label}</button>)}
+                    {([["overview", "⌂", "Visão geral"], ["month", "▦", "Agendamentos"], ["agenda", "▣", "Agenda do dia"], ["new", "＋", "Novo agendamento"], ["waiting", "◷", "Lista de espera"], ["clients", "◉", "Clientes"], ["finance", "▤", "Financeiro"], ["schedule", "◷", "Configuração de horários"], ["settings", "✦", "Configuração de serviços"], ["blocks", "⊘", "Bloquear horários"]] as const).map(([view, icon, label]) => <button type="button" key={view} className={adminView === view ? "is-active" : ""} aria-current={adminView === view ? "page" : undefined} onClick={() => openAdminDashboardView(view)}><span aria-hidden="true">{icon}</span>{label}</button>)}
                     <button type="button" onClick={openAdminNotifications}><span aria-hidden="true">✉</span>Notificações</button>
                     <footer>Mirian Silva Nail Design<br/><small>Experiência feita para cuidar de você.</small></footer>
                 </nav>
@@ -14825,8 +14808,9 @@ function AdminPanel() {
                     {isAdminMenuOpen && <nav id="admin-navigation-options" className="admin-bottom-menu__options" aria-label="Navegação administrativa">
                         <header className="redesign-menu-heading"><div><span>MIRIAN SILVA NAIL DESIGN</span><h2>Menu</h2><small>ADM</small></div><button className="redesign-menu-close" type="button" aria-label="Fechar menu" onClick={() => { setIsAdminMenuOpen(false); adminMenuTriggerRef.current?.focus(); }}>×</button></header>
                         {([
-                            ["month", "Visão geral"],
-                            ["agenda", "Agendamentos"],
+                            ["overview", "Visão geral"],
+                            ["month", "Agendamentos"],
+                            ["agenda", "Agenda do dia"],
                             ["new", "Novo agendamento"],
                             ["waiting", "Lista de espera"],
                             ["clients", "Clientes"],
@@ -14883,26 +14867,6 @@ function AdminPanel() {
                         <p className="admin-message-center__empty">Nenhuma mensagem pendente neste momento.</p>
                     )}
                 </section>
-
-                {adminView === "month" && (
-                    <section className="admin-overview-metrics" aria-label="Resumo dos atendimentos">
-                        <article className="admin-overview-metric">
-                            <span>Atendimentos hoje</span>
-                            <strong>{isLoading ? "…" : adminTodayAppointments.length}</strong>
-                            <small>{isLoading ? "Carregando dados" : "Com base nos agendamentos carregados"}</small>
-                        </article>
-                        <article className="admin-overview-metric">
-                            <span>Próximo horário</span>
-                            <strong>{isLoading ? "…" : adminNextAppointment ? String(adminNextAppointment.start_time).slice(0, 5) : "—"}</strong>
-                            <small>{isLoading ? "Carregando dados" : adminNextAppointment ? adminNextAppointment.client_name : "Nenhum atendimento próximo"}</small>
-                        </article>
-                        <article className="admin-overview-metric">
-                            <span>Mensagens pendentes</span>
-                            <strong>{pendingWhatsAppNotifications.length}</strong>
-                            <small>Confirmações aguardando revisão</small>
-                        </article>
-                    </section>
-                )}
 
                 <div
                     id="admin-active-content"
@@ -15276,7 +15240,32 @@ function AdminPanel() {
                 {panelError && <p className="admin-panel__error">{panelError}</p>}
                 {panelSuccess && <p className="admin-panel__success">{panelSuccess}</p>}
 
-                {adminView === "month" ? (
+                {adminView === "overview" ? (
+                    <section className="admin-prototype-overview" aria-label="Visão geral administrativa">
+                        <section className="admin-prototype-overview__grid">
+                            <article className="admin-prototype-card admin-prototype-calendar">
+                                <header><div><span>CALENDÁRIO DO MÊS</span><h2>{monthlyAgendaMonthLabel}</h2></div><div className="admin-prototype-calendar__actions"><button type="button" aria-label="Mês anterior" onClick={() => setMonthlyAgendaMonth((current) => addMonthsToAgendaMonth(current, -1))}>‹</button><button type="button" aria-label="Próximo mês" onClick={() => setMonthlyAgendaMonth((current) => addMonthsToAgendaMonth(current, 1))}>›</button><button type="button" className="admin-secondary-button" onClick={() => openAdminDashboardView("month")}>Ver agendamentos</button></div></header>
+                                <div className="admin-prototype-calendar__weekdays" aria-hidden="true">{["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"].map((day) => <span key={day}>{day}</span>)}</div>
+                                <div className="admin-prototype-calendar__days">
+                                    {Array.from({length: (new Date(Number(monthlyAgendaMonth.slice(0, 4)), Number(monthlyAgendaMonth.slice(5, 7)) - 1, 1, 12).getDay() + 6) % 7}, (_, index) => <span aria-hidden="true" key={`empty-${index}`} />)}
+                                    {Array.from({length: new Date(Number(monthlyAgendaMonth.slice(0, 4)), Number(monthlyAgendaMonth.slice(5, 7)), 0, 12).getDate()}, (_, index) => {
+                                        const day = index + 1;
+                                        const date = `${monthlyAgendaMonth}-${String(day).padStart(2, "0")}`;
+                                        const count = monthlyAgendaAppointments.filter((item) => item.appointment_date === date).length;
+                                        const today = formatDateForInput(adminNow) === date;
+                                        return <button key={date} type="button" className={`${count ? "has-appointments" : ""}${today ? " is-today" : ""}`} aria-label={`${day} de ${monthlyAgendaMonthLabel}${count ? `, ${count} agendamentos` : ""}`} onClick={() => { openAdminDashboardView("agenda"); setAgendaDate(date); }}><span>{day}</span>{count > 0 && <small>{count}</small>}</button>;
+                                    })}
+                                </div>
+                                <p>Selecione um dia para abrir a agenda correspondente.</p>
+                            </article>
+                            <article className="admin-prototype-card admin-prototype-upcoming">
+                                <header><div><span>AGENDA</span><h2>Próximos horários</h2></div></header>
+                                {isLoading ? <p className="admin-prototype-empty">Carregando agendamentos…</p> : appointments.filter((item) => item.status !== "cancelled" && item.status !== "no-show" && item.status !== "completed" && getAppointmentDateTime(item).getTime() >= adminNow.getTime()).sort((first, second) => getAppointmentDateTime(first).getTime() - getAppointmentDateTime(second).getTime()).slice(0, 5).map((appointment) => <button type="button" className="admin-prototype-upcoming__item" key={appointment.id} onClick={() => { openAdminDashboardView("agenda"); setAgendaDate(appointment.appointment_date); setPendingAppointmentNavigationId(appointment.id); }}><span>{formatAdminDate(appointment.appointment_date)} · {String(appointment.start_time).slice(0, 5)}</span><strong>{appointment.client_name}</strong><small>{appointment.service_name}</small></button>)}
+                                {!isLoading && !appointments.some((item) => item.status !== "cancelled" && item.status !== "no-show" && item.status !== "completed" && getAppointmentDateTime(item).getTime() >= adminNow.getTime()) && <p className="admin-prototype-empty">Nenhum próximo horário encontrado.</p>}
+                            </article>
+                        </section>
+                    </section>
+                ) : adminView === "month" ? (
                     <section className="admin-month-agenda">
                         <div className="admin-month-agenda__header">
                             <div>
