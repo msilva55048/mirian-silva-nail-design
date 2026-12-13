@@ -620,3 +620,34 @@ body .home:has(.client-account-screen-backdrop) .client-logged-page { min-height
 @media (max-width: 700px) {
   body .home:has(.client-account-screen-backdrop) .client-account-screen-backdrop { width: calc(100% - 48px) !important; margin-left: 48px !important; margin-right: 0 !important; }
 }
+
+/* Keep account destinations as content pages inside the client shell, not stacked dialogs. */
+body .client-account-screen-backdrop .client-modal--account > .client-modal__close { display: none !important; }
+body .client-account-screen-backdrop .client-modal--account > .client-modal__eyebrow { margin-bottom: 6px; color: var(--redesign-accent) !important; font-size: .65rem; letter-spacing: .16em; }
+body .client-account-screen-backdrop .client-modal--account > h2 { margin: 0 0 16px; color: var(--redesign-ink) !important; font: 500 1.45rem/1.2 Georgia,'Times New Roman',serif !important; }
+body .client-modal.client-modal--account .client-account__profile > div,
+body .client-account-screen-backdrop .client-account__appointment,
+body .client-account-screen-backdrop .client-waitlist-request,
+body .client-account-screen-backdrop .client-account__empty { border: 1px solid var(--redesign-border) !important; border-radius: 12px !important; background: #fff !important; }
+body .client-account-screen-backdrop .client-account__profile span { color: var(--redesign-muted) !important; }
+body .client-account-screen-backdrop .client-account__profile strong { color: var(--redesign-ink) !important; }
+body .client-account-screen-backdrop .client-account__referral-button,
+body .client-account-screen-backdrop .client-account__logout,
+body .client-account-screen-backdrop .client-waitlist-submit-button { border: 1px solid var(--redesign-border) !important; border-radius: 11px !important; background: var(--redesign-accent) !important; color: #fff !important; box-shadow: none !important; }
+body .client-account-screen-backdrop .client-account__edit-profile { border: 1px solid var(--redesign-border) !important; border-radius: 12px !important; background: #fff !important; color: var(--redesign-ink) !important; box-shadow: none !important; }
+body .client-account-screen-backdrop .client-account__edit-profile-icon { background: var(--redesign-soft) !important; color: var(--redesign-accent) !important; }
+body .client-account-screen-backdrop .client-account__edit-profile strong,
+body .client-account-screen-backdrop .client-account__edit-profile small,
+body .client-account-screen-backdrop .client-account__edit-profile-arrow { color: var(--redesign-ink) !important; }
+body .client-modal.client-modal--account .client-account__profile div { border: 1px solid var(--redesign-border) !important; background: #fff !important; }
+
+/* Apply the prototype's restrained rose controls across legacy functional ADM screens. */
+.admin-page .admin-panel :is(button, a.admin-primary-button, a.admin-secondary-button) { font-family: Arial,Helvetica,sans-serif; }
+.admin-page .admin-panel :is(.admin-primary-button, .admin-action, .admin-block-submit, .admin-block-personal-form__submit, .admin-nail-record__new-button, .admin-service-summary-card__actions button:not(.is-secondary), .admin-modal__actions button:not(.is-secondary), .admin-booking-card__footer button:not(.is-secondary), .admin-booking-card__footer a:not(.is-secondary), .admin-finance-month-panel__grid button.is-selected, .admin-manual-month-calendar__grid button.is-selected, .admin-block-time.is-selected) { border-color: var(--redesign-accent) !important; border-radius: 10px !important; background: var(--redesign-accent) !important; background-image: none !important; color: #fff !important; box-shadow: none !important; }
+.admin-page .admin-panel :is(.admin-secondary-button, .admin-edit-actions .cancel, .admin-block-personal-form__cancel) { border-color: var(--redesign-border) !important; border-radius: 10px !important; background: #fff !important; color: var(--redesign-accent) !important; box-shadow: none !important; }
+.admin-page .admin-panel :is(.admin-client-card, .admin-booking-card, .admin-finance-service-card, .admin-service-summary-card, .admin-settings, .admin-service-manager, .admin-waiting-list, .admin-month-agenda, .admin-new-appointment, .admin-block-card, .admin-schedule-config-card) { border-color: var(--redesign-border) !important; border-radius: 15px !important; background: var(--redesign-card) !important; box-shadow: var(--redesign-shadow) !important; }
+.admin-page .admin-panel :is(input, select, textarea) { border-color: var(--redesign-border) !important; border-radius: 10px !important; background: #fff !important; color: var(--redesign-ink) !important; }
+@media (max-width: 700px) {
+  .admin-page .admin-header { position: relative !important; top: auto !important; left: auto !important; right: auto !important; width: 100% !important; margin: 0 0 18px !important; }
+  .admin-page .admin-screen-heading { position: relative !important; inset: auto !important; height: auto !important; margin: 18px 0 14px !important; }
+}

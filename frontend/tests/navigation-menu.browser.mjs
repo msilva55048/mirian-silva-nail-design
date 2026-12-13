@@ -98,6 +98,7 @@ try {
             if (desktop) for (const label of forbidden) assert.equal(await nav.getByRole("button", {name: label, exact: true}).count(), 0, `${scope}/${width} exposed ${label}`);
             else for (const label of forbidden) assert.equal(await page.getByRole("button", {name: label, exact: true}).count(), 0, `${scope}/${width} exposed ${label}`);
             if (desktop) assert.deepEqual((await nav.getByRole("button").allTextContents()).map((label) => label.replace(/^[⌂＋▣◉▦◷▤⊘✉✦]\s*/, "")), desktopLabels);
+            await page.evaluate(() => window.scrollTo(0, 0));
             await page.screenshot({path: `${artifacts}/${scope}-${width}x${height}-closed.png`, fullPage: true});
 
             if (!desktop) {
@@ -114,7 +115,7 @@ try {
                 await page.keyboard.press("Escape"); await nav.waitFor({state: "hidden"});
                 assert.equal(await page.evaluate(() => document.activeElement?.textContent?.trim()), "Menu");
                 for (const label of labels) {
-                    await trigger.click(); await nav.waitFor({state: "visible"}); await nav.getByRole("button", {name: label, exact: true}).click(); await nav.waitFor({state: "hidden"}); if (scope === "client" && ["Meu perfil", "Meus horários", "Indicação", "Lista de espera"].includes(label)) await page.evaluate(() => window.scrollTo(0,0)); if ([390,1440].includes(width)) await page.screenshot({path: `${artifacts}/${scope}-${width}-${label.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}.png`, fullPage: true});
+                    await trigger.click(); await nav.waitFor({state: "visible"}); await nav.getByRole("button", {name: label, exact: true}).click(); await nav.waitFor({state: "hidden"}); await page.evaluate(() => window.scrollTo(0, 0)); if ([390,1440].includes(width)) await page.screenshot({path: `${artifacts}/${scope}-${width}-${label.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}.png`, fullPage: true});
                     assert.equal(await trigger.getAttribute("aria-expanded"), "false");
                     if (scope === "admin" && label === "Notificações") {
                         try { await page.locator("#admin-notifications-title").waitFor({state: "visible", timeout: 5000}); } catch (error) { throw new Error(`notifications not rendered: ${(await page.locator("body").innerText()).slice(0,1800)}; intercepted=${JSON.stringify(intercepted)}`, {cause:error}); }
@@ -124,7 +125,7 @@ try {
                         if (scope === "admin") assert.equal(await page.locator(".admin-screen-heading h1").innerText(), adminTitles[label], `header title did not follow ${label}`);
                     }
                     if (scope === "client" && ["Meu perfil", "Meus horários", "Indicação", "Lista de espera"].includes(label)) {
-                        await page.getByText("Minha conta", {exact: true}).waitFor({state: "visible"}); await page.locator(".client-modal__close:visible").first().click();
+                        await page.getByText("Minha conta", {exact: true}).waitFor({state: "visible"});
                     }
                 }
                 await trigger.click(); await nav.waitFor({state: "visible"}); await page.locator("body").click({position: {x: 5, y: 100}}); await nav.waitFor({state: "hidden"});
@@ -136,11 +137,14 @@ try {
                 for (const label of labels) {
                     await nav.getByRole("button", {name: label, exact: true}).click();
                     if (scope === "client" && ["Meu perfil", "Meus horários", "Indicação", "Lista de espera"].includes(label)) {
-                        await page.getByText("Minha conta", {exact: true}).waitFor({state: "visible"}); await page.locator(".client-modal__close:visible").first().click();
+                        await page.getByText("Minha conta", {exact: true}).waitFor({state: "visible"});
+                        if (label === "Meu perfil") assert.equal(await page.locator(".client-account__profile > div").first().evaluate((el) => getComputedStyle(el).borderColor), "rgb(234, 217, 223)", "client profile card should use the rose border rather than the legacy gold accent");
                     }
                     if (scope === "admin" && label === "Notificações") {
                         await page.locator("#admin-notifications-title").waitFor({state: "visible"}); await page.getByRole("button", {name: "Fechar Central de Notificações"}).click();
                     } else if (scope === "admin") assert.equal(await page.locator(".admin-screen-heading h1").innerText(), adminTitles[label], `header title did not follow ${label}`);
+                    await page.evaluate(() => window.scrollTo(0, 0));
+                    if ([390, 1440].includes(width)) await page.screenshot({path: `${artifacts}/${scope}-${width}-${label.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}.png`, fullPage: true});
                 }
             }
             assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, `${scope} horizontal overflow at ${width}px: ` + JSON.stringify(await page.evaluate(() => [...document.querySelectorAll("body *")].map(e => ({tag:e.tagName,cls:typeof e.className === "string" ? e.className : "",left:Math.round(e.getBoundingClientRect().left),right:Math.round(e.getBoundingClientRect().right),width:Math.round(e.getBoundingClientRect().width)})).filter(x => x.right > innerWidth + 1 || x.left < -1).slice(0,12))));
