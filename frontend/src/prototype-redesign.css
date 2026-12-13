@@ -405,7 +405,7 @@ button, input, select, textarea { font-family: inherit; }
   .admin-desktop-sidebar { top: 0 !important; bottom: 0; left: 0 !important; width: 244px !important; max-height: none !important; gap: 6px; padding: 112px 16px 18px !important; border: 0 !important; border-right: 1px solid var(--redesign-border) !important; border-radius: 0 !important; background: #fff !important; box-shadow: none !important; }
   .admin-desktop-sidebar::before { position: absolute; top: 24px; left: 24px; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: linear-gradient(135deg,#d89eae,#b86d85); color: #fff; content: 'M'; font: 600 1.05rem Georgia,serif; }
   .admin-desktop-sidebar::after { position: absolute; top: 26px; left: 76px; color: var(--redesign-ink); content: 'Mirian Silva\A NAIL DESIGN · ADMIN'; white-space: pre; font: 700 .85rem/1.5 Georgia,'Times New Roman',serif; }
-  .admin-prototype-overview__grid { grid-template-columns: minmax(0,1.35fr) minmax(300px,.9fr) !important; gap: 16px !important; }
+  .admin-prototype-overview__grid { grid-template-columns: minmax(0,1fr) !important; gap: 16px !important; }
   .admin-prototype-card { border-color: var(--redesign-border) !important; border-radius: 16px !important; background: var(--redesign-card) !important; box-shadow: var(--redesign-shadow) !important; }
   .admin-desktop-sidebar::after { font-size: .78rem; }
 }
