@@ -2906,6 +2906,7 @@ function PublicSite() {
         setFocusClientAppointments(true);
         setClientAccountSection("appointments");
         setShowClientAccount(true);
+        window.scrollTo({ top: 0, behavior: "auto" });
         void Promise.all([
             clientProfile ? loadClientAppointments(clientProfile.id) : Promise.resolve(),
             loadReferralSummary(),
@@ -4052,11 +4053,11 @@ function PublicSite() {
                         <button type="button" className="is-active" onClick={() => { setShowClientAccount(false); window.scrollTo({top: 0, behavior: "smooth"}); }}><span aria-hidden="true">⌂</span><span>Início</span></button>
                         <button type="button" onClick={() => document.getElementById("servicos")?.scrollIntoView({behavior: "smooth", block: "start"})}><span aria-hidden="true">＋</span><span>Agendar</span></button>
                         <button type="button" onClick={openClientAppointments}><span aria-hidden="true">▣</span><span>Meus horários</span></button>
-                        <button type="button" onClick={() => { setClientAccountSection("profile"); setShowClientAccount(true); }}><span aria-hidden="true">◉</span><span>Meu perfil</span></button>
-                        <div className="redesign-sidebar-secondary"><button type="button" onClick={() => { setClientAccountSection("referral"); setShowClientAccount(true); void loadReferralSummary(); }}>Indicação</button><button type="button" onClick={() => { setClientAccountSection("waitlist"); setShowClientAccount(true); }}>Lista de espera</button></div>
+                        <button type="button" onClick={() => { setClientAccountSection("profile"); setShowClientAccount(true); window.scrollTo({ top: 0, behavior: "auto" }); }}><span aria-hidden="true">◉</span><span>Meu perfil</span></button>
+                        <div className="redesign-sidebar-secondary"><button type="button" onClick={() => { setClientAccountSection("referral"); setShowClientAccount(true); window.scrollTo({ top: 0, behavior: "auto" }); void loadReferralSummary(); }}>Indicação</button><button type="button" onClick={() => { setClientAccountSection("waitlist"); setShowClientAccount(true); window.scrollTo({ top: 0, behavior: "auto" }); }}>Lista de espera</button></div>
                         <footer>Mirian Silva Nail Design<br/><small>Experiência feita para cuidar de você.</small></footer>
                     </nav>
-                    <section className="client-redesign-heading" aria-label="Início da área da cliente"><span>ÁREA DA CLIENTE</span><h1>Início</h1><p>Serviços e próximos horários em um só lugar.</p></section>
+                    <section className="client-redesign-heading" aria-label="Área da cliente"><span>ÁREA DA CLIENTE</span><h1>{showClientAccount ? clientAccountSection === "appointments" ? "Meus horários" : clientAccountSection === "profile" ? "Meu perfil" : clientAccountSection === "referral" ? "Indicação" : "Lista de espera" : "Início"}</h1><p>{showClientAccount ? clientAccountSection === "appointments" ? "Acompanhe seus próximos atendimentos e seu histórico." : clientAccountSection === "profile" ? "Gerencie seus dados e acesse as opções da sua conta." : clientAccountSection === "referral" ? "Acompanhe suas indicações e benefícios." : "Veja e gerencie suas solicitações de espera." : "Serviços e próximos horários em um só lugar."}</p></section>
                     <div
                         className="client-bottom-menu"
                         ref={clientMenuContainerRef}
@@ -4087,6 +4088,7 @@ function PublicSite() {
                                         else {
                                             setClientAccountSection(section);
                                             setShowClientAccount(true);
+                                            window.scrollTo({ top: 0, behavior: "auto" });
                                             if (section === "referral") void loadReferralSummary();
                                         }
                                         setIsClientMenuOpen(false);
@@ -4980,7 +4982,7 @@ function PublicSite() {
             )}
 
             {showClientAccount && clientUserId && !hasOpportunityDeepLink && (
-                <div className="client-modal-backdrop" onMouseDown={(event) => {
+                <div className="client-modal-backdrop client-account-screen-backdrop" onMouseDown={(event) => {
                     if (event.target === event.currentTarget) setShowClientAccount(false);
                 }}>
                     <section className="client-modal client-modal--account">
@@ -14766,8 +14768,8 @@ function AdminPanel() {
 
                 <nav className="admin-desktop-sidebar" aria-label="Navegação administrativa">
                     <span className="redesign-sidebar-eyebrow">NAVEGAÇÃO</span>
-                    {([["overview", "⌂", "Visão geral"], ["month", "▦", "Agendamentos"], ["agenda", "▣", "Agenda do dia"], ["new", "＋", "Novo agendamento"], ["waiting", "◷", "Lista de espera"], ["clients", "◉", "Clientes"], ["finance", "▤", "Financeiro"], ["schedule", "◷", "Configuração de horários"], ["settings", "✦", "Configuração de serviços"], ["blocks", "⊘", "Bloquear horários"]] as const).map(([view, icon, label]) => <button type="button" key={view} className={adminView === view ? "is-active" : ""} aria-current={adminView === view ? "page" : undefined} onClick={() => openAdminDashboardView(view)}><span aria-hidden="true">{icon}</span>{label}</button>)}
-                    <button type="button" onClick={openAdminNotifications}><span aria-hidden="true">✉</span>Notificações</button>
+                    {([['overview', '⌂', 'Visão geral'], ['month', '▦', 'Agendamentos'], ['new', '＋', 'Novo agendamento'], ['clients', '◉', 'Clientes'], ['finance', '▤', 'Financeiro'], ['settings', '✦', 'Serviços'], ['schedule', '◷', 'Horários'], ['blocks', '⊘', 'Bloqueios'], ['waiting', '◷', 'Lista de espera']] as const).map(([view, icon, label]) => <button type="button" key={view} className={adminView === view ? "is-active" : ""} aria-current={adminView === view ? "page" : undefined} onClick={() => openAdminDashboardView(view)}><span aria-hidden="true">{icon}</span>{label}</button>)}
+
                     <footer>Mirian Silva Nail Design<br/><small>Experiência feita para cuidar de você.</small></footer>
                 </nav>
                 {showAdminNotifications && <div className="client-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) closeAdminNotifications(); }}>
@@ -14810,14 +14812,13 @@ function AdminPanel() {
                         {([
                             ["overview", "Visão geral"],
                             ["month", "Agendamentos"],
-                            ["agenda", "Agenda do dia"],
                             ["new", "Novo agendamento"],
-                            ["waiting", "Lista de espera"],
                             ["clients", "Clientes"],
                             ["finance", "Financeiro"],
-                            ["schedule", "Configuração de horários"],
-                            ["settings", "Configuração de serviços"],
-                            ["blocks", "Bloquear horários"],
+                            ["settings", "Serviços"],
+                            ["schedule", "Horários"],
+                            ["blocks", "Bloqueios"],
+                            ["waiting", "Lista de espera"],
                         ] as const).map(([view, label]) => (
                             <button
                                 key={view}
@@ -14831,11 +14832,11 @@ function AdminPanel() {
                                 }}
                             >{label}</button>
                         ))}
-<button key="notifications" className="admin-bottom-menu__option" type="button" onClick={() => { openAdminNotifications(); setIsAdminMenuOpen(false); adminMenuTriggerRef.current?.focus(); }}><span aria-hidden="true">✉</span>Notificações</button>
+
                     </nav>}
                 </div>
 
-                <section className="admin-message-center">
+                {adminView === "overview" && <section className="admin-message-center">
                     <div className="admin-message-center__header">
                         <div>
                             <h2>Mensagens pendentes</h2>
@@ -14866,7 +14867,7 @@ function AdminPanel() {
                     ) : (
                         <p className="admin-message-center__empty">Nenhuma mensagem pendente neste momento.</p>
                     )}
-                </section>
+                </section>}
 
                 <div
                     id="admin-active-content"

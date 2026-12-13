@@ -16,7 +16,7 @@ const sampleDateObject = new Date();
 sampleDateObject.setDate(sampleDateObject.getDate() + 1);
 const sampleDate = `${sampleDateObject.getFullYear()}-${String(sampleDateObject.getMonth() + 1).padStart(2, "0")}-${String(sampleDateObject.getDate()).padStart(2, "0")}`;
 const sampleMonth = sampleDate.slice(0, 7);
-const server = await createServer({server: {host: "127.0.0.1", port: 5191, strictPort: true}});
+const server = await createServer({server: {host: "127.0.0.1", port: 5192, strictPort: true}});
 await server.listen();
 const origin = server.resolvedUrls.local[0].replace(/\/$/, "");
 const browser = await chromium.launch({channel: "msedge", headless: true});
@@ -28,7 +28,7 @@ try {
     for (const scope of ["client", "admin"]) {
         for (const viewport of [{width: 320, height: 568}, {width: 390, height: 844}, {width: 768, height: 900}, {width: 1440, height: 900}]) {
             const {width, height} = viewport;
-            const desktop = width >= 960;
+            const desktop = width >= 701;
             const context = await browser.newContext({viewport, serviceWorkers: "block"});
             const user = {id: scope === "admin" ? "synthetic-admin" : "synthetic-client", email: scope === "admin" ? "mirian201420@gmail.com" : "menu-client@example.invalid", role: "authenticated", aud: "authenticated", user_metadata: {}};
             const jwt = `eyJhbGciOiJIUzI1NiJ9.${Buffer.from(JSON.stringify({sub: user.id, exp: 2200000000, role: "authenticated"})).toString("base64url")}.synthetic`;
@@ -73,7 +73,7 @@ try {
             const navName = scope === "admin" ? "Navegação administrativa" : "Navegação da cliente";
             const nav = page.getByRole("navigation", {name: navName, exact: true});
             const desktopLabels = scope === "admin"
-                ? ["Visão geral", "Agendamentos", "Agenda do dia", "Novo agendamento", "Lista de espera", "Clientes", "Financeiro", "Configuração de horários", "Configuração de serviços", "Bloquear horários", "Notificações"]
+                ? ["Visão geral", "Agendamentos", "Novo agendamento", "Clientes", "Financeiro", "Serviços", "Horários", "Bloqueios", "Lista de espera"]
                 : ["Início", "Agendar", "Meus horários", "Meu perfil", "Indicação", "Lista de espera"];
             const mobileLabels = scope === "admin"
                 ? desktopLabels
@@ -81,14 +81,13 @@ try {
             const adminTitles = {
                 "Visão geral": "Visão geral",
                 "Agendamentos": "Agendamentos",
-                "Agenda do dia": "Agenda do dia",
                 "Novo agendamento": "Novo agendamento",
                 "Lista de espera": "Lista de espera",
                 "Clientes": "Clientes",
                 "Financeiro": "Financeiro",
-                "Configuração de horários": "Configuração de horários",
-                "Configuração de serviços": "Configuração de serviços",
-                "Bloquear horários": "Bloquear horários",
+                "Horários": "Configuração de horários",
+                "Serviços": "Configuração de serviços",
+                "Bloqueios": "Bloquear horários",
             };
             const labels = desktop ? desktopLabels : mobileLabels;
             const optionClass = scope === "admin" ? ".admin-bottom-menu__option" : ".client-bottom-menu__option";
@@ -115,7 +114,7 @@ try {
                 await page.keyboard.press("Escape"); await nav.waitFor({state: "hidden"});
                 assert.equal(await page.evaluate(() => document.activeElement?.textContent?.trim()), "Menu");
                 for (const label of labels) {
-                    await trigger.click(); await nav.waitFor({state: "visible"}); await nav.getByRole("button", {name: label, exact: true}).click(); await nav.waitFor({state: "hidden"});
+                    await trigger.click(); await nav.waitFor({state: "visible"}); await nav.getByRole("button", {name: label, exact: true}).click(); await nav.waitFor({state: "hidden"}); if (scope === "client" && ["Meu perfil", "Meus horários", "Indicação", "Lista de espera"].includes(label)) await page.evaluate(() => window.scrollTo(0,0)); if ([390,1440].includes(width)) await page.screenshot({path: `${artifacts}/${scope}-${width}-${label.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}.png`, fullPage: true});
                     assert.equal(await trigger.getAttribute("aria-expanded"), "false");
                     if (scope === "admin" && label === "Notificações") {
                         try { await page.locator("#admin-notifications-title").waitFor({state: "visible", timeout: 5000}); } catch (error) { throw new Error(`notifications not rendered: ${(await page.locator("body").innerText()).slice(0,1800)}; intercepted=${JSON.stringify(intercepted)}`, {cause:error}); }
@@ -144,10 +143,10 @@ try {
                     } else if (scope === "admin") assert.equal(await page.locator(".admin-screen-heading h1").innerText(), adminTitles[label], `header title did not follow ${label}`);
                 }
             }
-            assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, `${scope} horizontal overflow at ${width}px`);
+            assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, `${scope} horizontal overflow at ${width}px: ` + JSON.stringify(await page.evaluate(() => [...document.querySelectorAll("body *")].map(e => ({tag:e.tagName,cls:typeof e.className === "string" ? e.className : "",left:Math.round(e.getBoundingClientRect().left),right:Math.round(e.getBoundingClientRect().right),width:Math.round(e.getBoundingClientRect().width)})).filter(x => x.right > innerWidth + 1 || x.left < -1).slice(0,12))));
             assert.deepEqual(pageErrors, []);
             assert(intercepted.every(({resource}) => resource !== undefined));
-            results.push({scope, ...viewport, desktopRail: desktop, labels: labels.length, menuBehavior: desktop ? "persistent-sidebar" : "modal-sheet", apiMocked: true});
+            results.push({scope, ...viewport, desktopRail: desktop, labels: labels.length, menuBehavior: desktop ? "persistent-sidebar" : "left-drawer", apiMocked: true});
             await context.close();
         }
     }
