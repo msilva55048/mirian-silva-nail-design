@@ -701,10 +701,34 @@ body .home:has(.client-account-screen-backdrop) { background: var(--redesign-bg)
 body .home:has(.client-account-screen-backdrop) .client-logged-page { background: var(--redesign-bg) !important; }
 .client-desktop-sidebar button.is-active, .redesign-sidebar-secondary button.is-active { background: var(--redesign-soft) !important; color: var(--redesign-accent) !important; }
 .client-bottom-menu__option[aria-current="page"], .admin-bottom-menu__option[aria-current="page"] { border-color: var(--redesign-border) !important; background: var(--redesign-soft) !important; color: var(--redesign-accent) !important; }
+.admin-page .admin-settings__intro { display:flex; align-items:center; justify-content:space-between; gap:18px; }
+.admin-page .admin-settings__intro > .admin-primary-button, .admin-page .admin-waiting-list .shared-waitlist-heading > .admin-primary-button { flex:0 0 auto; width:auto; min-width:156px; padding-inline:18px; }
+.admin-page .admin-service-cards { grid-template-columns:repeat(3,minmax(0,1fr)); }
+.admin-page .admin-service-summary-card { border:1px solid var(--redesign-border) !important; border-radius:15px !important; background:var(--redesign-card) !important; box-shadow:none !important; }
+.admin-page .admin-finance-overview { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px; margin:16px 0 24px; }
+.admin-page .admin-finance-overview article, .admin-page .admin-schedule-summary-card { display:grid; align-content:start; gap:10px; padding:20px; border:1px solid var(--redesign-border); border-radius:15px; background:var(--redesign-card); color:var(--redesign-ink); }
+.admin-page .admin-finance-overview article span, .admin-page .admin-schedule-summary-card span { color:var(--redesign-muted); font-size:.82rem; }
+.admin-page .admin-finance-overview article strong, .admin-page .admin-schedule-summary-card strong { font-size:1.2rem; }
+.admin-page .admin-schedule-summary-card { grid-template-columns:minmax(0,1fr) minmax(0,2fr); margin-bottom:18px; }
+.admin-page .admin-schedule-summary-card > div { display:grid; align-content:start; gap:8px; }
+.admin-page .admin-schedule-summary-times { display:flex; flex-wrap:wrap; gap:8px; }
+.admin-page .admin-schedule-summary-times span { padding:7px 11px; border:1px solid var(--redesign-border); border-radius:999px; background:var(--redesign-soft); color:var(--redesign-accent); font-weight:700; }
+.admin-page .admin-service-form-card { scroll-margin-top:20px; }
+.admin-page .admin-waiting-list .shared-waitlist-heading { display:flex; align-items:center; justify-content:space-between; gap:14px; margin-bottom:16px; }
+.admin-page .admin-waiting-list .shared-waitlist-heading h3 { margin:0; color:var(--redesign-ink); }
+.admin-page .admin-waiting-list .shared-waitlist-list-label { margin:18px 0 10px; color:var(--redesign-muted); font-size:.88rem; }
+.admin-page .admin-waiting-list .shared-waitlist-request-card { border-color:var(--redesign-border); border-radius:14px; }
+.admin-page .admin-blocks-overview .admin-block-list { display:grid; gap:10px; padding:16px; border:1px solid var(--redesign-border); border-radius:15px; background:var(--redesign-card); }
+.admin-page .admin-waiting-list .shared-waitlist-form { display:grid; gap:12px; }
+@media (max-width:900px) { .admin-page .admin-service-cards { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media (min-width: 701px) {
   .admin-page .admin-panel > .admin-settings, .admin-page .admin-panel > .admin-finance, .admin-page .admin-panel > .admin-month-agenda { width: 100%; max-width: 1120px; margin: 0 auto; }
 }
 @media (max-width: 700px) {
+  .admin-page .admin-service-cards, .admin-page .admin-finance-overview { grid-template-columns:1fr; }
+  .admin-page .admin-settings__intro { align-items:stretch; flex-direction:column; }
+  .admin-page .admin-schedule-summary-card { grid-template-columns:1fr; }
+  .admin-page .admin-waiting-list .shared-waitlist-heading { align-items:stretch; flex-direction:column; }
   .admin-page .admin-panel :is(.admin-booking-card, .admin-client-card, .admin-finance-service-card, .admin-service-form-card, .admin-schedule-config-card, .admin-block-card, .admin-waiting-list, .admin-new-appointment) { padding: 14px !important; }
   .admin-page .admin-panel :is(.admin-booking-card__footer, .admin-client-card__actions, .admin-service-summary-card__actions) { flex-wrap: wrap !important; }
   .admin-page .admin-panel :is(.admin-booking-card__footer, .admin-client-card__actions, .admin-service-summary-card__actions) button { min-height: 40px; }
