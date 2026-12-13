@@ -14249,16 +14249,16 @@ function AdminPanel() {
         ? "Notificações"
         : ({
             overview: "Visão geral",
-            agenda: "Agenda do dia",
+            agenda: "Agendamentos",
             week: "Agendamentos da semana",
             month: "Agendamentos",
             new: "Novo agendamento",
             waiting: "Lista de espera",
             clients: "Clientes",
             finance: "Financeiro",
-            schedule: "Configuração de horários",
-            settings: "Configuração de serviços",
-            blocks: "Bloquear horários",
+            schedule: "Horários",
+            settings: "Serviços",
+            blocks: "Bloqueios",
         } satisfies Record<AdminDashboardView, string>)[adminView];
 
     const adminScreenDescription = adminView === "overview"
