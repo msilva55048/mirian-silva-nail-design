@@ -38,17 +38,29 @@ try {
                 ? user
                 : resource === "token"
                     ? {access_token: jwt, refresh_token: "synthetic-only", expires_in: 3600, user}
+                    : resource === "appointments"
+                        ? [
+                            {id: "synthetic-appointment-a", client_id: "synthetic-client-a", client_name: "Cliente Sintética A", client_phone: "48999990001", client_email: null, musical_taste: null, service_name: "Serviço sintético", appointment_date: "2030-01-07", start_time: "11:00", duration_minutes: 60, price_cents: 6000, client_hidden: false, status: "confirmed", created_at: "2029-01-01T00:00:00Z"},
+                            {id: "synthetic-appointment-b", client_id: "synthetic-client-b", client_name: "Cliente Sintética B", client_phone: "48999990002", client_email: null, musical_taste: null, service_name: "Serviço sintético", appointment_date: "2030-01-07", start_time: "13:00", duration_minutes: 60, price_cents: 6000, client_hidden: false, status: "pending", created_at: "2029-01-01T00:00:00Z"},
+                        ]
                     : [];
             return route.fulfill({status: 200, contentType: "application/json", body: JSON.stringify(body)});
         });
 
         const page = await context.newPage();
+        await page.clock.setFixedTime(new Date("2030-01-06T06:00:00-03:00"));
         const pageErrors = [];
         page.on("pageerror", (error) => pageErrors.push(error.message));
         await page.goto(origin + "/admin");
-        await page.locator(".admin-prototype-calendar").waitFor({state: "visible", timeout: 15000});
+        try {
+            await page.locator(".admin-prototype-calendar").waitFor({state: "visible", timeout: 15000});
+        } catch (error) {
+            throw new Error(`Admin overview did not render at ${width}px: ${pageErrors.join(" | ")} ${((await page.locator("body").innerText()).slice(0, 700))}`, {cause: error});
+        }
         await page.locator(".admin-prototype-upcoming").waitFor({state: "visible"});
         await page.locator(".admin-message-center").waitFor({state: "visible"});
+        assert.equal(await page.locator(".admin-screen-heading--overview").isVisible(), false, `${width}px overview title block should be removed`);
+        assert.equal(await page.getByRole("button", {name: "Ver agendamentos", exact: true}).isVisible(), false, `${width}px calendar shortcut should be removed`);
 
         const measure = () => page.evaluate(() => {
             const rect = (selector) => {
@@ -100,8 +112,27 @@ try {
         await page.keyboard.press("Escape");
         await drawer.waitFor({state: "hidden"});
         assert.equal(await trigger.getAttribute("aria-expanded"), "false");
+
+        const selectedDay = page.locator('.admin-prototype-calendar__days button[aria-label^="7 de janeiro de 2030"]');
+        const emptyDay = page.locator('.admin-prototype-calendar__days button[aria-label^="8 de janeiro de 2030"]');
+        await selectedDay.click();
+        assert.equal(await selectedDay.getAttribute("aria-pressed"), "true");
+        assert.equal(await page.locator(".admin-prototype-upcoming__item").count(), 2);
+        assert.match(await page.locator(".admin-prototype-upcoming").innerText(), /Cliente Sintética A/);
+        assert.match(await page.locator(".admin-prototype-upcoming").innerText(), /Cliente Sintética B/);
+        assert.equal(new URL(page.url()).pathname, "/admin", `${width}px selecting a calendar day must keep the overview open`);
+        await emptyDay.click();
+        assert.equal(await emptyDay.getAttribute("aria-pressed"), "true");
+        assert.equal(await page.locator(".admin-prototype-upcoming__item").count(), 0);
+        assert.match(await page.locator(".admin-prototype-upcoming").innerText(), /Nenhum próximo horário neste dia/);
+        assert.equal(new URL(page.url()).pathname, "/admin", `${width}px selecting an empty date must keep the overview open`);
+        await page.getByRole("button", {name: "Próximo mês"}).click();
+        assert.match(await page.locator(".admin-prototype-calendar h2").innerText(), /fevereiro de 2030/i);
+        assert.equal(await page.locator('.admin-prototype-calendar__days button[aria-label^="8 de fevereiro de 2030"]').getAttribute("aria-pressed"), "true");
+        await page.getByRole("button", {name: "Mês anterior"}).click();
+        assert.equal(await page.locator('.admin-prototype-calendar__days button[aria-label^="8 de janeiro de 2030"]').getAttribute("aria-pressed"), "true");
         assert.deepEqual(pageErrors, []);
-        results.push({width, height, closed: true, open: true, sectionOrder: ["calendar", "upcoming", "messages"], fullWidth: true, horizontalOverflow: false, apiMocked: true});
+        results.push({width, height, closed: true, open: true, sectionOrder: ["calendar", "upcoming", "messages"], fullWidth: true, horizontalOverflow: false, removedOverviewTitle: true, removedCalendarShortcut: true, selectedDateWithAppointments: true, selectedEmptyDate: true, remainsOnOverview: true, monthNavigationKeepsSelection: true, apiMocked: true});
         await context.close();
     }
     console.log(JSON.stringify({passed: results.length, results, screenshots: artifacts}, null, 2));
