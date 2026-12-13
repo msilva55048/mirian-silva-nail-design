@@ -803,3 +803,43 @@ body .home:has(.client-account-screen-backdrop) .client-logged-page { background
   .admin-prototype-card { min-width: 0; }
   .admin-page .admin-panel { padding-left: 276px !important; }
 }
+
+/* ADM overview phone pass: fill the viewport, keep the hamburger horizontal,
+   and place the live sections in the requested mobile order. */
+@media (max-width: 430px) {
+  .admin-page .admin-bottom-menu__trigger::before { transform: none !important; }
+  .admin-page .admin-panel:has(.admin-prototype-overview) {
+    box-sizing: border-box !important;
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 12px 32px !important;
+  }
+  .admin-page .admin-panel:has(.admin-prototype-overview) > .admin-header {
+    box-sizing: border-box !important;
+    width: 100vw !important;
+    max-width: 100vw !important;
+    margin-right: -12px !important;
+    margin-left: -12px !important;
+    padding-right: 12px !important;
+    padding-left: 12px !important;
+  }
+  .admin-page .admin-panel:has(.admin-prototype-overview) .admin-prototype-overview,
+  .admin-page .admin-panel:has(.admin-prototype-overview) .admin-prototype-overview__grid,
+  .admin-page .admin-panel:has(.admin-prototype-overview) .admin-prototype-card,
+  .admin-page .admin-panel:has(.admin-prototype-overview) .admin-message-center {
+    box-sizing: border-box !important;
+    width: 100% !important;
+    max-width: none !important;
+    min-width: 0 !important;
+  }
+  .admin-page .admin-panel:has(.admin-prototype-overview) .admin-prototype-overview__grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+}
+
+/* Keep non-phone layouts in their existing order; the phone order follows the
+   calendar and upcoming cards with pending WhatsApp messages last. */
+@media (min-width: 431px) {
+  .admin-page .admin-prototype-overview > .admin-message-center { order: -1; }
+}
