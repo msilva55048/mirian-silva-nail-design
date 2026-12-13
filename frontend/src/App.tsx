@@ -14294,7 +14294,7 @@ function AdminPanel() {
         } satisfies Record<AdminDashboardView, string>)[adminView];
 
     const adminScreenDescription = adminView === "month"
-        ? "Resumo do painel administrativo para acompanhar o dia."
+        ? "Resumo do painel administrativo para acompanhar sua rotina."
         : adminView === "agenda"
             ? "Consulte os atendimentos e gerencie a agenda do dia."
             : adminView === "week"
