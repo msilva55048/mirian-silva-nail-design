@@ -31,6 +31,7 @@ import {
 } from "./lib/adminPush";
 import {disableClientPush, enableClientPush, getClientPushState, isClientPushRegistered, isIOSDevice, isStandaloneDisplay, type ClientPushState} from "./lib/clientPush";
 import "./App.css";
+import prototypeRedesignStyles from "./prototype-redesign.css?inline";
 
 declare global {
     interface Navigator {
@@ -1696,6 +1697,29 @@ function PublicSite() {
     const [showClientAuth, setShowClientAuth] = useState(false);
     const [showClientAccount, setShowClientAccount] = useState(false);
     const [clientAccountSection, setClientAccountSection] = useState<ClientAccountSection>("profile");
+    const [isClientMenuOpen, setIsClientMenuOpen] = useState(false);
+    const clientMenuTriggerRef = useRef<HTMLButtonElement | null>(null);
+    const clientMenuContainerRef = useRef<HTMLDivElement | null>(null);
+
+    useEffect(() => {
+        if (!isClientMenuOpen) return;
+        const closeOnEscape = (event: KeyboardEvent) => {
+            if (event.key !== "Escape") return;
+            setIsClientMenuOpen(false);
+            clientMenuTriggerRef.current?.focus();
+        };
+        const closeOnOutsidePointer = (event: PointerEvent) => {
+            if (event.target instanceof Node && !clientMenuContainerRef.current?.contains(event.target)) {
+                setIsClientMenuOpen(false);
+            }
+        };
+        document.addEventListener("keydown", closeOnEscape);
+        document.addEventListener("pointerdown", closeOnOutsidePointer);
+        return () => {
+            document.removeEventListener("keydown", closeOnEscape);
+            document.removeEventListener("pointerdown", closeOnOutsidePointer);
+        };
+    }, [isClientMenuOpen]);
     const [showClientProfileEditor, setShowClientProfileEditor] = useState(false);
     const [profileEditName, setProfileEditName] = useState("");
     const [profileEditPhone, setProfileEditPhone] = useState("");
@@ -3776,8 +3800,9 @@ function PublicSite() {
                 }
             `}</style>
 
+            <style>{prototypeRedesignStyles}</style>
             {clientUserId && clientProfile ? (
-                <div className="client-logged-page">
+                <div className="client-logged-page" id="inicio">
 
                     <style>{`
                 .client-logged-page {
@@ -3850,24 +3875,52 @@ function PublicSite() {
                     width: min(440px, 100%);
                     margin-top: 14px;
                 }
-                .client-account-nav {
-                    display: grid;
-                    grid-template-columns: repeat(2, minmax(0, 1fr));
+                .client-bottom-menu {
+                    position: fixed;
+                    z-index: 900;
+                    right: max(20px, env(safe-area-inset-right));
+                    bottom: max(18px, env(safe-area-inset-bottom));
+                    display: flex;
+                    flex-direction: column-reverse;
+                    align-items: flex-end;
                     gap: 10px;
-                    margin-top: 14px;
                 }
-                .client-account-nav button {
-                    min-height: 54px;
+                .client-bottom-menu__trigger,
+                .client-bottom-menu__option {
+                    min-height: 48px;
                     border: 1px solid #ead9df;
-                    border-radius: 14px;
-                    background: #fff8fa;
-                    color: #6d3445;
+                    border-radius: 999px;
+                    padding: 0 20px;
+                    background: #6d3445;
+                    color: #fff;
                     font: inherit;
                     font-weight: 800;
                     cursor: pointer;
+                    box-shadow: 0 8px 26px rgba(54, 30, 39, .2);
                 }
-                .client-account-nav button:hover,
-                .client-account-nav button.is-active { background: #6d3445; color: #fff; }
+                .client-bottom-menu__options {
+                    display: grid;
+                    gap: 8px;
+                    width: min(280px, calc(100vw - 40px));
+                    max-height: min(55dvh, 420px);
+                    overflow: auto;
+                    padding: 10px;
+                    border: 1px solid #ead9df;
+                    border-radius: 20px;
+                    background: #fff;
+                    box-shadow: 0 12px 36px rgba(54, 30, 39, .2);
+                }
+                .client-bottom-menu__option {
+                    width: 100%;
+                    border-radius: 14px;
+                    background: #fff8fa;
+                    color: #6d3445;
+                    text-align: left;
+                    box-shadow: none;
+                }
+                .client-bottom-menu__option:hover,
+                .client-bottom-menu__option.is-active { background: #6d3445; color: #fff; }
+                .client-bottom-menu button:focus-visible { outline: 3px solid #d39aaa; outline-offset: 3px; }
                 .client-account__section-title { margin: 22px 0 12px; color: #5f3c47; }
                 .client-account__appointment { cursor: default; }
                 .client-account__appointment.is-editable { cursor: pointer; }
@@ -3965,6 +4018,7 @@ function PublicSite() {
                     }
                 }
             `}</style>
+                    <style>{prototypeRedesignStyles}</style>
 
                     <header className="client-logged-header">
                         <div className="client-logged-header__top">
@@ -3988,30 +4042,62 @@ function PublicSite() {
                             </button>
                           </div>
                         </div>
-                        <nav className="client-account-nav" aria-label="Área da cliente">
-                            {(["profile", "appointments", "referral", "waitlist"] as const).map((section) => (
-                                <button
-                                    key={section}
-                                    className={clientAccountSection === section ? "is-active" : ""}
-                                    type="button"
-                                    onClick={() => {
-                                        if (section === "appointments") {
-                                            openClientAppointments();
-                                            return;
-                                        }
-                                        setClientAccountSection(section);
-                                        setShowClientAccount(true);
-                                        if (section === "referral") void loadReferralSummary();
-                                    }}
-                                >
-                                    {section === "profile" ? "Perfil" : section === "appointments" ? "Agendamentos" : section === "referral" ? "Indicação" : "Lista de espera"}
-                                </button>
-                            ))}
-                        </nav>
                         {clientPushError && <p className="client-push-hint">{clientPushError}</p>}
                         {showIosPushGuide && <div className="client-modal-backdrop"><section className="client-modal" role="dialog" aria-modal="true"><button className="client-modal__close" type="button" onClick={() => setShowIosPushGuide(false)}>×</button><span className="client-modal__eyebrow">Ative as notificações no iPhone</span><h2>Adicione este site à Tela de Início</h2><p>Toque em Compartilhar → Adicionar à Tela de Início. Depois abra pelo novo ícone e toque novamente no sino.</p><button type="button" className="booking-modal__button primary-action" onClick={() => setShowIosPushGuide(false)}>Entendi</button></section></div>}
                         {showClientNotifications && <div className="client-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowClientNotifications(false); }}><section className="client-modal client-notifications-modal" role="dialog" aria-modal="true" aria-labelledby="client-notifications-title"><button className="client-modal__close" type="button" onClick={() => setShowClientNotifications(false)}>×</button><div className="client-notifications-modal__header"><div><span className="client-modal__eyebrow">Central de notificações</span><h2 id="client-notifications-title">Notificações</h2></div>{unreadClientNotificationCount > 0 && <button type="button" onClick={() => void markAllClientNotificationsRead()}>Marcar todas como lidas</button>}</div><div className="client-notification-push-control"><div className="client-notification-push-control__copy"><strong>Ativar notificações</strong><span>{clientPushState === "active" ? "Notificações ativadas" : clientPushState === "loading" ? "Verificando status..." : clientPushState === "ios-home-screen" ? "Adicione à Tela de Início para ativar" : "Notificações desativadas"}</span></div><button type="button" role="switch" aria-checked={clientPushState === "active"} aria-label={clientPushState === "active" ? "Desativar notificações" : "Ativar notificações"} className={`client-notification-push-toggle${clientPushState === "active" ? " is-active" : ""}`} disabled={clientPushState === "loading"} onClick={() => void toggleClientPush()} /></div>{clientPushError && <p className="client-push-hint" role="status">{clientPushError}</p>}<section className="referral-state-card"><span className="client-modal__eyebrow">Indicações</span><h3>Acompanhe suas indicações e seus descontos.</h3>{activeReferrals.length ? activeReferrals.map((referral) => <article key={referral.referral_id} className="referral-state-card__item"><strong>{referral.referred_name}</strong><span className={`referral-state-badge referral-state-badge--${referral.referral_status.toLowerCase()}`}>{referral.referral_status}</span>{referral.referral_status === "REALIZADA" && (referral.reward_id ? <small>Desconto de {referral.discount_percent ?? 30}% {referral.reward_status === "reserved" ? "reservado" : "disponível"}</small> : <small>Atendimento concluído; desconto pendente de regularização.</small>)}</article>) : <p>Você não possui indicações ativas para resgatar desconto no momento. Compartilhe seu link de indicação e acompanhe por aqui o status das suas amigas indicadas.</p>}</section><div className="client-notifications-list">{clientNotifications.length ? clientNotifications.map((notification) => <button key={notification.id} type="button" className={`client-notification-item${notification.read_at ? "" : " is-unread"}`} onClick={() => openClientNotification(notification)}><strong>{notification.title}</strong><p>{notification.message}</p><small>{new Date(notification.created_at).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}</small></button>) : <p className="client-account__empty">Nenhuma notificação por enquanto.</p>}</div></section></div>}
                     </header>
+
+                    <nav className="client-desktop-sidebar" aria-label="Navegação da cliente">
+                        <span className="redesign-sidebar-eyebrow">NAVEGAÇÃO</span>
+                        <button type="button" className="is-active" onClick={() => { setShowClientAccount(false); window.scrollTo({top: 0, behavior: "smooth"}); }}><span aria-hidden="true">⌂</span><span>Início</span></button>
+                        <button type="button" onClick={() => document.getElementById("servicos")?.scrollIntoView({behavior: "smooth", block: "start"})}><span aria-hidden="true">＋</span><span>Agendar</span></button>
+                        <button type="button" onClick={openClientAppointments}><span aria-hidden="true">▣</span><span>Meus horários</span></button>
+                        <button type="button" onClick={() => { setClientAccountSection("profile"); setShowClientAccount(true); }}><span aria-hidden="true">◉</span><span>Meu perfil</span></button>
+                        <div className="redesign-sidebar-secondary"><button type="button" onClick={() => { setClientAccountSection("referral"); setShowClientAccount(true); void loadReferralSummary(); }}>Indicação</button><button type="button" onClick={() => { setClientAccountSection("waitlist"); setShowClientAccount(true); }}>Lista de espera</button></div>
+                        <footer>Mirian Silva Nail Design<br/><small>Experiência feita para cuidar de você.</small></footer>
+                    </nav>
+                    <section className="client-redesign-heading" aria-label="Início da área da cliente"><span>ÁREA DA CLIENTE</span><h1>Início</h1><p>Serviços e próximos horários em um só lugar.</p></section>
+                    <div
+                        className="client-bottom-menu"
+                        ref={clientMenuContainerRef}
+                        onBlur={(event) => {
+                            if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setIsClientMenuOpen(false);
+                        }}
+                    >
+                        <button
+                            ref={clientMenuTriggerRef}
+                            className="client-bottom-menu__trigger"
+                            type="button"
+                            aria-expanded={isClientMenuOpen}
+                            aria-controls="client-navigation-options"
+                            onClick={() => setIsClientMenuOpen((open) => !open)}
+                        >Menu</button>
+                        {isClientMenuOpen && <nav id="client-navigation-options" className="client-bottom-menu__options" aria-label="Navegação da cliente">
+                            <header className="redesign-menu-heading"><div><span>MIRIAN SILVA NAIL DESIGN</span><h2>Menu</h2><small>CLIENTE</small></div><button className="redesign-menu-close" type="button" aria-label="Fechar menu" onClick={() => { setIsClientMenuOpen(false); clientMenuTriggerRef.current?.focus(); }}>×</button></header>
+                            <button className="client-bottom-menu__option is-active" type="button" aria-current="page" onClick={() => { setIsClientMenuOpen(false); clientMenuTriggerRef.current?.focus(); window.scrollTo({top: 0, behavior: "smooth"}); }}><span aria-hidden="true">⌂</span>Início</button>
+                            <button className="client-bottom-menu__option" type="button" onClick={() => { setIsClientMenuOpen(false); clientMenuTriggerRef.current?.focus(); document.getElementById("servicos")?.scrollIntoView({behavior: "smooth", block: "start"}); }}><span aria-hidden="true">＋</span>Agendar</button>
+                            {(["profile", "appointments", "referral", "waitlist"] as const).map((section) => (
+                                <button
+                                    key={section}
+                                    className={`client-bottom-menu__option${clientAccountSection === section ? " is-active" : ""}`}
+                                    type="button"
+                                    aria-current={clientAccountSection === section ? "page" : undefined}
+                                    onClick={() => {
+                                        if (section === "appointments") openClientAppointments();
+                                        else {
+                                            setClientAccountSection(section);
+                                            setShowClientAccount(true);
+                                            if (section === "referral") void loadReferralSummary();
+                                        }
+                                        setIsClientMenuOpen(false);
+                                        clientMenuTriggerRef.current?.focus();
+                                    }}
+                                >
+                                    {section === "profile" ? "Meu perfil" : section === "appointments" ? "Meus horários" : section === "referral" ? "Indicação" : "Lista de espera"}
+                                </button>
+                            ))}
+                    </nav>}
+                    </div>
 
                     {clientOpportunityError && !clientOpportunityLoading && opportunityDeepLinkId && (
                         <p className="client-auth-message is-error">{clientOpportunityError}</p>
@@ -4050,8 +4136,9 @@ function PublicSite() {
                                         onClick={() => {
                                             startNewClientBooking(service.name);
                                         }}
+                                        aria-label={`Agendar ${service.name}`}
                                     >
-                                        Escolher este serviço
+                                        Agendar
                                     </button>
                                 </article>
                             ))}
@@ -4361,7 +4448,73 @@ function PublicSite() {
 
             ) : (
                 <>
-                    <section className="hero" id="inicio">
+                    <div className="public-client-home" id="inicio">
+                        <header className="public-client-header">
+                            <a className="public-client-brand" href="#inicio" aria-label="Mirian Silva Nail Design — início">
+                                <span className="public-client-brand__mark" aria-hidden="true">M</span>
+                                <span><strong>Mirian Silva</strong><small>Nail Design</small></span>
+                            </a>
+                            <div className="public-client-header__actions">
+                                <a className="public-client-admin-link" href="/admin">Login ADM</a>
+                                <button className="public-client-account-link" type="button" onClick={() => openClientAuth("signup")}>Criar conta / Entrar</button>
+                            </div>
+                        </header>
+
+                        <section className="public-client-main" aria-labelledby="public-client-title">
+                            <header className="public-client-heading">
+                                <span>ÁREA DA CLIENTE</span>
+                                <h1 id="public-client-title">Início</h1>
+                                <p>Serviços e próximos horários em um só lugar.</p>
+                            </header>
+
+                            <div className="public-client-grid">
+                                <section className="public-services-card" id="servicos" aria-labelledby="public-services-title">
+                                    <header className="public-services-card__header">
+                                        <h2 id="public-services-title">Serviços em destaque</h2>
+                                        <span>Conheça as opções</span>
+                                    </header>
+                                    {services.length ? (
+                                        <div className="public-services-list">
+                                            {services.map((service, index) => (
+                                                <article className="public-service-row" key={service.name}>
+                                                    <span className="public-service-row__icon" aria-hidden="true">{["✦", "◇", "♡"][index % 3]}</span>
+                                                    <div className="public-service-row__content">
+                                                        <h3>{service.name}</h3>
+                                                        {service.description && <p>{service.description}</p>}
+                                                        <div className="public-service-row__details">
+                                                            <span>Duração <strong>{service.duration}</strong></span>
+                                                            <span>Valor <strong>{service.price}</strong></span>
+                                                        </div>
+                                                    </div>
+                                                    <button className="public-service-row__action" type="button" aria-label={`Entrar para agendar ${service.name}`} onClick={() => openClientAuth("login")}>Agendar</button>
+                                                </article>
+                                            ))}
+                                        </div>
+                                    ) : <p className="public-services-empty" role="status">Os serviços estão sendo carregados.</p>}
+                                </section>
+
+                                <aside className="public-next-appointment" aria-labelledby="public-next-appointment-title">
+                                    <div className="public-next-appointment__heading">
+                                        <h2 id="public-next-appointment-title">Seu próximo horário</h2>
+                                        <span className="public-next-appointment__status">Acesse sua conta</span>
+                                    </div>
+                                    <p>Entre para consultar seus agendamentos ou escolha um serviço para começar.</p>
+                                    <button type="button" onClick={() => openClientAuth("login")}>Ver meus horários</button>
+                                </aside>
+                            </div>
+
+                            <footer className="public-client-footer">
+                                <p><strong>Suas unhas. Sua marca.</strong><span>O detalhe que completa você</span></p>
+                                <nav aria-label="Redes e contato">
+                                    <a href="https://www.instagram.com/nails.mirian.silva/" target="_blank" rel="noopener noreferrer">Instagram</a>
+                                    <a href="https://wa.me/5548998074518?text=Ol%C3%A1%2C%20Mirian!%20Gostaria%20de%20mais%20informa%C3%A7%C3%B5es%20sobre%20os%20servi%C3%A7os." target="_blank" rel="noopener noreferrer">WhatsApp</a>
+                                </nav>
+                                <small>Desenvolvido por <a href="https://www.instagram.com/msilva55048/" target="_blank" rel="noopener noreferrer">@msilva55048</a></small>
+                            </footer>
+                        </section>
+                    </div>
+
+                    <section className="hero legacy-public-hero" id="legacy-hero">
                         <div className="hero__overlay"/>
 
                         <header className="navbar">
@@ -7380,12 +7533,15 @@ function getWhatsAppNotificationLabel(type: WhatsAppNotificationType) {
 
 
 const adminEnhancementStyles = `
-.admin-dashboard-cards {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 12px;
-    margin-bottom: 18px;
-}
+.admin-bottom-menu { position: fixed; z-index: 900; left: max(20px, env(safe-area-inset-left)); bottom: max(18px, env(safe-area-inset-bottom)); display: flex; flex-direction: column-reverse; align-items: flex-start; gap: 10px; }
+.admin-bottom-menu__trigger, .admin-bottom-menu__option { min-height: 48px; border: 1px solid #e5d2d8; border-radius: 999px; padding: 0 20px; background: #6d3445; color: #fff; font: inherit; font-weight: 800; cursor: pointer; box-shadow: 0 8px 26px rgba(54,30,39,.2); }
+.admin-bottom-menu__options { display: grid; gap: 8px; width: min(310px, calc(100vw - 40px)); max-height: min(65dvh, 560px); overflow: auto; padding: 10px; border: 1px solid #e5d2d8; border-radius: 20px; background: #fff; box-shadow: 0 12px 36px rgba(54,30,39,.2); }
+.admin-bottom-menu__option { width: 100%; border-radius: 14px; background: #fff8fa; color: #6d3445; text-align: left; box-shadow: none; }
+.admin-bottom-menu__option:hover, .admin-bottom-menu__option.is-active { background: #6d3445; color: #fff; }
+.admin-bottom-menu button:focus-visible { outline: 3px solid #d39aaa; outline-offset: 3px; }
+.admin-page { padding-bottom: 90px; }
+.admin-panel { padding-bottom: 22px; }
+.admin-dashboard-cards { display: none; }
 .admin-dashboard-card {
     border: 1px solid #e5d2d8;
     border-radius: 17px;
@@ -10558,6 +10714,29 @@ function AdminPanel() {
     const [adminView, setAdminView] = useState<
         "agenda" | "week" | "month" | "new" | "waiting" | "clients" | "finance" | "schedule" | "settings" | "blocks"
     >("agenda");
+    const [isAdminMenuOpen, setIsAdminMenuOpen] = useState(false);
+    const adminMenuTriggerRef = useRef<HTMLButtonElement | null>(null);
+    const adminMenuContainerRef = useRef<HTMLDivElement | null>(null);
+
+    useEffect(() => {
+        if (!isAdminMenuOpen) return;
+        const closeOnEscape = (event: KeyboardEvent) => {
+            if (event.key !== "Escape") return;
+            setIsAdminMenuOpen(false);
+            adminMenuTriggerRef.current?.focus();
+        };
+        const closeOnOutsidePointer = (event: PointerEvent) => {
+            if (event.target instanceof Node && !adminMenuContainerRef.current?.contains(event.target)) {
+                setIsAdminMenuOpen(false);
+            }
+        };
+        document.addEventListener("keydown", closeOnEscape);
+        document.addEventListener("pointerdown", closeOnOutsidePointer);
+        return () => {
+            document.removeEventListener("keydown", closeOnEscape);
+            document.removeEventListener("pointerdown", closeOnOutsidePointer);
+        };
+    }, [isAdminMenuOpen]);
     const [agendaDate, setAgendaDate] = useState(formatDateForInput(new Date()));
     const [monthlyAgendaMonth, setMonthlyAgendaMonth] = useState(() =>
         formatDateForInput(new Date()).slice(0, 7),
@@ -13359,6 +13538,26 @@ function AdminPanel() {
             );
     }, [appointments, getDueNotificationTypes]);
 
+    const adminTodayAppointments = useMemo(() => {
+        const today = formatDateForInput(adminNow);
+        return appointments.filter((appointment) =>
+            appointment.appointment_date === today &&
+            appointment.status !== "cancelled" &&
+            appointment.status !== "no-show",
+        );
+    }, [appointments, adminNow]);
+
+    const adminNextAppointment = useMemo(() => appointments
+        .filter((appointment) =>
+            appointment.status !== "cancelled" &&
+            appointment.status !== "no-show" &&
+            appointment.status !== "completed" &&
+            getAppointmentDateTime(appointment).getTime() >= adminNow.getTime(),
+        )
+        .sort((first, second) =>
+            getAppointmentDateTime(first).getTime() - getAppointmentDateTime(second).getTime(),
+        )[0] ?? null, [appointments, adminNow]);
+
 
     const scheduleConfigVisibleWeekDates = useMemo(
         () => getManualWeekDates(scheduleConfigWeekReferenceDate),
@@ -14079,6 +14278,41 @@ function AdminPanel() {
         }, 40);
     }
 
+    const adminScreenTitle = showAdminNotifications
+        ? "Notificações"
+        : ({
+            agenda: "Agendamentos",
+            week: "Agendamentos da semana",
+            month: "Agenda mensal",
+            new: "Novo agendamento",
+            waiting: "Lista de espera",
+            clients: "Clientes",
+            finance: "Financeiro",
+            schedule: "Configuração de horários",
+            settings: "Configuração de serviços",
+            blocks: "Bloquear horários",
+        } satisfies Record<AdminDashboardView, string>)[adminView];
+
+    const adminScreenDescription = adminView === "agenda"
+        ? "Uma visão clara dos atendimentos e da rotina do estúdio."
+        : adminView === "week"
+            ? "Acompanhe os atendimentos da semana."
+            : adminView === "month"
+                ? "Consulte a agenda e os atendimentos do mês."
+                : adminView === "new"
+                    ? "Agende um atendimento pelo painel administrativo."
+                    : adminView === "waiting"
+                        ? "Acompanhe as clientes aguardando uma vaga."
+                        : adminView === "clients"
+                            ? "Consulte e gerencie os cadastros de clientes."
+                            : adminView === "finance"
+                                ? "Acompanhe os valores dos atendimentos."
+                                : adminView === "schedule"
+                                    ? "Gerencie os horários disponíveis para agendamento."
+                                    : adminView === "settings"
+                                        ? "Gerencie os serviços oferecidos pelo estúdio."
+                                        : "Gerencie horários bloqueados e compromissos.";
+
     async function restoreCancelledAppointment() {
         if (!appointmentToRestore || isRestoringAppointment) return;
         setIsRestoringAppointment(true);
@@ -14491,14 +14725,14 @@ function AdminPanel() {
     };
 
     if (isCheckingSession) {
-        return <main className="admin-page"><style>{adminStyles + adminEnhancementStyles + adminServiceManagerStyles + adminSevenDaysOnlyStyles + adminAgendaMonthSameSizeStyles + adminMatchedCalendarAndWeekStyles + adminEditDateTimeStyles + adminClientScheduledMetricStyles}</style><style>{`.admin-manual-week-days, .admin-agenda-date-picker__week-days { display:none !important; } .admin-manual-month-calendar { display:block !important; } .admin-manual-week-picker__month button, .admin-manual-week-picker__top > .admin-manual-week-picker__navs { display:none !important; }`}</style><div className="admin-login"><div className="admin-loading">Verificando acesso...</div></div></main>;
+        return <main className="admin-page"><style>{adminStyles + adminEnhancementStyles + adminServiceManagerStyles + adminSevenDaysOnlyStyles + adminAgendaMonthSameSizeStyles + adminMatchedCalendarAndWeekStyles + adminEditDateTimeStyles + adminClientScheduledMetricStyles}</style><style>{`.admin-manual-week-days, .admin-agenda-date-picker__week-days { display:none !important; } .admin-manual-month-calendar { display:block !important; } .admin-manual-week-picker__month button, .admin-manual-week-picker__top > .admin-manual-week-picker__navs { display:none !important; }`}</style><style>{prototypeRedesignStyles}</style><div className="admin-login"><div className="admin-loading">Verificando acesso...</div></div></main>;
     }
 
     if (!isAuthenticated) {
         return (
             <main className="admin-page">
                 <style>{adminStyles + adminEnhancementStyles + adminServiceManagerStyles + adminSevenDaysOnlyStyles + adminAgendaMonthSameSizeStyles + adminMatchedCalendarAndWeekStyles + adminEditDateTimeStyles + adminClientScheduledMetricStyles}</style><style>{`.admin-manual-week-days, .admin-agenda-date-picker__week-days { display:none !important; } .admin-manual-month-calendar { display:block !important; } .admin-manual-week-picker__month button, .admin-manual-week-picker__top > .admin-manual-week-picker__navs { display:none !important; }`}</style>
-                <div className="admin-login">
+                <style>{prototypeRedesignStyles}</style><div className="admin-login">
                     <form className="admin-login__card" onSubmit={handleLogin}>
                         <div className="admin-login__brand"><img className="admin-login__logo" src="/logo-mirian.png" alt="Logo Mirian Silva Nail Design"/><div><strong>Mirian Silva</strong><span>Painel administrativo</span></div></div>
                         <h1>Acesso da Mirian</h1>
@@ -14516,9 +14750,10 @@ function AdminPanel() {
     return (
         <main className="admin-page">
             <style>{adminStyles + adminEnhancementStyles + adminServiceManagerStyles + adminSevenDaysOnlyStyles + adminAgendaMonthSameSizeStyles + adminMatchedCalendarAndWeekStyles + adminEditDateTimeStyles + adminClientScheduledMetricStyles}</style><style>{`.admin-manual-week-days, .admin-agenda-date-picker__week-days { display:none !important; } .admin-manual-month-calendar { display:block !important; } .admin-manual-week-picker__month button, .admin-manual-week-picker__top > .admin-manual-week-picker__navs { display:none !important; }`}</style>
+            <style>{prototypeRedesignStyles}</style>
             <section className="admin-panel">
                 <header className="admin-header">
-                    <div><h1>Painel da Mirian</h1><p>Gerencie os agendamentos recebidos pelo site.</p></div>
+                    <div className="admin-brand"><span className="admin-brand__mark" aria-hidden="true">M</span><span><strong>Mirian Silva</strong><small>NAIL DESIGN</small></span></div>
                     <div className="admin-header__actions">
                         <div className="admin-push-control">
                             <button
@@ -14539,7 +14774,19 @@ function AdminPanel() {
                     </div>
                 </header>
 
+                <section className="admin-screen-heading" aria-live="polite">
+                    <span className="admin-screen-eyebrow">PAINEL ADMINISTRATIVO</span>
+                    <h1>{adminScreenTitle}</h1>
+                    <p>{adminScreenDescription}</p>
+                </section>
 
+
+                <nav className="admin-desktop-sidebar" aria-label="Navegação administrativa">
+                    <span className="redesign-sidebar-eyebrow">NAVEGAÇÃO</span>
+                    {([ ["agenda", "▦", "Agendamentos"], ["new", "＋", "Novo agendamento"], ["waiting", "◷", "Lista de espera"], ["clients", "◉", "Clientes"], ["finance", "▤", "Financeiro"], ["schedule", "◷", "Configuração de horários"], ["settings", "✦", "Configuração de serviços"], ["blocks", "⊘", "Bloquear horários"] ] as const).map(([view, icon, label]) => <button type="button" key={view} className={adminView === view ? "is-active" : ""} aria-current={adminView === view ? "page" : undefined} onClick={() => openAdminDashboardView(view)}><span aria-hidden="true">{icon}</span>{label}</button>)}
+                    <button type="button" onClick={openAdminNotifications}><span aria-hidden="true">✉</span>Notificações</button>
+                    <footer>Mirian Silva Nail Design<br/><small>Experiência feita para cuidar de você.</small></footer>
+                </nav>
                 {showAdminNotifications && <div className="client-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) closeAdminNotifications(); }}>
                     <section className="client-modal client-notifications-modal admin-notifications-modal" role="dialog" aria-modal="true" aria-labelledby="admin-notifications-title">
                         <button ref={adminNotificationsCloseRef} className="client-modal__close" type="button" aria-label="Fechar Central de Notificações" onClick={closeAdminNotifications}>×</button>
@@ -14560,22 +14807,47 @@ function AdminPanel() {
                     </section>
                 </div>}
 
-                <div className="admin-dashboard-cards">
-                    <button className={`admin-dashboard-card${adminView === "agenda" ? " is-active" : ""}`} type="button" onClick={() => openAdminDashboardView("agenda")}><strong>Agendamentos</strong><span>Veja os atendimentos e horários disponíveis.</span></button>
+                <div
+                    className="admin-bottom-menu"
+                    ref={adminMenuContainerRef}
+                    onBlur={(event) => {
+                        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setIsAdminMenuOpen(false);
+                    }}
+                >
                     <button
-                        className={`admin-dashboard-card${adminView === "new" ? " is-active" : ""}`}
+                        ref={adminMenuTriggerRef}
+                        className="admin-bottom-menu__trigger"
                         type="button"
-                        onClick={() => openAdminDashboardView("new")}
-                    >
-                        <strong>Novo agendamento</strong>
-                        <span>Cadastre um novo atendimento para uma cliente.</span>
-                    </button>
-                    <button className={`admin-dashboard-card${adminView === "waiting" ? " is-active" : ""}`} type="button" onClick={() => openAdminDashboardView("waiting")}><strong>Lista de espera</strong><span>Clientes aguardando uma vaga.</span></button>
-                    <button className={`admin-dashboard-card${adminView === "clients" ? " is-active" : ""}`} type="button" onClick={() => openAdminDashboardView("clients")}><strong>Clientes</strong><span>Cadastros, histórico e indicadores.</span></button>
-                    <button className={`admin-dashboard-card${adminView === "finance" ? " is-active" : ""}`} type="button" onClick={() => openAdminDashboardView("finance")}><strong>Financeiro</strong><span>Faturamento e previsão mensal.</span></button>
-                    <button className={`admin-dashboard-card${adminView === "schedule" ? " is-active" : ""}`} type="button" onClick={() => openAdminDashboardView("schedule")}><strong>Configuração de horários</strong><span>Adicione, altere ou remova horários de uma data específica.</span></button>
-                    <button className={`admin-dashboard-card${adminView === "settings" ? " is-active" : ""}`} type="button" onClick={() => openAdminDashboardView("settings")}><strong>Configuração de serviços</strong><span>Cadastre, edite e exclua serviços.</span></button>
-                    <button className={`admin-dashboard-card${adminView === "blocks" ? " is-active" : ""}`} type="button" onClick={() => openAdminDashboardView("blocks")}><strong>Bloquear horários</strong><span>Bloqueie horários livres em uma data específica.</span></button>
+                        aria-expanded={isAdminMenuOpen}
+                        aria-controls="admin-navigation-options"
+                        onClick={() => setIsAdminMenuOpen((open) => !open)}
+                    >Menu</button>
+                    {isAdminMenuOpen && <nav id="admin-navigation-options" className="admin-bottom-menu__options" aria-label="Navegação administrativa">
+                        <header className="redesign-menu-heading"><div><span>MIRIAN SILVA NAIL DESIGN</span><h2>Menu</h2><small>ADM</small></div><button className="redesign-menu-close" type="button" aria-label="Fechar menu" onClick={() => { setIsAdminMenuOpen(false); adminMenuTriggerRef.current?.focus(); }}>×</button></header>
+                        {([
+                            ["agenda", "Agendamentos"],
+                            ["new", "Novo agendamento"],
+                            ["waiting", "Lista de espera"],
+                            ["clients", "Clientes"],
+                            ["finance", "Financeiro"],
+                            ["schedule", "Configuração de horários"],
+                            ["settings", "Configuração de serviços"],
+                            ["blocks", "Bloquear horários"],
+                        ] as const).map(([view, label]) => (
+                            <button
+                                key={view}
+                                className={`admin-bottom-menu__option${adminView === view ? " is-active" : ""}`}
+                                type="button"
+                                aria-current={adminView === view ? "page" : undefined}
+                                onClick={() => {
+                                    openAdminDashboardView(view);
+                                    setIsAdminMenuOpen(false);
+                                    adminMenuTriggerRef.current?.focus();
+                                }}
+                            >{label}</button>
+                        ))}
+<button key="notifications" className="admin-bottom-menu__option" type="button" onClick={() => { openAdminNotifications(); setIsAdminMenuOpen(false); adminMenuTriggerRef.current?.focus(); }}><span aria-hidden="true">✉</span>Notificações</button>
+                    </nav>}
                 </div>
 
                 <section className="admin-message-center">
@@ -14610,6 +14882,26 @@ function AdminPanel() {
                         <p className="admin-message-center__empty">Nenhuma mensagem pendente neste momento.</p>
                     )}
                 </section>
+
+                {adminView === "agenda" && (
+                    <section className="admin-overview-metrics" aria-label="Resumo dos atendimentos">
+                        <article className="admin-overview-metric">
+                            <span>Atendimentos hoje</span>
+                            <strong>{isLoading ? "…" : adminTodayAppointments.length}</strong>
+                            <small>{isLoading ? "Carregando dados" : "Com base nos agendamentos carregados"}</small>
+                        </article>
+                        <article className="admin-overview-metric">
+                            <span>Próximo horário</span>
+                            <strong>{isLoading ? "…" : adminNextAppointment ? String(adminNextAppointment.start_time).slice(0, 5) : "—"}</strong>
+                            <small>{isLoading ? "Carregando dados" : adminNextAppointment ? adminNextAppointment.client_name : "Nenhum atendimento próximo"}</small>
+                        </article>
+                        <article className="admin-overview-metric">
+                            <span>Mensagens pendentes</span>
+                            <strong>{pendingWhatsAppNotifications.length}</strong>
+                            <small>Confirmações aguardando revisão</small>
+                        </article>
+                    </section>
+                )}
 
                 <div
                     id="admin-active-content"
@@ -17496,7 +17788,3 @@ function App() {
 }
 
 export default App;
-
-
-
-

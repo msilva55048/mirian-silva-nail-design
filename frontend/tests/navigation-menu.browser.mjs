@@ -1,0 +1,132 @@
+// Browser interaction audit for role-specific prototype navigation.
+// Uses synthetic sessions and intercepts every non-local request; no backend writes occur.
+import assert from "node:assert/strict";
+import {mkdir} from "node:fs/promises";
+import {fileURLToPath} from "node:url";
+import {createServer} from "vite";
+import {chromium} from "playwright";
+
+process.env.VITE_SUPABASE_URL = "http://mirian-menu-test.localhost:54321";
+process.env.VITE_SUPABASE_PUBLISHABLE_KEY = "synthetic-menu-test-key";
+process.env.VITE_WEB_PUSH_VAPID_PUBLIC_KEY = Buffer.concat([Buffer.from([4]), Buffer.alloc(64, 1)]).toString("base64url");
+process.env.VITE_MIRIAN_AI_ENVIRONMENT = "isolated";
+
+const api = process.env.VITE_SUPABASE_URL;
+const server = await createServer({server: {host: "127.0.0.1", port: 5191, strictPort: true}});
+await server.listen();
+const origin = server.resolvedUrls.local[0].replace(/\/$/, "");
+const browser = await chromium.launch({channel: "msedge", headless: true});
+const results = [];
+const artifacts = fileURLToPath(new URL("../node_modules/.cache/navigation-menu/", import.meta.url));
+await mkdir(artifacts, {recursive: true});
+
+try {
+    for (const scope of ["client", "admin"]) {
+        for (const viewport of [{width: 320, height: 568}, {width: 390, height: 844}, {width: 1440, height: 900}]) {
+            const {width, height} = viewport;
+            const desktop = width > 700;
+            const context = await browser.newContext({viewport, serviceWorkers: "block"});
+            const user = {id: scope === "admin" ? "synthetic-admin" : "synthetic-client", email: scope === "admin" ? "mirian201420@gmail.com" : "menu-client@example.invalid", role: "authenticated", aud: "authenticated", user_metadata: {}};
+            const jwt = `eyJhbGciOiJIUzI1NiJ9.${Buffer.from(JSON.stringify({sub: user.id, exp: 2200000000, role: "authenticated"})).toString("base64url")}.synthetic`;
+            const storageKey = `sb-${new URL(api).hostname.split(".")[0]}-auth-token`;
+            await context.addInitScript(({storageKey, user, jwt}) => localStorage.setItem(storageKey, JSON.stringify({access_token: jwt, refresh_token: "synthetic-only", expires_at: 2200000000, expires_in: 3600, token_type: "bearer", user})), {storageKey, user, jwt});
+            await context.routeWebSocket(/.*/, (socket) => socket.close());
+            const intercepted = [];
+            await context.route("**/*", async (route) => {
+                const request = route.request(); const url = new URL(request.url());
+                if (url.origin === origin) return route.continue();
+                if (url.origin !== api) return route.abort();
+                const resource = url.pathname.split("/").at(-1); intercepted.push({method: request.method(), resource});
+                const json = (body) => route.fulfill({status: 200, contentType: "application/json", body: JSON.stringify(body)});
+                if (resource === "user") return json(user);
+                if (resource === "token") return json({access_token: jwt, refresh_token: "synthetic-only", expires_in: 3600, user});
+                if (resource === "get_my_client_profile") return json([{id: "synthetic-profile", full_name: "Cliente Sintética", phone: "48999999999", email: user.email, user_id: user.id}]);
+                if (resource === "services") return json([{id: 1, name: "Serviço sintético", description: "Somente fixture", duration_minutes: 60, price_cents: 1000, display_order: 1}]);
+                return json([]);
+            });
+
+            const page = await context.newPage(); const pageErrors = [];
+            page.on("pageerror", (error) => pageErrors.push(error.message));
+            await page.goto(origin + (scope === "admin" ? "/admin" : "/"));
+            await page.locator(scope === "admin" ? ".admin-screen-heading h1" : ".client-redesign-heading h1").waitFor({state: "visible", timeout: 15000});
+            const navName = scope === "admin" ? "Navegação administrativa" : "Navegação da cliente";
+            const nav = page.getByRole("navigation", {name: navName, exact: true});
+            const desktopLabels = scope === "admin"
+                ? ["Agendamentos", "Novo agendamento", "Lista de espera", "Clientes", "Financeiro", "Configuração de horários", "Configuração de serviços", "Bloquear horários", "Notificações"]
+                : ["Início", "Agendar", "Meus horários", "Meu perfil", "Indicação", "Lista de espera"];
+            const mobileLabels = scope === "admin"
+                ? desktopLabels
+                : ["Início", "Agendar", "Meu perfil", "Meus horários", "Indicação", "Lista de espera"];
+            const adminTitles = {
+                "Agendamentos": "Agendamentos",
+                "Novo agendamento": "Novo agendamento",
+                "Lista de espera": "Lista de espera",
+                "Clientes": "Clientes",
+                "Financeiro": "Financeiro",
+                "Configuração de horários": "Configuração de horários",
+                "Configuração de serviços": "Configuração de serviços",
+                "Bloquear horários": "Bloquear horários",
+            };
+            const labels = desktop ? desktopLabels : mobileLabels;
+            const optionClass = scope === "admin" ? ".admin-bottom-menu__option" : ".client-bottom-menu__option";
+            const forbidden = scope === "admin" ? ["Meu perfil", "Indicação"] : ["Financeiro", "Bloquear horários", "Clientes"];
+            const bounds = async (locator) => locator.evaluate((element) => { const r = element.getBoundingClientRect(); return {left:r.left,right:r.right,top:r.top,bottom:r.bottom}; });
+
+            if (desktop) await nav.waitFor({state: "visible", timeout: 10000});
+            if (desktop) for (const label of forbidden) assert.equal(await nav.getByRole("button", {name: label, exact: true}).count(), 0, `${scope}/${width} exposed ${label}`);
+            else for (const label of forbidden) assert.equal(await page.getByRole("button", {name: label, exact: true}).count(), 0, `${scope}/${width} exposed ${label}`);
+            if (desktop) assert.deepEqual((await nav.getByRole("button").allTextContents()).map((label) => label.replace(/^[⌂＋▣◉▦◷▤⊘✉✦]\s*/, "")), desktopLabels);
+            await page.screenshot({path: `${artifacts}/${scope}-${width}x${height}-closed.png`, fullPage: true});
+
+            if (!desktop) {
+                const trigger = page.getByRole("button", {name: "Menu", exact: true});
+                await trigger.focus(); await page.keyboard.press("Enter"); await nav.waitFor({state: "visible"});
+                assert.equal(await trigger.getAttribute("aria-expanded"), "true");
+                const menuOptions = nav.locator(optionClass);
+                assert.equal(await menuOptions.count(), labels.length);
+                assert.equal(await nav.getByRole("heading", {name: "Menu", exact: true}).count(), 1, `${scope}/${width} should render one menu title`);
+                const r = await bounds(nav); const pos = await nav.evaluate((el) => ({position:getComputedStyle(el).position, top:getComputedStyle(el).top, css:el.ownerDocument.querySelectorAll("style").length})); assert(r.left >= 0 && r.right <= width+1 && r.top >= 0 && r.bottom <= height+1, `${scope}/${width} menu out of bounds: ${JSON.stringify(r)} ${JSON.stringify(pos)} (${height}px viewport)`);
+                await page.screenshot({path: `${artifacts}/${scope}-${width}x${height}-open.png`, fullPage: true});
+                await page.keyboard.press("Tab"); assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("aria-label")), "Fechar menu");
+                await page.keyboard.press("Tab"); assert.equal((await page.evaluate(() => document.activeElement?.textContent?.trim())).replace(/^⌂\s*|^＋\s*/, ""), labels[0]);
+                await page.keyboard.press("Escape"); await nav.waitFor({state: "hidden"});
+                assert.equal(await page.evaluate(() => document.activeElement?.textContent?.trim()), "Menu");
+                for (const label of labels) {
+                    await trigger.click(); await nav.waitFor({state: "visible"}); await nav.getByRole("button", {name: label, exact: true}).click(); await nav.waitFor({state: "hidden"});
+                    assert.equal(await trigger.getAttribute("aria-expanded"), "false");
+                    if (scope === "admin" && label === "Notificações") {
+                        try { await page.locator("#admin-notifications-title").waitFor({state: "visible", timeout: 5000}); } catch (error) { throw new Error(`notifications not rendered: ${(await page.locator("body").innerText()).slice(0,1800)}; intercepted=${JSON.stringify(intercepted)}`, {cause:error}); }
+                        await page.getByRole("button", {name: "Fechar Central de Notificações"}).click();
+                    } else {
+                        assert.equal(await page.evaluate(() => document.activeElement?.textContent?.trim()), "Menu", `${scope}/${label} did not restore trigger focus`);
+                        if (scope === "admin") assert.equal(await page.locator(".admin-screen-heading h1").innerText(), adminTitles[label], `header title did not follow ${label}`);
+                    }
+                    if (scope === "client" && ["Meu perfil", "Meus horários", "Indicação", "Lista de espera"].includes(label)) {
+                        await page.getByText("Minha conta", {exact: true}).waitFor({state: "visible"}); await page.locator(".client-modal__close:visible").first().click();
+                    }
+                }
+                await trigger.click(); await nav.waitFor({state: "visible"}); await page.locator("body").click({position: {x: 5, y: 100}}); await nav.waitFor({state: "hidden"});
+                assert.equal(await trigger.getAttribute("aria-expanded"), "false");
+            } else {
+                assert.equal(await nav.getByRole("button").count(), labels.length);
+                const r = await bounds(nav); assert(r.left >= 0 && r.right <= width+1 && r.top >= 0 && r.bottom <= height+1, `${scope} desktop rail out of bounds`);
+                await nav.getByRole("button", {name: labels[0], exact: true}).focus(); await page.keyboard.press("Enter");
+                for (const label of labels) {
+                    await nav.getByRole("button", {name: label, exact: true}).click();
+                    if (scope === "client" && ["Meu perfil", "Meus horários", "Indicação", "Lista de espera"].includes(label)) {
+                        await page.getByText("Minha conta", {exact: true}).waitFor({state: "visible"}); await page.locator(".client-modal__close:visible").first().click();
+                    }
+                    if (scope === "admin" && label === "Notificações") {
+                        await page.locator("#admin-notifications-title").waitFor({state: "visible"}); await page.getByRole("button", {name: "Fechar Central de Notificações"}).click();
+                    } else if (scope === "admin") assert.equal(await page.locator(".admin-screen-heading h1").innerText(), adminTitles[label], `header title did not follow ${label}`);
+                }
+            }
+            assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, `${scope} horizontal overflow at ${width}px`);
+            assert.deepEqual(pageErrors, []);
+            assert(intercepted.every(({resource}) => resource !== undefined));
+            results.push({scope, ...viewport, desktopRail: desktop, labels: labels.length, menuBehavior: desktop ? "persistent-sidebar" : "modal-sheet", apiMocked: true});
+            await context.close();
+        }
+    }
+    console.log(JSON.stringify({passed: results.length, results}, null, 2));
+} finally { await browser.close(); await server.close(); }
