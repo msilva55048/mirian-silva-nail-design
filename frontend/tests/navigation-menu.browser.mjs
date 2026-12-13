@@ -22,9 +22,9 @@ await mkdir(artifacts, {recursive: true});
 
 try {
     for (const scope of ["client", "admin"]) {
-        for (const viewport of [{width: 320, height: 568}, {width: 390, height: 844}, {width: 1440, height: 900}]) {
+        for (const viewport of [{width: 320, height: 568}, {width: 390, height: 844}, {width: 768, height: 900}, {width: 1440, height: 900}]) {
             const {width, height} = viewport;
-            const desktop = width > 700;
+            const desktop = width >= 960;
             const context = await browser.newContext({viewport, serviceWorkers: "block"});
             const user = {id: scope === "admin" ? "synthetic-admin" : "synthetic-client", email: scope === "admin" ? "mirian201420@gmail.com" : "menu-client@example.invalid", role: "authenticated", aud: "authenticated", user_metadata: {}};
             const jwt = `eyJhbGciOiJIUzI1NiJ9.${Buffer.from(JSON.stringify({sub: user.id, exp: 2200000000, role: "authenticated"})).toString("base64url")}.synthetic`;
@@ -49,6 +49,12 @@ try {
             page.on("pageerror", (error) => pageErrors.push(error.message));
             await page.goto(origin + (scope === "admin" ? "/admin" : "/"));
             await page.locator(scope === "admin" ? ".admin-screen-heading h1" : ".client-redesign-heading h1").waitFor({state: "visible", timeout: 15000});
+            if (scope === "admin") {
+                const calendar = page.locator(".admin-manual-month-calendar").first();
+                await calendar.waitFor({state: "visible", timeout: 10000});
+                const calendarBounds = await calendar.evaluate((element) => { const r = element.getBoundingClientRect(); return {left:r.left,right:r.right,top:r.top,bottom:r.bottom}; });
+                assert(calendarBounds.left >= -1 && calendarBounds.right <= width + 1, `admin calendar outside ${width}px viewport: ${JSON.stringify(calendarBounds)}`);
+            }
             const navName = scope === "admin" ? "Navegação administrativa" : "Navegação da cliente";
             const nav = page.getByRole("navigation", {name: navName, exact: true});
             const desktopLabels = scope === "admin"

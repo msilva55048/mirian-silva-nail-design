@@ -164,7 +164,7 @@ button, input, select, textarea { font-family: inherit; }
 .admin-page .admin-panel .admin-primary-button, .admin-page .admin-panel .admin-action { border-color: var(--redesign-accent) !important; background: var(--redesign-accent) !important; color: white !important; }
 .admin-page .admin-panel .admin-secondary-button { border-color: var(--redesign-border) !important; background: white !important; color: var(--redesign-accent) !important; }
 
-@media (min-width: 701px) {
+@media (min-width: 960px) {
   .client-logged-page { position: relative; min-height: 100vh; padding-bottom: 36px !important; }
   .client-logged-header { position: sticky; top: 0; }
   .client-desktop-sidebar, .admin-desktop-sidebar { position: fixed; z-index: 45; top: 92px; left: max(20px, calc((100vw - 1420px)/2)); display: grid; align-content: start; gap: 6px; width: 232px; max-height: calc(100vh - 116px); overflow: auto; padding: 18px 14px; border: 1px solid var(--redesign-border); border-radius: 18px; background: var(--redesign-card); box-shadow: var(--redesign-shadow); }
@@ -345,4 +345,16 @@ button, input, select, textarea { font-family: inherit; }
   .admin-screen-heading { margin: 14px 0 12px; }
   .admin-screen-heading h1 { font-size: 1.5rem !important; }
   .admin-screen-heading p { font-size: .73rem; }
+}
+
+@media (min-width: 701px) and (max-width: 959px) {
+  .admin-top-agenda { display: flex !important; flex-direction: column; gap: 10px !important; }
+  .admin-top-agenda > .admin-clients__search { order: 1; width: 100%; }
+  .admin-top-agenda > .admin-card-list { order: 2; width: 100%; }
+  .admin-top-agenda > .admin-top-agenda__header:first-child { order: 3; width: 100%; }
+  .admin-top-agenda > .admin-top-agenda__header:nth-of-type(2) { order: 4; width: 100%; }
+  .admin-top-agenda > .admin-top-agenda__header:first-child .admin-section-date-controls--agenda { display: block; width: 100%; }
+  .admin-top-agenda > .admin-top-agenda__header:first-child .admin-agenda-date-picker,
+  .admin-top-agenda > .admin-top-agenda__header:first-child .admin-agenda-date-picker__panel,
+  .admin-top-agenda > .admin-top-agenda__header:first-child .admin-manual-week-picker { width: 100%; min-width: 0; }
 }
