@@ -28,7 +28,7 @@ try {
     for (const scope of ["client", "admin"]) {
         for (const viewport of [{width: 320, height: 568}, {width: 390, height: 844}, {width: 768, height: 900}, {width: 1440, height: 900}]) {
             const {width, height} = viewport;
-            const desktop = width >= 701;
+            const desktop = width >= 960;
             const context = await browser.newContext({viewport, serviceWorkers: "block"});
             const user = {id: scope === "admin" ? "synthetic-admin" : "synthetic-client", email: scope === "admin" ? "mirian201420@gmail.com" : "menu-client@example.invalid", role: "authenticated", aud: "authenticated", user_metadata: {}};
             const jwt = `eyJhbGciOiJIUzI1NiJ9.${Buffer.from(JSON.stringify({sub: user.id, exp: 2200000000, role: "authenticated"})).toString("base64url")}.synthetic`;
@@ -64,7 +64,7 @@ try {
                 const upcomingFixture = page.locator(".admin-prototype-upcoming").getByRole("button", {name: /Cliente Sintética ADM/});
                 await upcomingFixture.waitFor({state: "visible"});
                 await upcomingFixture.click();
-                assert.equal(await page.locator(".admin-screen-heading h1").innerText(), "Agenda do dia");
+                assert.equal(await page.locator(".admin-screen-heading h1").innerText(), "Agendamentos");
                 if (desktop) await page.locator(".admin-desktop-sidebar").getByRole("button", {name: /Visão geral/}).click();
                 else { const menuTrigger = page.getByRole("button", {name: "Menu", exact: true}); await menuTrigger.click(); await page.locator("#admin-navigation-options").getByRole("button", {name: "Visão geral", exact: true}).click(); }
                 const calendarBounds = await calendar.evaluate((element) => { const r = element.getBoundingClientRect(); return {left:r.left,right:r.right,top:r.top,bottom:r.bottom}; });
@@ -85,9 +85,9 @@ try {
                 "Lista de espera": "Lista de espera",
                 "Clientes": "Clientes",
                 "Financeiro": "Financeiro",
-                "Horários": "Configuração de horários",
-                "Serviços": "Configuração de serviços",
-                "Bloqueios": "Bloquear horários",
+                "Horários": "Horários",
+                "Serviços": "Serviços",
+                "Bloqueios": "Bloqueios",
             };
             const labels = desktop ? desktopLabels : mobileLabels;
             const optionClass = scope === "admin" ? ".admin-bottom-menu__option" : ".client-bottom-menu__option";
@@ -103,12 +103,18 @@ try {
 
             if (!desktop) {
                 const trigger = page.getByRole("button", {name: "Menu", exact: true});
-                await trigger.focus(); await page.keyboard.press("Enter"); await nav.waitFor({state: "visible"});
+                await trigger.focus(); await page.keyboard.press("Enter");
+                await nav.waitFor({state: "visible", timeout: 10000});
                 assert.equal(await trigger.getAttribute("aria-expanded"), "true");
                 const menuOptions = nav.locator(optionClass);
                 assert.equal(await menuOptions.count(), labels.length);
-                assert.equal(await nav.getByRole("heading", {name: "Menu", exact: true}).count(), 1, `${scope}/${width} should render one menu title`);
-                const r = await bounds(nav); const pos = await nav.evaluate((el) => ({position:getComputedStyle(el).position, top:getComputedStyle(el).top, css:el.ownerDocument.querySelectorAll("style").length})); assert(r.left >= 0 && r.right <= width+1 && r.top >= 0 && r.bottom <= height+1, `${scope}/${width} menu out of bounds: ${JSON.stringify(r)} ${JSON.stringify(pos)} (${height}px viewport)`);
+                assert.equal(await nav.locator(".redesign-menu-heading").count(), 1, `${scope}/${width} should render one branded drawer heading`);
+                assert.equal(await nav.getByText(scope === "admin" ? "ADM" : "CLIENTE", {exact: true}).count(), 1, `${scope}/${width} drawer should identify its own profile`);
+                const r = await bounds(nav); const pos = await nav.evaluate((el) => ({position:getComputedStyle(el).position, left:getComputedStyle(el).left, width:getComputedStyle(el).width, top:getComputedStyle(el).top, css:el.ownerDocument.querySelectorAll("style").length})); assert(r.left >= 0 && r.right <= width+1 && r.top >= 0 && r.bottom <= height+1, `${scope}/${width} menu out of bounds: ${JSON.stringify(r)} ${JSON.stringify(pos)} (${height}px viewport)`);
+                assert.equal(pos.position, "fixed", `${scope}/${width} drawer must be fixed to the viewport`);
+                assert.equal(Math.round(r.left), 0, `${scope}/${width} drawer must enter from the left`);
+                assert(r.right - r.left <= width * 0.9 + 1, `${scope}/${width} drawer must leave a visible page edge: ${JSON.stringify(r)}`);
+                assert.equal(Math.round(await trigger.evaluate((el) => el.getBoundingClientRect().top)), 10, `${scope}/${width} menu trigger should sit in the top bar`);
                 await page.screenshot({path: `${artifacts}/${scope}-${width}x${height}-open.png`, fullPage: true});
                 await page.keyboard.press("Tab"); assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("aria-label")), "Fechar menu");
                 await page.keyboard.press("Tab"); assert.equal((await page.evaluate(() => document.activeElement?.textContent?.trim())).replace(/^⌂\s*|^＋\s*/, ""), labels[0]);

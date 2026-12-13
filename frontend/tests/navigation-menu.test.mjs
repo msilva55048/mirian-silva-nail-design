@@ -31,7 +31,7 @@ test('ADM usa destinos do protótipo sem item Agenda do dia nem opções de clie
 
 test('mensagens WhatsApp permanecem no overview e agenda abre pelo calendário', () => {
   assert.match(source, /adminView === "overview" && <section className="admin-message-center"/);
-  assert.match(source, /agenda: "Agenda do dia"/);
+  assert.match(source, /agenda: "Agendamentos"/);
   assert.match(source, /openAdminDashboardView\("agenda"\); setAgendaDate\(date\)/);
   assert.match(source, /monthlyAgendaAppointments\.filter\(\(item\) => item\.appointment_date === date\)/);
 });
@@ -47,4 +47,10 @@ test('menus acessíveis fecham por Escape/clique externo e viram navegação lat
   assert.match(visual, /\.client-bottom-menu__options, \.admin-bottom-menu__options\s*\{[\s\S]*?right:\s*auto[\s\S]*?left:\s*0/);
   assert.match(visual, /\.client-bottom-menu button:focus-visible/);
   assert.match(visual, /\.admin-bottom-menu button:focus-visible/);
+  assert.match(visual, /@media \(max-width: 959px\)[\s\S]*?\.client-bottom-menu__options, \.admin-bottom-menu__options\s*\{[\s\S]*?position: fixed !important; inset: 0 auto 0 0 !important[\s\S]*?width: min\(330px, 84vw\)/);
+  assert.match(visual, /\.redesign-menu-heading > div \{ position: relative; min-height: 40px; padding-left: 94px; \}/);
+  assert.match(visual, /@media \(min-width: 960px\)[\s\S]*?\.admin-prototype-overview__grid \{ grid-template-columns: minmax\(0,1\.2fr\) minmax\(310px,\.8fr\)/);
+  assert.match(source, /schedule: "Horários"/);
+  assert.match(source, /settings: "Serviços"/);
+  assert.match(source, /blocks: "Bloqueios"/);
 });

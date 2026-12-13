@@ -738,3 +738,68 @@ body .home:has(.client-account-screen-backdrop) .client-logged-page { background
   .admin-page .admin-panel :is(.admin-booking-card__footer, .admin-client-card__actions, .admin-service-summary-card__actions) button { min-height: 40px; }
   .admin-page .admin-settings__intro { padding: 16px !important; }
 }
+
+/* Final responsive shell: the prototype keeps the navigation in a left drawer
+   on phones and a persistent rail on wide screens. The original buttons and
+   handlers remain the source of navigation. */
+@media (max-width: 959px) {
+  .client-desktop-sidebar, .admin-desktop-sidebar { display: none !important; }
+  .client-bottom-menu, .admin-bottom-menu {
+    position: fixed !important; inset: 0 auto 0 0 !important; z-index: 900 !important;
+    display: block !important; width: 0 !important; height: 0 !important;
+    padding: 0 !important; border: 0 !important; background: transparent !important;
+    box-shadow: none !important; pointer-events: none !important; backdrop-filter: none !important;
+  }
+  .client-bottom-menu__trigger, .admin-bottom-menu__trigger {
+    position: fixed !important; top: max(10px, env(safe-area-inset-top)) !important; left: 12px !important;
+    z-index: 902 !important; display: grid !important; place-items: center !important;
+    width: 40px !important; min-width: 40px !important; height: 40px !important; min-height: 40px !important;
+    overflow: hidden; padding: 0 !important; border: 1px solid var(--redesign-border) !important;
+    border-radius: 11px !important; background: #fff !important; color: transparent !important;
+    font-size: 0 !important; pointer-events: auto !important; box-shadow: none !important;
+  }
+  .client-bottom-menu__trigger::before, .admin-bottom-menu__trigger::before {
+    content: ''; width: 16px; height: 14px;
+    background: linear-gradient(var(--redesign-accent),var(--redesign-accent)) 0 1px/16px 2px no-repeat,
+      linear-gradient(var(--redesign-accent),var(--redesign-accent)) 0 6px/16px 2px no-repeat,
+      linear-gradient(var(--redesign-accent),var(--redesign-accent)) 0 11px/16px 2px no-repeat;
+  }
+  .client-bottom-menu__options, .admin-bottom-menu__options {
+    position: fixed !important; inset: 0 auto 0 0 !important; z-index: 901 !important;
+    display: grid !important; grid-template-columns: minmax(0,1fr) !important; align-content: start !important;
+    gap: 6px !important; width: min(330px, 84vw) !important; height: 100dvh !important;
+    max-height: 100dvh !important; overflow-x: hidden !important; overflow-y: auto !important;
+    padding: max(18px, env(safe-area-inset-top)) 14px max(18px, env(safe-area-inset-bottom)) !important;
+    border: 1px solid var(--redesign-border) !important; border-radius: 0 18px 18px 0 !important;
+    background: var(--redesign-card) !important; box-shadow: 14px 0 36px rgba(49,31,37,.14) !important;
+    transform: none !important; pointer-events: auto !important;
+  }
+  .admin-page .admin-bottom-menu__options { width: min(330px, 84vw) !important; }
+  .client-bottom-menu__options::before, .admin-bottom-menu__options::before { content: none !important; }
+  .client-bottom-menu__option, .admin-bottom-menu__option {
+    width: 100% !important; min-height: 46px !important; justify-content: flex-start !important;
+    padding: 9px 12px !important; text-align: left !important; white-space: normal !important;
+  }
+  .client-bottom-menu:has(.client-bottom-menu__options)::before,
+  .admin-bottom-menu:has(.admin-bottom-menu__options)::before {
+    position: fixed; z-index: 899; inset: 0; content: ''; background: rgba(57,42,49,.22);
+    pointer-events: auto;
+  }
+  .redesign-menu-heading { align-items: center; min-height: 54px; padding: 0 0 10px; }
+  .redesign-menu-heading > div { position: relative; min-height: 40px; padding-left: 94px; }
+  .redesign-menu-heading h2 { display: none !important; }
+  .redesign-menu-heading > div::before {
+    position: absolute; top: 1px; left: 48px; display: grid; place-items: center;
+    width: 38px; height: 38px; border-radius: 50%; background: linear-gradient(135deg,#d89eae,#b86d85);
+    color: #fff; content: 'M'; font: 600 1rem Georgia,'Times New Roman',serif;
+  }
+  .client-logged-header__brand { margin-left: 50px; }
+  .admin-header .admin-brand { margin-left: 50px; }
+  .admin-page .admin-panel { padding-bottom: 32px !important; }
+}
+
+@media (min-width: 960px) {
+  .admin-prototype-overview__grid { grid-template-columns: minmax(0,1.2fr) minmax(310px,.8fr) !important; }
+  .admin-prototype-card { min-width: 0; }
+  .admin-page .admin-panel { padding-left: 276px !important; }
+}
