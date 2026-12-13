@@ -60,6 +60,7 @@ try {
             const icon = getComputedStyle(menu, "::before");
             return {
                 viewport: innerWidth,
+                layoutWidth: document.documentElement.clientWidth,
                 documentWidth: document.documentElement.scrollWidth,
                 header: rect(".admin-header"),
                 calendar: rect(".admin-prototype-calendar"),
@@ -74,17 +75,17 @@ try {
 
         const closed = await measure();
         assert.equal(closed.header.left, 0, `${width}px header must reach the left edge`);
-        assert.equal(Math.round(closed.header.right), width, `${width}px brand header must use the full viewport width: ${JSON.stringify(closed.header)}`);
+        assert.equal(Math.round(closed.header.right), closed.layoutWidth, `${width}px brand header must use the full available layout width: ${JSON.stringify(closed)}`);
         for (const card of [closed.calendar, closed.upcoming, closed.messages]) {
             assert.equal(Math.round(card.left), 12, `${width}px overview card must have a consistent 12px left margin: ${JSON.stringify(card)}`);
-            assert.equal(Math.round(card.right), width - 12, `${width}px overview card must use the available width: ${JSON.stringify(card)}`);
+            assert.equal(Math.round(card.right), closed.layoutWidth - 12, `${width}px overview card must use the available width: ${JSON.stringify(card)}`);
         }
         assert(closed.calendar.top < closed.upcoming.top && closed.upcoming.top < closed.messages.top, `${width}px section order should be calendar, upcoming, messages`);
         assert.equal(closed.iconTransform, "none", `${width}px menu lines should stay horizontal`);
         assert.match(closed.iconBackground, /linear-gradient/);
         assert.equal(closed.menuLeft, 12, `${width}px menu button should keep its existing left position`);
         assert.equal(closed.menuTop, 10, `${width}px menu button should keep its existing top position`);
-        assert(closed.documentWidth <= width, `${width}px overview has horizontal overflow (${closed.documentWidth}px)`);
+        assert(closed.documentWidth <= closed.layoutWidth, `${width}px overview has horizontal overflow (${closed.documentWidth}px vs. ${closed.layoutWidth}px available)`);
         await page.screenshot({path: `${artifacts}/admin-overview-${width}-closed.png`, fullPage: true});
 
         const trigger = page.getByRole("button", {name: "Menu", exact: true});
@@ -94,7 +95,7 @@ try {
         assert.equal(await trigger.getAttribute("aria-expanded"), "true");
         assert((await drawer.boundingBox()).width <= width * 0.84 + 1, `${width}px drawer should fit the mobile viewport`);
         const opened = await measure();
-        assert(opened.documentWidth <= width, `${width}px open menu has horizontal overflow (${opened.documentWidth}px)`);
+        assert(opened.documentWidth <= closed.layoutWidth, `${width}px open menu has horizontal overflow (${opened.documentWidth}px vs. ${closed.layoutWidth}px available)`);
         await page.screenshot({path: `${artifacts}/admin-overview-${width}-open.png`, fullPage: true});
         await page.keyboard.press("Escape");
         await drawer.waitFor({state: "hidden"});
