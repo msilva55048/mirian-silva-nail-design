@@ -153,7 +153,13 @@ try {
                     }
                     if (scope === "admin" && label === "Notificações") {
                         await page.locator("#admin-notifications-title").waitFor({state: "visible"}); await page.getByRole("button", {name: "Fechar Central de Notificações"}).click();
-                    } else if (scope === "admin") assert.equal(await page.locator(".admin-screen-heading h1").innerText(), adminTitles[label], `header title did not follow ${label}`);
+                    } else if (scope === "admin") {
+                        assert.equal(await page.locator(".admin-screen-heading h1").innerText(), adminTitles[label], `header title did not follow ${label}`);
+                        if (label === "Novo agendamento") {
+                            const stepBorders = await page.locator(".admin-manual-booking__section").evaluateAll((elements) => elements.map((el) => ({color: getComputedStyle(el).borderTopColor, rules: [...document.styleSheets].flatMap((sheet) => { try { return [...sheet.cssRules]; } catch { return []; } }).filter((rule) => rule.selectorText && rule.style && /border/.test(rule.style.cssText) && (() => { try { return el.matches(rule.selectorText); } catch { return false; } })()).map((rule) => `${rule.selectorText} { ${rule.style.cssText} }`).slice(-8)})));
+                            assert(stepBorders.every(({color}) => color === "rgb(234, 217, 223)"), `manual booking steps should use prototype rose borders: ${JSON.stringify(stepBorders)}`);
+                        }
+                    }
                     await page.evaluate(() => window.scrollTo(0, 0));
                     if ([390, 1440].includes(width)) await page.screenshot({path: `${artifacts}/${scope}-${width}-${label.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}.png`, fullPage: true});
                 }
