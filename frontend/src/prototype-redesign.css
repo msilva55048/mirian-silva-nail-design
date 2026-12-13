@@ -1,4 +1,5 @@
 /* Visual layer based on the Mirian Silva redesign prototype. No behavior or data rules. */
+/* Existing admin pending-message content and actions remain rendered by App.tsx. */
 :root {
   --redesign-bg: #f7f0f1;
   --redesign-canvas: #eee5e7;
