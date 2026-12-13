@@ -3679,6 +3679,22 @@ function PublicSite() {
         }
     }
 
+    const renderClientAppointmentCards = (items: PublicClientAppointment[]) => items.length ? (
+        <div className="client-account__appointments">
+            {items.map((appointment) => (
+                <button className={isClientAppointmentEditable(appointment) ? "client-account__appointment is-editable" : "client-account__appointment is-history"} key={appointment.id} type="button" disabled={!isClientAppointmentEditable(appointment)} onClick={() => openEditClientAppointment(appointment)}>
+                    <div>
+                        <strong>{appointment.service_name}</strong>
+                        <span>{formatClientAppointmentDate(appointment.appointment_date)}{" às "}{String(appointment.start_time).slice(0, 5)}</span>
+                        {referralSummary?.discounted_appointment_id === appointment.id && <span className="client-account__appointment-discount">30% de desconto de indicação aplicado</span>}
+                        {isClientAppointmentEditable(appointment) && <span className="client-account__appointment-hint">Toque para alterar dia, horário ou cancelar</span>}
+                    </div>
+                    <span className={`client-account__status status-${getClientAppointmentDisplayStatus(appointment).className}`}>{getClientAppointmentDisplayStatus(appointment).label}</span>
+                </button>
+            ))}
+        </div>
+    ) : <div className="client-account__empty">Nenhum agendamento nesta seção.</div>;
+
     return (
         <main className="home">
             {shouldShowOpportunityModal && (
@@ -5066,50 +5082,8 @@ function PublicSite() {
                                 </div>}
 
                                 {clientAccountSection === "appointments" && <section className="client-account__section" id="client-account-appointments">
-                                    <h3 className="client-account__section-title">Agendamentos</h3>
-                                    {clientAppointments.length > 0 ? (
-                                        <div className="client-account__appointments">
-                                            {clientAppointments.map((appointment) => (
-                                                <button
-                                                    className={
-                                                        isClientAppointmentEditable(appointment)
-                                                            ? "client-account__appointment is-editable"
-                                                            : "client-account__appointment is-history"
-                                                    }
-                                                    key={appointment.id}
-                                                    type="button"
-                                                    disabled={!isClientAppointmentEditable(appointment)}
-                                                    onClick={() => openEditClientAppointment(appointment)}
-                                                >
-                                                    <div>
-                                                        <strong>{appointment.service_name}</strong>
-                                                        <span>
-                                                            {formatClientAppointmentDate(appointment.appointment_date)}
-                                                            {" às "}
-                                                            {String(appointment.start_time).slice(0, 5)}
-                                                        </span>
-                                                        {referralSummary?.discounted_appointment_id === appointment.id && (
-                                                            <span className="client-account__appointment-discount">
-                                                                30% de desconto de indicação aplicado
-                                                            </span>
-                                                        )}
-                                                        {isClientAppointmentEditable(appointment) && (
-                                                            <span className="client-account__appointment-hint">
-                                                                Toque para alterar dia, horário ou cancelar
-                                                            </span>
-                                                        )}
-                                                    </div>
-                                                    <span className={`client-account__status status-${getClientAppointmentDisplayStatus(appointment).className}`}>
-                                                        {getClientAppointmentDisplayStatus(appointment).label}
-                                                    </span>
-                                                </button>
-                                            ))}
-                                        </div>
-                                    ) : (
-                                        <div className="client-account__empty">
-                                            Você ainda não possui agendamentos vinculados a esta conta.
-                                        </div>
-                                    )}
+                                    <div className="client-appointment-group"><h3 className="client-account__section-title">Próximos horários</h3>{renderClientAppointmentCards(clientAppointments.filter(isClientAppointmentEditable))}</div>
+                                    <div className="client-appointment-group"><h3 className="client-account__section-title">Histórico</h3>{renderClientAppointmentCards(clientAppointments.filter((appointment) => !isClientAppointmentEditable(appointment)))}</div>
                                 </section>}
 
                                 {clientAccountSection === "waitlist" && (

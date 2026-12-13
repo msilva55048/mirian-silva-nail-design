@@ -720,6 +720,10 @@ body .home:has(.client-account-screen-backdrop) .client-logged-page { background
 .admin-page .admin-waiting-list .shared-waitlist-request-card { border-color:var(--redesign-border); border-radius:14px; }
 .admin-page .admin-blocks-overview .admin-block-list { display:grid; gap:10px; padding:16px; border:1px solid var(--redesign-border); border-radius:15px; background:var(--redesign-card); }
 .admin-page .admin-waiting-list .shared-waitlist-form { display:grid; gap:12px; }
+.client-account-screen-backdrop .client-appointment-group { display:grid; gap:10px; margin-top:18px; }
+.client-account-screen-backdrop .client-appointment-group:first-child { margin-top:0; }
+.client-account-screen-backdrop .client-appointment-group .client-account__appointments { margin-top:0; }
+.client-account-screen-backdrop .client-appointment-group .client-account__section-title { margin:0; }
 @media (max-width:900px) { .admin-page .admin-service-cards { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media (min-width: 701px) {
   .admin-page .admin-panel > .admin-settings, .admin-page .admin-panel > .admin-finance, .admin-page .admin-panel > .admin-month-agenda { width: 100%; max-width: 1120px; margin: 0 auto; }
