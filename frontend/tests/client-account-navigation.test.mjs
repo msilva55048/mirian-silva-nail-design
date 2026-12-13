@@ -16,6 +16,12 @@ test('histórico carrega todos os status e ordena pela data do compromisso', () 
   assert.match(source, /appointment\.status === "completed".*Realizado/s);
 });
 
+test('meus horários separa próximos compromissos de histórico reutilizando a regra de edição existente', () => {
+  assert.match(source, /Próximos horários[\s\S]*renderClientAppointmentCards\(clientAppointments\.filter\(isClientAppointmentEditable\)\)/);
+  assert.match(source, /Histórico[\s\S]*renderClientAppointmentCards\(clientAppointments\.filter\(\(appointment\) => !isClientAppointmentEditable\(appointment\)\)\)/);
+  assert.match(source, /openEditClientAppointment\(appointment\)/);
+});
+
 test('perfil, logout e indicação reutilizam os fluxos existentes', () => {
   assert.match(source, /get_my_client_profile/);
   assert.match(source, /update_my_client_profile/);

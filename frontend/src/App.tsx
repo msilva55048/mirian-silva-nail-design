@@ -2906,6 +2906,7 @@ function PublicSite() {
         setFocusClientAppointments(true);
         setClientAccountSection("appointments");
         setShowClientAccount(true);
+        window.scrollTo({ top: 0, behavior: "auto" });
         void Promise.all([
             clientProfile ? loadClientAppointments(clientProfile.id) : Promise.resolve(),
             loadReferralSummary(),
@@ -3678,6 +3679,22 @@ function PublicSite() {
         }
     }
 
+    const renderClientAppointmentCards = (items: PublicClientAppointment[]) => items.length ? (
+        <div className="client-account__appointments">
+            {items.map((appointment) => (
+                <button className={isClientAppointmentEditable(appointment) ? "client-account__appointment is-editable" : "client-account__appointment is-history"} key={appointment.id} type="button" disabled={!isClientAppointmentEditable(appointment)} onClick={() => openEditClientAppointment(appointment)}>
+                    <div>
+                        <strong>{appointment.service_name}</strong>
+                        <span>{formatClientAppointmentDate(appointment.appointment_date)}{" às "}{String(appointment.start_time).slice(0, 5)}</span>
+                        {referralSummary?.discounted_appointment_id === appointment.id && <span className="client-account__appointment-discount">30% de desconto de indicação aplicado</span>}
+                        {isClientAppointmentEditable(appointment) && <span className="client-account__appointment-hint">Toque para alterar dia, horário ou cancelar</span>}
+                    </div>
+                    <span className={`client-account__status status-${getClientAppointmentDisplayStatus(appointment).className}`}>{getClientAppointmentDisplayStatus(appointment).label}</span>
+                </button>
+            ))}
+        </div>
+    ) : <div className="client-account__empty">Nenhum agendamento nesta seção.</div>;
+
     return (
         <main className="home">
             {shouldShowOpportunityModal && (
@@ -4049,14 +4066,14 @@ function PublicSite() {
 
                     <nav className="client-desktop-sidebar" aria-label="Navegação da cliente">
                         <span className="redesign-sidebar-eyebrow">NAVEGAÇÃO</span>
-                        <button type="button" className="is-active" onClick={() => { setShowClientAccount(false); window.scrollTo({top: 0, behavior: "smooth"}); }}><span aria-hidden="true">⌂</span><span>Início</span></button>
+                        <button type="button" className={!showClientAccount ? "is-active" : ""} aria-current={!showClientAccount ? "page" : undefined} onClick={() => { setShowClientAccount(false); window.scrollTo({top: 0, behavior: "smooth"}); }}><span aria-hidden="true">⌂</span><span>Início</span></button>
                         <button type="button" onClick={() => document.getElementById("servicos")?.scrollIntoView({behavior: "smooth", block: "start"})}><span aria-hidden="true">＋</span><span>Agendar</span></button>
-                        <button type="button" onClick={openClientAppointments}><span aria-hidden="true">▣</span><span>Meus horários</span></button>
-                        <button type="button" onClick={() => { setClientAccountSection("profile"); setShowClientAccount(true); }}><span aria-hidden="true">◉</span><span>Meu perfil</span></button>
-                        <div className="redesign-sidebar-secondary"><button type="button" onClick={() => { setClientAccountSection("referral"); setShowClientAccount(true); void loadReferralSummary(); }}>Indicação</button><button type="button" onClick={() => { setClientAccountSection("waitlist"); setShowClientAccount(true); }}>Lista de espera</button></div>
+                        <button type="button" className={showClientAccount && clientAccountSection === "appointments" ? "is-active" : ""} aria-current={showClientAccount && clientAccountSection === "appointments" ? "page" : undefined} onClick={openClientAppointments}><span aria-hidden="true">▣</span><span>Meus horários</span></button>
+                        <button type="button" className={showClientAccount && clientAccountSection === "profile" ? "is-active" : ""} aria-current={showClientAccount && clientAccountSection === "profile" ? "page" : undefined} onClick={() => { setClientAccountSection("profile"); setShowClientAccount(true); window.scrollTo({ top: 0, behavior: "auto" }); }}><span aria-hidden="true">◉</span><span>Meu perfil</span></button>
+                        <div className="redesign-sidebar-secondary"><button type="button" className={showClientAccount && clientAccountSection === "referral" ? "is-active" : ""} aria-current={showClientAccount && clientAccountSection === "referral" ? "page" : undefined} onClick={() => { setClientAccountSection("referral"); setShowClientAccount(true); window.scrollTo({ top: 0, behavior: "auto" }); void loadReferralSummary(); }}>Indicação</button><button type="button" className={showClientAccount && clientAccountSection === "waitlist" ? "is-active" : ""} aria-current={showClientAccount && clientAccountSection === "waitlist" ? "page" : undefined} onClick={() => { setClientAccountSection("waitlist"); setShowClientAccount(true); window.scrollTo({ top: 0, behavior: "auto" }); }}>Lista de espera</button></div>
                         <footer>Mirian Silva Nail Design<br/><small>Experiência feita para cuidar de você.</small></footer>
                     </nav>
-                    <section className="client-redesign-heading" aria-label="Início da área da cliente"><span>ÁREA DA CLIENTE</span><h1>Início</h1><p>Serviços e próximos horários em um só lugar.</p></section>
+                    <section className="client-redesign-heading" aria-label="Área da cliente"><span>ÁREA DA CLIENTE</span><h1>{showClientAccount ? clientAccountSection === "appointments" ? "Meus horários" : clientAccountSection === "profile" ? "Meu perfil" : clientAccountSection === "referral" ? "Indicação" : "Lista de espera" : "Início"}</h1><p>{showClientAccount ? clientAccountSection === "appointments" ? "Acompanhe seus próximos atendimentos e seu histórico." : clientAccountSection === "profile" ? "Gerencie seus dados e acesse as opções da sua conta." : clientAccountSection === "referral" ? "Acompanhe suas indicações e benefícios." : "Veja e gerencie suas solicitações de espera." : "Serviços e próximos horários em um só lugar."}</p></section>
                     <div
                         className="client-bottom-menu"
                         ref={clientMenuContainerRef}
@@ -4074,7 +4091,7 @@ function PublicSite() {
                         >Menu</button>
                         {isClientMenuOpen && <nav id="client-navigation-options" className="client-bottom-menu__options" aria-label="Navegação da cliente">
                             <header className="redesign-menu-heading"><div><span>MIRIAN SILVA NAIL DESIGN</span><h2>Menu</h2><small>CLIENTE</small></div><button className="redesign-menu-close" type="button" aria-label="Fechar menu" onClick={() => { setIsClientMenuOpen(false); clientMenuTriggerRef.current?.focus(); }}>×</button></header>
-                            <button className="client-bottom-menu__option is-active" type="button" aria-current="page" onClick={() => { setIsClientMenuOpen(false); clientMenuTriggerRef.current?.focus(); window.scrollTo({top: 0, behavior: "smooth"}); }}><span aria-hidden="true">⌂</span>Início</button>
+                            <button className={`client-bottom-menu__option${!showClientAccount ? " is-active" : ""}`} type="button" aria-current={!showClientAccount ? "page" : undefined} onClick={() => { setShowClientAccount(false); setIsClientMenuOpen(false); clientMenuTriggerRef.current?.focus(); window.scrollTo({top: 0, behavior: "smooth"}); }}><span aria-hidden="true">⌂</span>Início</button>
                             <button className="client-bottom-menu__option" type="button" onClick={() => { setIsClientMenuOpen(false); clientMenuTriggerRef.current?.focus(); document.getElementById("servicos")?.scrollIntoView({behavior: "smooth", block: "start"}); }}><span aria-hidden="true">＋</span>Agendar</button>
                             {(["profile", "appointments", "referral", "waitlist"] as const).map((section) => (
                                 <button
@@ -4087,6 +4104,7 @@ function PublicSite() {
                                         else {
                                             setClientAccountSection(section);
                                             setShowClientAccount(true);
+                                            window.scrollTo({ top: 0, behavior: "auto" });
                                             if (section === "referral") void loadReferralSummary();
                                         }
                                         setIsClientMenuOpen(false);
@@ -4103,7 +4121,7 @@ function PublicSite() {
                         <p className="client-auth-message is-error">{clientOpportunityError}</p>
                     )}
 
-                    {nextClientAppointment && <section className="client-next-appointment" aria-live="polite">
+                    <section className="client-next-appointment" aria-live="polite">
                         {nextClientAppointment ? (
                             <>
                                 <p>
@@ -4116,8 +4134,13 @@ function PublicSite() {
                                     {nextClientAppointment.confirmation_sent_at ? "Confirmado" : "Agendado"}
                                 </span>
                             </>
-                        ) : null}
-                    </section>}
+                        ) : (
+                            <>
+                                <p>Seu próximo horário</p>
+                                <strong>Você ainda não tem um agendamento próximo.</strong>
+                            </>
+                        )}
+                    </section>
 
                     <section className="services" id="servicos">
                         <div className="services__grid">
@@ -4980,7 +5003,7 @@ function PublicSite() {
             )}
 
             {showClientAccount && clientUserId && !hasOpportunityDeepLink && (
-                <div className="client-modal-backdrop" onMouseDown={(event) => {
+                <div className="client-modal-backdrop client-account-screen-backdrop" onMouseDown={(event) => {
                     if (event.target === event.currentTarget) setShowClientAccount(false);
                 }}>
                     <section className="client-modal client-modal--account">
@@ -5059,50 +5082,8 @@ function PublicSite() {
                                 </div>}
 
                                 {clientAccountSection === "appointments" && <section className="client-account__section" id="client-account-appointments">
-                                    <h3 className="client-account__section-title">Agendamentos</h3>
-                                    {clientAppointments.length > 0 ? (
-                                        <div className="client-account__appointments">
-                                            {clientAppointments.map((appointment) => (
-                                                <button
-                                                    className={
-                                                        isClientAppointmentEditable(appointment)
-                                                            ? "client-account__appointment is-editable"
-                                                            : "client-account__appointment is-history"
-                                                    }
-                                                    key={appointment.id}
-                                                    type="button"
-                                                    disabled={!isClientAppointmentEditable(appointment)}
-                                                    onClick={() => openEditClientAppointment(appointment)}
-                                                >
-                                                    <div>
-                                                        <strong>{appointment.service_name}</strong>
-                                                        <span>
-                                                            {formatClientAppointmentDate(appointment.appointment_date)}
-                                                            {" às "}
-                                                            {String(appointment.start_time).slice(0, 5)}
-                                                        </span>
-                                                        {referralSummary?.discounted_appointment_id === appointment.id && (
-                                                            <span className="client-account__appointment-discount">
-                                                                30% de desconto de indicação aplicado
-                                                            </span>
-                                                        )}
-                                                        {isClientAppointmentEditable(appointment) && (
-                                                            <span className="client-account__appointment-hint">
-                                                                Toque para alterar dia, horário ou cancelar
-                                                            </span>
-                                                        )}
-                                                    </div>
-                                                    <span className={`client-account__status status-${getClientAppointmentDisplayStatus(appointment).className}`}>
-                                                        {getClientAppointmentDisplayStatus(appointment).label}
-                                                    </span>
-                                                </button>
-                                            ))}
-                                        </div>
-                                    ) : (
-                                        <div className="client-account__empty">
-                                            Você ainda não possui agendamentos vinculados a esta conta.
-                                        </div>
-                                    )}
+                                    <div className="client-appointment-group"><h3 className="client-account__section-title">Próximos horários</h3>{renderClientAppointmentCards(clientAppointments.filter(isClientAppointmentEditable))}</div>
+                                    <div className="client-appointment-group"><h3 className="client-account__section-title">Histórico</h3>{renderClientAppointmentCards(clientAppointments.filter((appointment) => !isClientAppointmentEditable(appointment)))}</div>
                                 </section>}
 
                                 {clientAccountSection === "waitlist" && (
@@ -10873,6 +10854,7 @@ function AdminPanel() {
     const [scheduleConfigError, setScheduleConfigError] = useState("");
     const [scheduleConfigSuccess, setScheduleConfigSuccess] = useState("");
     const [isSavingScheduleConfig, setIsSavingScheduleConfig] = useState(false);
+    const [showScheduleEditor, setShowScheduleEditor] = useState(false);
 
     const [blockDate, setBlockDate] = useState(() => formatEstablishmentDate(new Date()));
     const [blockWeekReferenceDate, setBlockWeekReferenceDate] = useState(() => formatEstablishmentDate(new Date()));
@@ -10889,6 +10871,7 @@ function AdminPanel() {
     const [isSavingPersonalBlock, setIsSavingPersonalBlock] = useState(false);
     const [blockError, setBlockError] = useState("");
     const [isSavingBlock, setIsSavingBlock] = useState(false);
+    const [showBlockEditor, setShowBlockEditor] = useState(false);
 
     const [settingsError, setSettingsError] = useState("");
     const [settingsSuccess, setSettingsSuccess] = useState("");
@@ -10897,6 +10880,7 @@ function AdminPanel() {
     const [serviceFormPrice, setServiceFormPrice] = useState("");
     const [serviceFormDuration, setServiceFormDuration] = useState("");
     const [editingServiceId, setEditingServiceId] = useState<number | null>(null);
+    const [showServiceForm, setShowServiceForm] = useState(false);
     const [expandedServiceId, setExpandedServiceId] = useState<number | null>(null);
     const [deletingServiceId, setDeletingServiceId] = useState<number | null>(null);
 
@@ -13930,6 +13914,7 @@ function AdminPanel() {
     }
 
     function openPersonalBlockEditor(block: AdminScheduleBlock) {
+        setShowBlockEditor(true);
         if (!block.is_personal_commitment) return;
         setBlockDate(block.block_date);
         setBlockWeekReferenceDate(block.block_date);
@@ -14033,6 +14018,7 @@ function AdminPanel() {
         setServiceFormPrice("");
         setServiceFormDuration("");
         setEditingServiceId(null);
+        setShowServiceForm(false);
     }
 
     function openServiceEditor(service: AdminServiceSetting) {
@@ -14040,6 +14026,7 @@ function AdminPanel() {
         setServiceFormPrice((service.price_cents / 100).toFixed(2).replace(".", ","));
         setServiceFormDuration(String(service.duration_minutes));
         setEditingServiceId(service.id);
+        setShowServiceForm(true);
         setExpandedServiceId(service.id);
         setSettingsError("");
         setSettingsSuccess("");
@@ -14766,8 +14753,8 @@ function AdminPanel() {
 
                 <nav className="admin-desktop-sidebar" aria-label="Navegação administrativa">
                     <span className="redesign-sidebar-eyebrow">NAVEGAÇÃO</span>
-                    {([["overview", "⌂", "Visão geral"], ["month", "▦", "Agendamentos"], ["agenda", "▣", "Agenda do dia"], ["new", "＋", "Novo agendamento"], ["waiting", "◷", "Lista de espera"], ["clients", "◉", "Clientes"], ["finance", "▤", "Financeiro"], ["schedule", "◷", "Configuração de horários"], ["settings", "✦", "Configuração de serviços"], ["blocks", "⊘", "Bloquear horários"]] as const).map(([view, icon, label]) => <button type="button" key={view} className={adminView === view ? "is-active" : ""} aria-current={adminView === view ? "page" : undefined} onClick={() => openAdminDashboardView(view)}><span aria-hidden="true">{icon}</span>{label}</button>)}
-                    <button type="button" onClick={openAdminNotifications}><span aria-hidden="true">✉</span>Notificações</button>
+                    {([['overview', '⌂', 'Visão geral'], ['month', '▦', 'Agendamentos'], ['new', '＋', 'Novo agendamento'], ['clients', '◉', 'Clientes'], ['finance', '▤', 'Financeiro'], ['settings', '✦', 'Serviços'], ['schedule', '◷', 'Horários'], ['blocks', '⊘', 'Bloqueios'], ['waiting', '◷', 'Lista de espera']] as const).map(([view, icon, label]) => <button type="button" key={view} className={adminView === view ? "is-active" : ""} aria-current={adminView === view ? "page" : undefined} onClick={() => openAdminDashboardView(view)}><span aria-hidden="true">{icon}</span>{label}</button>)}
+
                     <footer>Mirian Silva Nail Design<br/><small>Experiência feita para cuidar de você.</small></footer>
                 </nav>
                 {showAdminNotifications && <div className="client-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) closeAdminNotifications(); }}>
@@ -14810,14 +14797,13 @@ function AdminPanel() {
                         {([
                             ["overview", "Visão geral"],
                             ["month", "Agendamentos"],
-                            ["agenda", "Agenda do dia"],
                             ["new", "Novo agendamento"],
-                            ["waiting", "Lista de espera"],
                             ["clients", "Clientes"],
                             ["finance", "Financeiro"],
-                            ["schedule", "Configuração de horários"],
-                            ["settings", "Configuração de serviços"],
-                            ["blocks", "Bloquear horários"],
+                            ["settings", "Serviços"],
+                            ["schedule", "Horários"],
+                            ["blocks", "Bloqueios"],
+                            ["waiting", "Lista de espera"],
                         ] as const).map(([view, label]) => (
                             <button
                                 key={view}
@@ -14831,11 +14817,11 @@ function AdminPanel() {
                                 }}
                             >{label}</button>
                         ))}
-<button key="notifications" className="admin-bottom-menu__option" type="button" onClick={() => { openAdminNotifications(); setIsAdminMenuOpen(false); adminMenuTriggerRef.current?.focus(); }}><span aria-hidden="true">✉</span>Notificações</button>
+
                     </nav>}
                 </div>
 
-                <section className="admin-message-center">
+                {adminView === "overview" && <section className="admin-message-center">
                     <div className="admin-message-center__header">
                         <div>
                             <h2>Mensagens pendentes</h2>
@@ -14866,7 +14852,7 @@ function AdminPanel() {
                     ) : (
                         <p className="admin-message-center__empty">Nenhuma mensagem pendente neste momento.</p>
                     )}
-                </section>
+                </section>}
 
                 <div
                     id="admin-active-content"
@@ -15457,6 +15443,21 @@ function AdminPanel() {
                             <strong>{financeMonthLabel}</strong>
                         </div>
 
+                        <section className="admin-finance-overview" aria-label="Resumo financeiro do mês">
+                            {(() => {
+                                const completedCents = financeServiceSummary.reduce((sum, item) => sum + item.completedCents, 0);
+                                const scheduledCents = financeServiceSummary.reduce((sum, item) => sum + item.scheduledCents, 0);
+                                const completedCount = financeServiceSummary.reduce((sum, item) => sum + item.completedCount, 0);
+                                const scheduledCount = financeServiceSummary.reduce((sum, item) => sum + item.scheduledCount, 0);
+                                return <>
+                                    <article><span>Receita recebida</span><strong>{formatCurrency(completedCents)}</strong></article>
+                                    <article><span>A receber</span><strong>{formatCurrency(scheduledCents)}</strong></article>
+                                    <article><span>Atendimentos</span><strong>{completedCount + scheduledCount}</strong></article>
+                                    <article><span>Ticket médio realizado</span><strong>{completedCount ? formatCurrency(Math.round(completedCents / completedCount)) : "—"}</strong></article>
+                                </>;
+                            })()}
+                        </section>
+
                         <section className="admin-finance__services">
                             <div className="admin-finance__services-header">
                                 <div>
@@ -15531,11 +15532,17 @@ function AdminPanel() {
                             <div>
                                 <span className="admin-settings__eyebrow">Configurações do site</span>
                                 <h2>Configuração de horários</h2>
-                                <p>Adicione, altere ou exclua horários somente na data escolhida.</p>
+                                <p>Consulte os horários configurados para uma data. Alterações continuam restritas ao dia escolhido.</p>
                             </div>
+                            <button type="button" className="admin-primary-button" aria-expanded={showScheduleEditor} aria-controls="admin-schedule-editor" onClick={() => setShowScheduleEditor((current) => !current)}>{showScheduleEditor ? "Fechar edição" : "Editar horários"}</button>
                         </div>
 
-                        <section className="admin-service-form-card admin-schedule-config-card">
+                        <section className="admin-schedule-summary-card">
+                            <div><span>DATA SELECIONADA</span><strong>{new Date(`${scheduleConfigDate}T12:00:00`).toLocaleDateString("pt-BR", {weekday:"long", day:"2-digit", month:"long", year:"numeric"})}</strong></div>
+                            <div><span>HORÁRIOS CONFIGURADOS</span>{scheduleConfigTimes.length ? <div className="admin-schedule-summary-times">{scheduleConfigTimes.map((time) => <span key={time}>{time}</span>)}</div> : <strong>Nenhum horário disponível nesta data.</strong>}</div>
+                        </section>
+
+                        {showScheduleEditor && <section id="admin-schedule-editor" className="admin-service-form-card admin-schedule-config-card">
                             <div className="admin-service-form-card__heading">
                                 <div>
                                     <span>CONFIGURAÇÃO DE HORÁRIOS</span>
@@ -15752,7 +15759,7 @@ function AdminPanel() {
                                     )}
                                 </div>
                             </section>
-                        </section>
+                        </section>}
                     </section>
                 ) : adminView === "settings" ? (
                     <section className="admin-settings admin-service-manager">
@@ -15762,6 +15769,7 @@ function AdminPanel() {
                                 <h2>Configuração de serviços</h2>
                                 <p>Cadastre, edite ou exclua os serviços. A lista é organizada do maior para o menor valor.</p>
                             </div>
+                            <button type="button" className="admin-primary-button" onClick={() => { resetServiceForm(); setShowServiceForm(true); window.setTimeout(() => document.getElementById("admin-service-form")?.scrollIntoView({behavior: "smooth", block: "start"}), 50); }}>Novo serviço</button>
                         </div>
 
                         {settingsError && (
@@ -15777,7 +15785,7 @@ function AdminPanel() {
                         )}
 
 
-                        <section
+                        {(showServiceForm || editingServiceId !== null) && <section
                             id="admin-service-form"
                             className="admin-service-form-card"
                         >
@@ -15870,7 +15878,7 @@ function AdminPanel() {
                                         ? "Salvar alterações"
                                         : "Salvar serviço"}
                             </button>
-                        </section>
+                        </section>}
 
                         <section className="admin-service-list-section">
                             <div className="admin-service-list-section__heading">
@@ -16507,7 +16515,16 @@ function AdminPanel() {
                     </section>
                 ) : adminView === "blocks" ? (
                     <section className="admin-content-section">
-                        <section className="admin-block-manager admin-block-manager--bottom">
+                        <section className="admin-blocks-overview">
+                            <div className="admin-settings__intro">
+                                <div><span className="admin-settings__eyebrow">Agenda</span><h2>Bloqueios personalizados</h2><p>Consulte e gerencie os bloqueios cadastrados.</p></div>
+                                <button type="button" className="admin-primary-button" aria-expanded={showBlockEditor} onClick={() => setShowBlockEditor((current) => !current)}>{showBlockEditor ? "Fechar editor" : "Novo bloqueio"}</button>
+                            </div>
+                            <div className="admin-block-list">
+                                {adminBlocks.length ? [...adminBlocks].sort((a,b) => `${a.block_date}${a.start_time}`.localeCompare(`${b.block_date}${b.start_time}`)).map((block) => <article className="admin-block-item" key={block.id}><div><strong>{formatAdminDate(block.block_date)} · {String(block.start_time).slice(0,5)}–{String(block.end_time).slice(0,5)}</strong><span>{block.reason || "Horário bloqueado"}{block.is_personal_commitment ? " • Compromisso pessoal" : ""}</span></div><div style={{display:"flex",gap:8,flexWrap:"wrap"}}>{block.is_personal_commitment && <button type="button" onClick={() => openPersonalBlockEditor(block)}>Editar</button>}<button type="button" onClick={() => void confirmAndDeleteScheduleBlock(block)}>Remover</button></div></article>) : <div className="admin-empty">Nenhum bloqueio cadastrado.</div>}
+                            </div>
+                        </section>
+                        <section className="admin-block-manager admin-block-manager--bottom" hidden={!showBlockEditor}>
                             <div className="admin-block-manager__header">
                                 <div>
                                     <h2>Bloquear horários</h2>
