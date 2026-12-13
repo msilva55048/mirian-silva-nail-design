@@ -26,7 +26,7 @@ await mkdir(artifacts, {recursive: true});
 const results = [];
 
 try {
-    for (const viewport of [{width: 320, height: 568}, {width: 390, height: 844}, {width: 1440, height: 900}]) {
+    for (const viewport of [{width: 320, height: 568}, {width: 390, height: 844}, {width: 768, height: 900}, {width: 1440, height: 900}]) {
         const context = await browser.newContext({viewport, serviceWorkers: "block"});
         const writes = [];
         await context.routeWebSocket(/.*/, (socket) => socket.close());
