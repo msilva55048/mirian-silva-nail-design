@@ -14281,9 +14281,9 @@ function AdminPanel() {
     const adminScreenTitle = showAdminNotifications
         ? "Notificações"
         : ({
-            agenda: "Agendamentos",
+            agenda: "Visão geral",
             week: "Agendamentos da semana",
-            month: "Agenda mensal",
+            month: "Agendamentos",
             new: "Novo agendamento",
             waiting: "Lista de espera",
             clients: "Clientes",
@@ -14298,7 +14298,7 @@ function AdminPanel() {
         : adminView === "week"
             ? "Acompanhe os atendimentos da semana."
             : adminView === "month"
-                ? "Consulte a agenda e os atendimentos do mês."
+                ? "Consulte todos os atendimentos no calendário mensal."
                 : adminView === "new"
                     ? "Agende um atendimento pelo painel administrativo."
                     : adminView === "waiting"
@@ -14783,7 +14783,7 @@ function AdminPanel() {
 
                 <nav className="admin-desktop-sidebar" aria-label="Navegação administrativa">
                     <span className="redesign-sidebar-eyebrow">NAVEGAÇÃO</span>
-                    {([ ["agenda", "▦", "Agendamentos"], ["new", "＋", "Novo agendamento"], ["waiting", "◷", "Lista de espera"], ["clients", "◉", "Clientes"], ["finance", "▤", "Financeiro"], ["schedule", "◷", "Configuração de horários"], ["settings", "✦", "Configuração de serviços"], ["blocks", "⊘", "Bloquear horários"] ] as const).map(([view, icon, label]) => <button type="button" key={view} className={adminView === view ? "is-active" : ""} aria-current={adminView === view ? "page" : undefined} onClick={() => openAdminDashboardView(view)}><span aria-hidden="true">{icon}</span>{label}</button>)}
+                    {([ ["agenda", "▦", "Visão geral"], ["month", "▣", "Agendamentos"], ["new", "＋", "Novo agendamento"], ["waiting", "◷", "Lista de espera"], ["clients", "◉", "Clientes"], ["finance", "▤", "Financeiro"], ["schedule", "◷", "Configuração de horários"], ["settings", "✦", "Configuração de serviços"], ["blocks", "⊘", "Bloquear horários"] ] as const).map(([view, icon, label]) => <button type="button" key={view} className={adminView === view ? "is-active" : ""} aria-current={adminView === view ? "page" : undefined} onClick={() => openAdminDashboardView(view)}><span aria-hidden="true">{icon}</span>{label}</button>)}
                     <button type="button" onClick={openAdminNotifications}><span aria-hidden="true">✉</span>Notificações</button>
                     <footer>Mirian Silva Nail Design<br/><small>Experiência feita para cuidar de você.</small></footer>
                 </nav>
@@ -14825,7 +14825,8 @@ function AdminPanel() {
                     {isAdminMenuOpen && <nav id="admin-navigation-options" className="admin-bottom-menu__options" aria-label="Navegação administrativa">
                         <header className="redesign-menu-heading"><div><span>MIRIAN SILVA NAIL DESIGN</span><h2>Menu</h2><small>ADM</small></div><button className="redesign-menu-close" type="button" aria-label="Fechar menu" onClick={() => { setIsAdminMenuOpen(false); adminMenuTriggerRef.current?.focus(); }}>×</button></header>
                         {([
-                            ["agenda", "Agendamentos"],
+                            ["agenda", "Visão geral"],
+                            ["month", "Agendamentos"],
                             ["new", "Novo agendamento"],
                             ["waiting", "Lista de espera"],
                             ["clients", "Clientes"],
