@@ -392,6 +392,27 @@ button, input, select, textarea { font-family: inherit; }
   .admin-top-agenda > .admin-top-agenda__header:first-child .admin-manual-week-picker { width: 100%; min-width: 0; }
 }
 
+/* Desktop admin shell aligned to the prototype's full-height navigation rail. */
+@media (min-width: 960px) {
+  .admin-page { background: #fff9f9 !important; }
+  .admin-panel { position: relative; width: 100% !important; max-width: none !important; padding: 92px 32px 54px 276px !important; }
+  .admin-header { position: absolute !important; top: 0; right: 0; left: 244px; display: flex !important; width: auto !important; height: 74px; min-height: 74px !important; margin: 0 !important; padding: 0 30px !important; border: 0 !important; border-bottom: 1px solid var(--redesign-border) !important; border-radius: 0 !important; background: #fff !important; box-shadow: none !important; }
+  .admin-header .admin-brand { display: none !important; }
+  .admin-header__actions { margin-left: auto; }
+  .admin-screen-heading { position: absolute; z-index: 1; top: 24px; left: 276px; height: 30px; margin: 0 !important; pointer-events: none; }
+  .admin-screen-heading .admin-screen-eyebrow, .admin-screen-heading p { display: none !important; }
+  .admin-screen-heading h1 { margin: 0 !important; color: var(--redesign-muted) !important; font: 600 .83rem/1.4 Arial,Helvetica,sans-serif !important; }
+  .admin-desktop-sidebar { top: 0 !important; bottom: 0; left: 0 !important; width: 244px !important; max-height: none !important; gap: 6px; padding: 112px 16px 18px !important; border: 0 !important; border-right: 1px solid var(--redesign-border) !important; border-radius: 0 !important; background: #fff !important; box-shadow: none !important; }
+  .admin-desktop-sidebar::before { position: absolute; top: 24px; left: 24px; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: linear-gradient(135deg,#d89eae,#b86d85); color: #fff; content: 'M'; font: 600 1.05rem Georgia,serif; }
+  .admin-desktop-sidebar::after { position: absolute; top: 26px; left: 76px; color: var(--redesign-ink); content: 'Mirian Silva\A NAIL DESIGN · ADMIN'; white-space: pre; font: 700 .85rem/1.5 Georgia,'Times New Roman',serif; }
+  .admin-prototype-overview__grid { grid-template-columns: minmax(0,1.35fr) minmax(300px,.9fr) !important; gap: 16px !important; }
+  .admin-prototype-card { border-color: var(--redesign-border) !important; border-radius: 16px !important; background: var(--redesign-card) !important; box-shadow: var(--redesign-shadow) !important; }
+}
+
+@media (max-width: 959px) {
+  .admin-screen-heading { margin-top: 14px !important; }
+}
+
 
 /* Login and account recovery surfaces follow the private prototype visual. Existing forms and handlers stay intact. */
 .client-modal-backdrop { background: rgba(57, 43, 48, .42) !important; backdrop-filter: blur(4px); }
