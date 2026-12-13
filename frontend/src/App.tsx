@@ -14298,7 +14298,7 @@ function AdminPanel() {
         : adminView === "week"
             ? "Acompanhe os atendimentos da semana."
             : adminView === "month"
-                ? "Consulte os agendamentos e navegue pelo calendário mensal."
+                ? "Consulte todos os atendimentos no calendário mensal."
                 : adminView === "new"
                     ? "Agende um atendimento pelo painel administrativo."
                     : adminView === "waiting"
