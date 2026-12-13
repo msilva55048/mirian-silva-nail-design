@@ -140,6 +140,17 @@ try {
                         await page.getByText("Minha conta", {exact: true}).waitFor({state: "visible"});
                         if (label === "Meu perfil") assert.equal(await page.locator(".client-account__profile > div").first().evaluate((el) => getComputedStyle(el).borderColor), "rgb(234, 217, 223)", "client profile card should use the rose border rather than the legacy gold accent");
                     }
+                    if (scope === "client") {
+                        const activeClientDestination = page.locator('.client-desktop-sidebar [aria-current="page"], .client-bottom-menu__option[aria-current="page"]');
+                        if (label === "Agendar") {
+                            assert.equal(await activeClientDestination.count(), 1, "Agendar keeps the current Início destination selected");
+                            assert.equal((await activeClientDestination.first().innerText()).trim().replace(/^⌂\s*/, ""), "Início");
+                        }
+                        else {
+                            assert.equal(await activeClientDestination.count(), 1, `${label} must be the only selected client destination`);
+                            assert.match((await activeClientDestination.first().innerText()).trim(), new RegExp(label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
+                        }
+                    }
                     if (scope === "admin" && label === "Notificações") {
                         await page.locator("#admin-notifications-title").waitFor({state: "visible"}); await page.getByRole("button", {name: "Fechar Central de Notificações"}).click();
                     } else if (scope === "admin") assert.equal(await page.locator(".admin-screen-heading h1").innerText(), adminTitles[label], `header title did not follow ${label}`);

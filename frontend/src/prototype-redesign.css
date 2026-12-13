@@ -651,3 +651,50 @@ body .client-modal.client-modal--account .client-account__profile div { border: 
   .admin-page .admin-header { position: relative !important; top: auto !important; left: auto !important; right: auto !important; width: 100% !important; margin: 0 0 18px !important; }
   .admin-page .admin-screen-heading { position: relative !important; inset: auto !important; height: auto !important; margin: 18px 0 14px !important; }
 }
+
+/* Normalize the existing functional screens to the prototype's calmer rose surface. */
+.admin-page .admin-panel :is(.admin-booking-card, .admin-client-card, .admin-finance-service-card, .admin-service-form-card, .admin-schedule-config-card, .admin-block-card, .admin-waiting-list, .admin-new-appointment, .admin-top-agenda, .admin-month-agenda, .admin-content-section, .admin-settings) {
+  border-color: var(--redesign-border) !important;
+  border-radius: 16px !important;
+  background: var(--redesign-card) !important;
+  box-shadow: var(--redesign-shadow) !important;
+}
+.admin-page .admin-panel :is(.admin-booking-card, .admin-client-card, .admin-finance-service-card, .admin-service-form-card, .admin-schedule-config-card, .admin-block-card, .admin-waiting-list, .admin-new-appointment) :is(h1,h2,h3,h4,strong) { color: var(--redesign-ink); }
+.admin-page .admin-panel :is(.admin-settings__eyebrow, .admin-service-form-card__heading > div > span, .admin-finance__eyebrow, .admin-month-agenda__header span) { color: var(--redesign-accent) !important; letter-spacing: .13em; }
+.admin-page .admin-panel :is(.admin-booking-card__status, .admin-appointment-status, .admin-client-card__status, .admin-block-card__badge) { border-color: var(--redesign-border) !important; background: var(--redesign-soft) !important; color: var(--redesign-accent) !important; }
+.admin-page .admin-panel :is(.admin-status--pending, .admin-status--scheduled, .admin-status--confirmed, .admin-status--completed, .admin-status--cancelled) { border-color: var(--redesign-border) !important; background: var(--redesign-soft) !important; color: var(--redesign-accent) !important; }
+.admin-page .admin-panel :is(.admin-booking-card__footer, .admin-client-card__actions, .admin-service-summary-card__actions, .admin-modal__actions) button:not(.is-secondary):not(.is-danger),
+.admin-page .admin-panel :is(.admin-primary-button, .admin-action, .admin-service-form-card__save, .admin-new-appointment__toggle, .admin-block-submit, .admin-block-personal-form__submit) {
+  border: 1px solid #c47a90 !important; border-radius: 10px !important; background: #bd7187 !important; background-image: none !important; color: #fff !important; box-shadow: none !important;
+}
+.admin-page .admin-panel :is(.admin-month-agenda__nav button, .admin-finance-month-picker__quick > button, .admin-view-switch button.is-active) { border-color: #d7b9c2 !important; border-radius: 10px !important; background: var(--redesign-soft) !important; color: var(--redesign-accent) !important; }
+.admin-page .admin-panel .admin-month-agenda__nav .admin-month-agenda__today { border-color: #c47a90 !important; background: #bd7187 !important; color: #fff !important; }
+.admin-page .admin-panel :is(.admin-secondary-button, .admin-service-form-card__cancel, .admin-edit-actions .cancel, .admin-client-card__actions button.is-secondary) {
+  border: 1px solid var(--redesign-border) !important; border-radius: 10px !important; background: #fff !important; color: var(--redesign-accent) !important; box-shadow: none !important;
+}
+.admin-page .admin-panel :is(input, select, textarea, .admin-month-agenda__nav button, .admin-finance-month-picker__quick > button, .admin-block-time, .admin-manual-times button) { border-color: var(--redesign-border) !important; border-radius: 10px !important; }
+.admin-page .admin-panel :is(.admin-manual-booking__section, .admin-manual-month-calendar, .admin-manual-week-picker, .admin-manual-times, .admin-schedule-config-panel, .admin-client-picker, .admin-selected-client) { border-color: var(--redesign-border) !important; border-radius: 14px !important; background: var(--redesign-card) !important; box-shadow: none !important; }
+.admin-page .admin-panel .admin-manual-booking__step { background: #bd7187 !important; color: #fff !important; }
+.admin-page .admin-panel :is(.admin-manual-month-calendar__grid button, .admin-manual-week-day, .admin-manual-times button, .admin-manual-times-grid button, .admin-schedule-config-times-grid button, .admin-block-time) { border: 1px solid var(--redesign-border) !important; border-color: var(--redesign-border) !important; border-radius: 10px !important; background: #fff !important; background-image: none !important; color: var(--redesign-ink) !important; box-shadow: none !important; }
+.admin-page .admin-panel :is(.admin-manual-month-calendar__grid button.is-selected, .admin-manual-week-day.is-selected, .admin-manual-times button.is-selected, .admin-manual-times-grid button.is-selected, .admin-schedule-config-times-grid button.is-selected, .admin-block-time.is-selected) { border-color: #bd7187 !important; background: #bd7187 !important; color: #fff !important; }
+.admin-page .admin-panel .admin-manual-booking__summary > div { border-color: var(--redesign-border) !important; border-radius: 12px !important; background: var(--redesign-soft) !important; }
+.admin-page .admin-panel .admin-manual-booking__actions button[type="submit"] { border: 1px solid #c47a90 !important; border-radius: 10px !important; background: #bd7187 !important; background-image: none !important; color: #fff !important; box-shadow: none !important; }
+.admin-page .admin-panel :is(.admin-manual-week-day.is-selected, .admin-manual-times button.is-selected, .admin-block-time.is-selected, .admin-finance-month-panel__grid button.is-selected) { border-color: #bd7187 !important; background: #bd7187 !important; color: #fff !important; }
+.admin-page .admin-screen-heading h1, .client-redesign-heading h1 { font-family: Georgia, 'Times New Roman', serif !important; font-weight: 500 !important; }
+.admin-page .admin-settings__intro { margin-bottom: 16px !important; padding: 22px 24px !important; border: 1px solid var(--redesign-border) !important; border-radius: 16px !important; background: var(--redesign-card) !important; box-shadow: var(--redesign-shadow) !important; }
+.admin-page .admin-settings__intro h2, .admin-page .admin-finance__header h2 { color: var(--redesign-ink) !important; font: 500 1.75rem/1.18 Georgia, 'Times New Roman', serif !important; }
+.admin-page .admin-settings__intro p, .admin-page .admin-finance__header p { color: var(--redesign-muted) !important; }
+.client-redesign-heading { background: transparent !important; }
+body .home:has(.client-account-screen-backdrop) { background: var(--redesign-bg) !important; }
+body .home:has(.client-account-screen-backdrop) .client-logged-page { background: var(--redesign-bg) !important; }
+.client-desktop-sidebar button.is-active, .redesign-sidebar-secondary button.is-active { background: var(--redesign-soft) !important; color: var(--redesign-accent) !important; }
+.client-bottom-menu__option[aria-current="page"], .admin-bottom-menu__option[aria-current="page"] { border-color: var(--redesign-border) !important; background: var(--redesign-soft) !important; color: var(--redesign-accent) !important; }
+@media (min-width: 701px) {
+  .admin-page .admin-panel > .admin-settings, .admin-page .admin-panel > .admin-finance, .admin-page .admin-panel > .admin-month-agenda { width: 100%; max-width: 1120px; margin: 0 auto; }
+}
+@media (max-width: 700px) {
+  .admin-page .admin-panel :is(.admin-booking-card, .admin-client-card, .admin-finance-service-card, .admin-service-form-card, .admin-schedule-config-card, .admin-block-card, .admin-waiting-list, .admin-new-appointment) { padding: 14px !important; }
+  .admin-page .admin-panel :is(.admin-booking-card__footer, .admin-client-card__actions, .admin-service-summary-card__actions) { flex-wrap: wrap !important; }
+  .admin-page .admin-panel :is(.admin-booking-card__footer, .admin-client-card__actions, .admin-service-summary-card__actions) button { min-height: 40px; }
+  .admin-page .admin-settings__intro { padding: 16px !important; }
+}
