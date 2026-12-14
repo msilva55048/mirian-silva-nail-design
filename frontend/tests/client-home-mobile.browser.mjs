@@ -68,6 +68,21 @@ try {
             await page.locator(".service-card").first().waitFor({state: "visible"});
             assert.equal(await page.locator(".service-card").count(), services.length);
             assert.equal(await page.locator(".client-next-appointment").innerText().then((text) => /Você ainda não tem um agendamento próximo\./.test(text)), !hasAppointment);
+            const menu = page.getByRole("button", {name: "Menu", exact: true});
+            if (hasAppointment) {
+                const appointmentCard = page.locator(".client-next-appointment");
+                assert.match(await appointmentCard.innerText(), /Manutenção Sintética/);
+                assert.match(await appointmentCard.innerText(), /09:00 · Status: Confirmado/);
+                const appointmentDateFontSize = await appointmentCard.locator(".client-next-appointment__date").evaluate((element) => Number.parseFloat(getComputedStyle(element).fontSize));
+                assert(appointmentDateFontSize >= 24, `${width}px appointment date should follow the large serif treatment: ${appointmentDateFontSize}px`);
+                await appointmentCard.getByRole("button", {name: "Ver meus horários"}).click();
+                await page.getByRole("heading", {name: "Meus horários", exact: true}).waitFor({state: "visible"});
+                await menu.click();
+                await page.locator("#client-navigation-options").getByRole("button", {name: /Início/}).click();
+                await page.locator(".client-logged-page--home").waitFor({state: "visible"});
+            } else {
+                assert.equal(await page.getByRole("button", {name: "Ver meus horários"}).count(), 0);
+            }
 
             const measure = () => page.evaluate(() => {
                 const box = (selector) => { const r = document.querySelector(selector).getBoundingClientRect(); return {left: r.left, right: r.right, top: r.top, width: r.width}; };
@@ -88,7 +103,6 @@ try {
             assert.match(closed.iconBackground, /linear-gradient/);
             await page.screenshot({path: `${artifacts}/client-home-${width}-${hasAppointment ? "with" : "without"}-appointment-closed.png`, fullPage: true});
 
-            const menu = page.getByRole("button", {name: "Menu", exact: true});
             const previousPosition = {left: closed.triggerLeft, top: closed.triggerTop};
             await menu.click();
             const drawer = page.locator("#client-navigation-options");

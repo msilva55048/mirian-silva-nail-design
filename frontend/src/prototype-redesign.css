@@ -845,6 +845,8 @@ body .home:has(.client-account-screen-backdrop) .client-logged-page { background
 /* Cliente > Início: mobile presentation matched to the supplied screenshots.
    Scope to the home state so account pages, ADM and desktop remain untouched. */
 @media (max-width: 700px) {
+  .client-logged-page--home .client-next-appointment__desktop { display: none !important; }
+  .client-logged-page--home .client-next-appointment__mobile { display: block !important; }
   .client-logged-page.client-logged-page--home {
     box-sizing: border-box !important;
     width: 100% !important;
@@ -937,6 +939,32 @@ body .home:has(.client-account-screen-backdrop) .client-logged-page { background
     font-size: 1.28rem !important;
     line-height: 1.35;
   }
+  .client-logged-page--home .client-next-appointment p.client-next-appointment__date {
+    margin: 0 0 8px !important;
+    color: var(--redesign-ink) !important;
+    font: 500 clamp(1.65rem, 8vw, 2.35rem)/1.12 Georgia, 'Times New Roman', serif !important;
+  }
+  .client-logged-page--home .client-next-appointment__service {
+    font-size: 1.15rem !important;
+    line-height: 1.35;
+  }
+  .client-logged-page--home .client-next-appointment__details {
+    margin: 8px 0 0 !important;
+    color: var(--redesign-muted) !important;
+    font-size: 1rem !important;
+  }
+  .client-logged-page--home .client-next-appointment__link {
+    display: block;
+    margin: 18px auto 0;
+    padding: 8px 12px;
+    border: 0;
+    background: transparent;
+    color: var(--redesign-accent);
+    font: inherit;
+    font-size: 1.05rem;
+    font-weight: 800;
+    cursor: pointer;
+  }
   .client-logged-page--home .client-next-appointment__status {
     display: inline-flex !important;
     margin: 12px 0 0 !important;
@@ -1026,6 +1054,10 @@ body .home:has(.client-account-screen-backdrop) .client-logged-page { background
   .client-logged-page--home .client-bottom-menu__trigger::before {
     transform: none !important;
   }
+}
+
+@media (min-width: 701px) {
+  .client-logged-page--home .client-next-appointment__mobile { display: none !important; }
 }
 
 @media (max-width: 350px) {

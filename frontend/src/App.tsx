@@ -4124,13 +4124,27 @@ function PublicSite() {
                     <section className="client-next-appointment" aria-live="polite">
                         {nextClientAppointment ? (
                             <>
-                                <p>
+                                <div className="client-next-appointment__mobile">
+                                    <p className="client-next-appointment__date">
+                                        {new Date(`${nextClientAppointment.appointment_date}T12:00:00`)
+                                            .toLocaleDateString("pt-BR", {weekday: "short", day: "2-digit", month: "long"})
+                                            .replace(/^([^,]+),/, (_match, weekday: string) => `${weekday.replace(/\./g, "").toLocaleUpperCase("pt-BR")},`)}
+                                    </p>
+                                    <strong className="client-next-appointment__service">{nextClientAppointment.service_name}</strong>
+                                    <p className="client-next-appointment__details">
+                                        {String(nextClientAppointment.start_time).slice(0, 5)} · Status: {nextClientAppointment.confirmation_sent_at ? "Confirmado" : "Agendado"}
+                                    </p>
+                                    <button className="client-next-appointment__link" type="button" onClick={openClientAppointments}>
+                                        Ver meus horários
+                                    </button>
+                                </div>
+                                <p className="client-next-appointment__desktop">
                                     {nextClientAppointment.confirmation_sent_at
                                         ? `Olá, ${clientProfile.full_name}. Seu próximo agendamento está confirmado para:`
                                         : `Olá, ${clientProfile.full_name}. Seu próximo agendamento está marcado para:`}
                                 </p>
-                                <strong>{formatClientUpcomingDate(nextClientAppointment.appointment_date, nextClientAppointment.start_time)}</strong>
-                                <span className={`client-next-appointment__status ${nextClientAppointment.confirmation_sent_at ? "is-confirmed" : "is-scheduled"}`}>
+                                <strong className="client-next-appointment__desktop">{formatClientUpcomingDate(nextClientAppointment.appointment_date, nextClientAppointment.start_time)}</strong>
+                                <span className={`client-next-appointment__status client-next-appointment__desktop ${nextClientAppointment.confirmation_sent_at ? "is-confirmed" : "is-scheduled"}`}>
                                     {nextClientAppointment.confirmation_sent_at ? "Confirmado" : "Agendado"}
                                 </span>
                             </>
