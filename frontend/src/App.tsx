@@ -10722,6 +10722,9 @@ function AdminPanel() {
     const [monthlyAgendaMonth, setMonthlyAgendaMonth] = useState(() =>
         formatDateForInput(new Date()).slice(0, 7),
     );
+    const [selectedOverviewDate, setSelectedOverviewDate] = useState(() =>
+        formatDateForInput(new Date()),
+    );
     const [agendaWeekReferenceDate, setAgendaWeekReferenceDate] = useState(
         formatDateForInput(new Date()),
     );
@@ -13280,6 +13283,15 @@ function AdminPanel() {
         return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
     }
 
+    function changeMonthlyAgendaMonth(amount: number) {
+        const nextMonth = addMonthsToAgendaMonth(monthlyAgendaMonth, amount);
+        const [year, month] = nextMonth.split("-").map(Number);
+        const selectedDay = Number(selectedOverviewDate.slice(-2));
+        const lastDay = new Date(year, month, 0, 12).getDate();
+        setMonthlyAgendaMonth(nextMonth);
+        setSelectedOverviewDate(`${nextMonth}-${String(Math.min(selectedDay, lastDay)).padStart(2, "0")}`);
+    }
+
     const monthlyAgendaMonthLabel = useMemo(() => {
         const [year, month] = monthlyAgendaMonth.split("-").map(Number);
         return new Date(year, month - 1, 1, 12, 0, 0).toLocaleDateString("pt-BR", {
@@ -13302,6 +13314,14 @@ function AdminPanel() {
                     ),
                 ),
         [appointments, monthlyAgendaMonth, adminNow],
+    );
+
+    const selectedOverviewAppointments = useMemo(
+        () => appointments
+            .filter((item) => item.appointment_date === selectedOverviewDate && shouldShowAppointmentInAdminAgenda(item))
+            .sort((first, second) => getAppointmentDateTime(first).getTime() - getAppointmentDateTime(second).getTime())
+            .slice(0, 5),
+        [appointments, selectedOverviewDate, adminNow],
     );
 
     const monthlyAgendaDates = useMemo(
@@ -14744,7 +14764,7 @@ function AdminPanel() {
                     </div>
                 </header>
 
-                <section className="admin-screen-heading" aria-live="polite">
+                <section className={`admin-screen-heading${adminView === "overview" ? " admin-screen-heading--overview" : ""}`} aria-live="polite">
                     <span className="admin-screen-eyebrow">PAINEL ADMINISTRATIVO</span>
                     <h1>{adminScreenTitle}</h1>
                     <p>{adminScreenDescription}</p>
@@ -15197,7 +15217,7 @@ function AdminPanel() {
                     <section className="admin-prototype-overview" aria-label="Visão geral administrativa">
                         <section className="admin-prototype-overview__grid">
                             <article className="admin-prototype-card admin-prototype-calendar">
-                                <header><div><span>CALENDÁRIO DO MÊS</span><h2>{monthlyAgendaMonthLabel}</h2></div><div className="admin-prototype-calendar__actions"><button type="button" aria-label="Mês anterior" onClick={() => setMonthlyAgendaMonth((current) => addMonthsToAgendaMonth(current, -1))}>‹</button><button type="button" aria-label="Próximo mês" onClick={() => setMonthlyAgendaMonth((current) => addMonthsToAgendaMonth(current, 1))}>›</button><button type="button" className="admin-secondary-button" onClick={() => openAdminDashboardView("month")}>Ver agendamentos</button></div></header>
+                                <header><div><span>CALENDÁRIO DO MÊS</span><h2>{monthlyAgendaMonthLabel}</h2></div><div className="admin-prototype-calendar__actions"><button type="button" aria-label="Mês anterior" onClick={() => changeMonthlyAgendaMonth(-1)}>‹</button><button type="button" aria-label="Próximo mês" onClick={() => changeMonthlyAgendaMonth(1)}>›</button><button type="button" className="admin-secondary-button" onClick={() => openAdminDashboardView("month")}>Ver agendamentos</button></div></header>
                                 <div className="admin-prototype-calendar__weekdays" aria-hidden="true">{["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"].map((day) => <span key={day}>{day}</span>)}</div>
                                 <div className="admin-prototype-calendar__days">
                                     {Array.from({length: (new Date(Number(monthlyAgendaMonth.slice(0, 4)), Number(monthlyAgendaMonth.slice(5, 7)) - 1, 1, 12).getDay() + 6) % 7}, (_, index) => <span aria-hidden="true" key={`empty-${index}`} />)}
@@ -15206,15 +15226,16 @@ function AdminPanel() {
                                         const date = `${monthlyAgendaMonth}-${String(day).padStart(2, "0")}`;
                                         const count = monthlyAgendaAppointments.filter((item) => item.appointment_date === date).length;
                                         const today = formatDateForInput(adminNow) === date;
-                                        return <button key={date} type="button" className={`${count ? "has-appointments" : ""}${today ? " is-today" : ""}`} aria-label={`${day} de ${monthlyAgendaMonthLabel}${count ? `, ${count} agendamentos` : ""}`} onClick={() => { openAdminDashboardView("agenda"); setAgendaDate(date); }}><span>{day}</span>{count > 0 && <small>{count}</small>}</button>;
+                                        const selected = selectedOverviewDate === date;
+                                        return <button key={date} type="button" className={`${count ? "has-appointments" : ""}${today ? " is-today" : ""}${selected ? " is-selected" : ""}`} aria-pressed={selected} aria-label={`${day} de ${monthlyAgendaMonthLabel}${count ? `, ${count} agendamentos` : ""}`} onClick={() => setSelectedOverviewDate(date)}><span>{day}</span>{count > 0 && <small>{count}</small>}</button>;
                                     })}
                                 </div>
-                                <p>Selecione um dia para abrir a agenda correspondente.</p>
+                                <p>Selecione um dia para ver os próximos horários.</p>
                             </article>
                             <article className="admin-prototype-card admin-prototype-upcoming">
                                 <header><div><span>AGENDA</span><h2>Próximos horários</h2></div></header>
-                                {isLoading ? <p className="admin-prototype-empty">Carregando agendamentos…</p> : appointments.filter((item) => item.status !== "cancelled" && item.status !== "no-show" && item.status !== "completed" && getAppointmentDateTime(item).getTime() >= adminNow.getTime()).sort((first, second) => getAppointmentDateTime(first).getTime() - getAppointmentDateTime(second).getTime()).slice(0, 5).map((appointment) => <button type="button" className="admin-prototype-upcoming__item" key={appointment.id} onClick={() => { openAdminDashboardView("agenda"); setAgendaDate(appointment.appointment_date); setPendingAppointmentNavigationId(appointment.id); }}><span>{formatAdminDate(appointment.appointment_date)} · {String(appointment.start_time).slice(0, 5)}</span><strong>{appointment.client_name}</strong><small>{appointment.service_name}</small></button>)}
-                                {!isLoading && !appointments.some((item) => item.status !== "cancelled" && item.status !== "no-show" && item.status !== "completed" && getAppointmentDateTime(item).getTime() >= adminNow.getTime()) && <p className="admin-prototype-empty">Nenhum próximo horário encontrado.</p>}
+                                {isLoading ? <p className="admin-prototype-empty">Carregando agendamentos…</p> : selectedOverviewAppointments.map((appointment) => <button type="button" className="admin-prototype-upcoming__item" key={appointment.id} onClick={() => { openAdminDashboardView("agenda"); setAgendaDate(appointment.appointment_date); setPendingAppointmentNavigationId(appointment.id); }}><span>{formatAdminDate(appointment.appointment_date)} · {String(appointment.start_time).slice(0, 5)}</span><strong>{appointment.client_name}</strong><small>{appointment.service_name}</small></button>)}
+                                {!isLoading && selectedOverviewAppointments.length === 0 && <p className="admin-prototype-empty">Nenhum próximo horário neste dia.</p>}
                             </article>
                         </section>
                         {adminView === "overview" && <section className="admin-message-center">

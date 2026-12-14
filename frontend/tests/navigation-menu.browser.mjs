@@ -53,7 +53,7 @@ try {
             const page = await context.newPage(); const pageErrors = [];
             page.on("pageerror", (error) => pageErrors.push(error.message));
             await page.goto(origin + (scope === "admin" ? "/admin" : "/"));
-            await page.locator(scope === "admin" ? ".admin-screen-heading h1" : ".client-redesign-heading h1").waitFor({state: "visible", timeout: 15000});
+            await page.locator(scope === "admin" ? (width <= 430 ? ".admin-prototype-calendar" : ".admin-screen-heading h1") : ".client-redesign-heading h1").waitFor({state: "visible", timeout: 15000});
             if (scope === "admin") {
                 const calendar = page.locator(".admin-prototype-calendar").first();
                 await calendar.waitFor({state: "visible", timeout: 10000});
@@ -61,6 +61,7 @@ try {
                 const sampleDay = page.locator(`.admin-prototype-calendar__days button[aria-label^="${Number(sampleDate.slice(8, 10))} de "]`);
                 await sampleDay.waitFor({state: "visible"});
                 assert.match(await sampleDay.getAttribute("aria-label"), /1 agendamentos/);
+                await sampleDay.click();
                 const upcomingFixture = page.locator(".admin-prototype-upcoming").getByRole("button", {name: /Cliente Sintética ADM/});
                 await upcomingFixture.waitFor({state: "visible"});
                 await upcomingFixture.click();
