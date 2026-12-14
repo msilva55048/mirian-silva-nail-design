@@ -3819,7 +3819,7 @@ function PublicSite() {
 
             <style>{prototypeRedesignStyles}</style>
             {clientUserId && clientProfile ? (
-                <div className="client-logged-page" id="inicio">
+                <div className={`client-logged-page${showClientAccount ? "" : " client-logged-page--home"}`} id="inicio">
 
                     <style>{`
                 .client-logged-page {

@@ -842,6 +842,207 @@ body .home:has(.client-account-screen-backdrop) .client-logged-page { background
   }
 }
 
+/* Cliente > Início: mobile presentation matched to the supplied screenshots.
+   Scope to the home state so account pages, ADM and desktop remain untouched. */
+@media (max-width: 700px) {
+  .client-logged-page.client-logged-page--home {
+    box-sizing: border-box !important;
+    width: 100% !important;
+    max-width: 100vw !important;
+    padding: 0 0 max(88px, env(safe-area-inset-bottom)) !important;
+    overflow-x: clip !important;
+  }
+  .client-logged-page--home .client-logged-header {
+    box-sizing: border-box !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-height: 86px !important;
+    margin: 0 0 0 !important;
+    padding: 14px 16px 14px 62px !important;
+    border-bottom: 1px solid var(--redesign-border) !important;
+    background: #fff !important;
+  }
+  .client-logged-page--home .client-logged-header__top {
+    min-height: 56px;
+    gap: 10px !important;
+  }
+  .client-logged-page--home .client-logged-header__brand {
+    min-width: 0;
+    margin-left: 0 !important;
+    gap: 10px !important;
+  }
+  .client-logged-page--home .client-logged-header__brand strong {
+    font-size: clamp(1rem, 5vw, 1.25rem) !important;
+    line-height: 1.16;
+  }
+  .client-logged-page--home .client-logged-header__brand span {
+    margin-top: 3px;
+    font-size: .65rem !important;
+    letter-spacing: .14em;
+  }
+  .client-logged-page--home .client-push-bell {
+    width: 42px !important;
+    min-width: 42px;
+    height: 42px;
+  }
+  .client-logged-page--home .client-redesign-heading {
+    box-sizing: border-box !important;
+    width: auto !important;
+    max-width: none !important;
+    margin: 30px 16px 22px !important;
+  }
+  .client-logged-page--home .client-redesign-heading > span {
+    font-size: .78rem !important;
+    letter-spacing: .18em;
+  }
+  .client-logged-page--home .client-redesign-heading h1 {
+    margin: 6px 0 8px !important;
+    font-size: clamp(2.4rem, 11vw, 3.5rem) !important;
+    line-height: 1.05 !important;
+  }
+  .client-logged-page--home .client-redesign-heading p {
+    margin: 0 !important;
+    font-size: clamp(1rem, 4.6vw, 1.2rem) !important;
+    line-height: 1.45;
+  }
+  .client-logged-page--home .client-next-appointment,
+  .client-logged-page--home > .services {
+    box-sizing: border-box !important;
+    width: auto !important;
+    max-width: none !important;
+    margin-left: 16px !important;
+    margin-right: 16px !important;
+    border: 1px solid var(--redesign-border) !important;
+    border-radius: 22px !important;
+    background: var(--redesign-card) !important;
+    box-shadow: var(--redesign-shadow) !important;
+  }
+  .client-logged-page--home .client-next-appointment {
+    margin-top: 0 !important;
+    margin-bottom: 22px !important;
+    padding: 20px !important;
+    text-align: left !important;
+  }
+  .client-logged-page--home .client-next-appointment::before {
+    margin-bottom: 14px;
+    color: #60414b;
+    font-size: 1.2rem;
+  }
+  .client-logged-page--home .client-next-appointment p {
+    margin: 0 0 12px !important;
+    font-size: 1rem !important;
+    line-height: 1.5;
+  }
+  .client-logged-page--home .client-next-appointment > strong {
+    font-size: 1.28rem !important;
+    line-height: 1.35;
+  }
+  .client-logged-page--home .client-next-appointment__status {
+    display: inline-flex !important;
+    margin: 12px 0 0 !important;
+    padding: 7px 11px;
+  }
+  .client-logged-page--home > .services {
+    margin-top: 0 !important;
+    padding: 20px 14px !important;
+  }
+  .client-logged-page--home > .services::before {
+    margin: 0 0 16px !important;
+    color: var(--redesign-ink);
+    font-size: 1.2rem !important;
+  }
+  .client-logged-page--home .services__grid {
+    gap: 14px !important;
+  }
+  .client-logged-page--home .service-card {
+    box-sizing: border-box !important;
+    grid-template-columns: 44px minmax(0, 1fr) 88px !important;
+    grid-template-rows: auto auto !important;
+    align-items: center !important;
+    gap: 7px 10px !important;
+    min-width: 0 !important;
+    padding: 16px 12px !important;
+    border: 1px solid var(--redesign-border) !important;
+    border-radius: 18px !important;
+    background: #fff !important;
+  }
+  .client-logged-page--home .service-card__number {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+    width: 44px !important;
+    height: 54px !important;
+    border-radius: 16px !important;
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size: 1.4rem !important;
+  }
+  .client-logged-page--home .service-card__content {
+    grid-column: 2;
+    grid-row: 1;
+    min-width: 0;
+  }
+  .client-logged-page--home .service-card__content h3 {
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size: clamp(1rem, 5vw, 1.28rem) !important;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+  }
+  .client-logged-page--home .service-card__footer {
+    grid-column: 2;
+    grid-row: 2;
+    flex-wrap: wrap;
+    gap: 3px 12px !important;
+    min-width: 0;
+    font-size: .72rem !important;
+  }
+  .client-logged-page--home .service-card__footer > div {
+    display: grid !important;
+    gap: 2px !important;
+  }
+  .client-logged-page--home .service-card__footer > div span {
+    font-size: .66rem;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+  }
+  .client-logged-page--home .service-card__footer > div strong {
+    font-size: 1rem;
+    white-space: nowrap;
+  }
+  .client-logged-page--home .service-card__button {
+    grid-column: 3 !important;
+    grid-row: 1 / span 2 !important;
+    box-sizing: border-box !important;
+    width: 88px !important;
+    min-width: 0 !important;
+    min-height: 54px !important;
+    padding: 8px 5px !important;
+    border: 2px solid #c6a75c !important;
+    border-radius: 16px !important;
+    background: linear-gradient(135deg, #c44c91, #e87cbb 54%, #c64d95) !important;
+    color: #fff !important;
+    font-size: .9rem !important;
+    font-weight: 800 !important;
+    white-space: nowrap;
+  }
+  .client-logged-page--home .client-bottom-menu__trigger::before {
+    transform: none !important;
+  }
+}
+
+@media (max-width: 350px) {
+  .client-logged-page--home .client-logged-header { padding-right: 12px !important; }
+  .client-logged-page--home .client-logged-header__brand strong { font-size: .94rem !important; }
+  .client-logged-page--home .client-next-appointment { padding: 16px !important; }
+  .client-logged-page--home > .services { padding: 16px 10px !important; }
+  .client-logged-page--home .service-card {
+    grid-template-columns: 36px minmax(0, 1fr) 76px !important;
+    gap: 7px !important;
+    padding: 12px 9px !important;
+  }
+  .client-logged-page--home .service-card__number { width: 36px !important; height: 48px !important; }
+  .client-logged-page--home .service-card__button { width: 76px !important; font-size: .8rem !important; }
+  .client-logged-page--home .service-card__footer { gap: 3px 8px !important; }
+}
+
 /* Keep non-phone layouts in their existing order; the phone order follows the
    calendar and upcoming cards with pending WhatsApp messages last. */
 @media (min-width: 431px) {
