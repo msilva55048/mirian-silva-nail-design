@@ -4388,9 +4388,9 @@ function PublicSite() {
                                 <button
                                     className="button button--primary"
                                     type="button"
-                                    onClick={() => openClientAuth("signup")}
+                                    onClick={() => openClientAuth("login")}
                                 >
-                                    Criar conta / Entrar
+                                    Login cliente
                                 </button>
 
                                 <a

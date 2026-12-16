@@ -1762,6 +1762,192 @@ a {
   border-color: transparent !important;
 }
 
+/* Acesso da cliente: reproduz o cartão claro e espaçado da referência. */
+.home .client-modal-backdrop:has(.client-modal--auth) {
+  z-index: 1100;
+  padding: 16px;
+  background: rgba(39, 30, 32, .58);
+  backdrop-filter: blur(9px) saturate(.82);
+}
+
+.home .client-modal.client-modal--auth {
+  width: min(100%, 560px);
+  max-height: min(calc(100dvh - 32px), 820px);
+  padding: 34px 28px 30px;
+  border: 1px solid #eadfe0 !important;
+  border-radius: 30px;
+  background: #fff;
+  box-shadow: 0 24px 72px rgba(44, 28, 33, .2);
+}
+
+.home .client-modal--auth .client-modal__close {
+  top: 20px;
+  right: 20px;
+  width: 44px;
+  height: 44px;
+  border: 1px solid #eadfe0;
+  background: #fffafa;
+  color: #a66e7d;
+}
+
+.home .client-modal--auth .client-modal__eyebrow {
+  margin: 0 58px 0 0;
+  color: #a66e7d;
+  font-size: 1rem;
+  letter-spacing: .15em;
+}
+
+.home .client-modal--auth h2 {
+  margin: 20px 0 0;
+  color: #64565a;
+  font-size: clamp(1.55rem, 5.4vw, 2rem);
+  font-weight: 750;
+  letter-spacing: -.025em;
+}
+
+.home .client-modal--auth > p:not(.client-referral-invite) {
+  margin: 22px 0 28px;
+  color: #85797c;
+  font-size: 1.08rem;
+  line-height: 1.55;
+}
+
+.home .client-modal--auth .client-auth-tabs {
+  gap: 8px;
+  margin: 0 0 30px;
+  padding: 8px;
+  border: 1px solid #eadfe0 !important;
+  border-radius: 24px;
+  background: #f8f3f1;
+}
+
+.home .client-modal--auth .client-auth-tabs button {
+  min-height: 58px;
+  border-radius: 19px;
+  color: #85797c;
+  font-size: 1.08rem;
+  font-weight: 750;
+}
+
+.home .client-modal--auth .client-auth-tabs button.is-active {
+  background: #fff;
+  color: #986776;
+  box-shadow: 0 5px 18px rgba(100, 70, 77, .08);
+}
+
+.home .client-modal--auth .client-auth-form {
+  gap: 24px;
+}
+
+.home .client-modal--auth .client-auth-form label {
+  gap: 10px;
+  color: #665a5e;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.home .client-modal--auth .client-auth-form input,
+.home .client-modal--auth .client-password-field {
+  min-height: 62px;
+  border: 1.5px solid #eadfe0 !important;
+  border-radius: 19px;
+  background: #fff;
+  color: #4b3e42;
+  font-size: 1rem;
+}
+
+.home .client-modal--auth .client-password-field input {
+  min-height: 58px;
+}
+
+.home .client-modal--auth .client-password-toggle {
+  min-height: 46px;
+  margin-right: 7px;
+  border: 1px solid #eadfe0;
+  border-radius: 14px;
+  background: #fff8f9;
+  color: #986776;
+  font-weight: 750;
+}
+
+.home .client-modal--auth .client-forgot-password {
+  justify-self: start;
+  margin-top: -4px;
+  color: #a66e7d;
+  font-size: 1rem;
+  font-weight: 750;
+}
+
+.home .client-modal--auth .client-auth-submit {
+  min-height: 68px;
+  border: 0;
+  border-radius: 20px;
+  background: #bd818b;
+  color: #fff;
+  font-size: 1.12rem;
+  font-weight: 800;
+  box-shadow: none;
+}
+
+.home .client-modal--auth .client-auth-submit:disabled {
+  opacity: .72;
+}
+
+@media (max-width: 560px) {
+  .home .client-modal.client-modal--auth {
+    padding: 34px 20px 26px;
+    border-radius: 28px;
+  }
+
+  .home .client-modal--auth .client-modal__close {
+    top: 16px;
+    right: 16px;
+    width: 40px;
+    height: 40px;
+  }
+
+  .home .client-modal--auth .client-modal__eyebrow {
+    font-size: .87rem;
+  }
+
+  .home .client-modal--auth h2 {
+    margin-top: 18px;
+  }
+
+  .home .client-modal--auth > p:not(.client-referral-invite) {
+    margin: 16px 0 24px;
+    font-size: 1rem;
+  }
+
+  .home .client-modal--auth .client-auth-tabs {
+    margin-bottom: 24px;
+  }
+
+  .home .client-modal--auth .client-auth-tabs button {
+    min-height: 52px;
+    font-size: 1rem;
+  }
+
+  .home .client-modal--auth .client-auth-form {
+    gap: 18px;
+  }
+
+  .home .client-modal--auth .client-auth-form input,
+  .home .client-modal--auth .client-password-field {
+    min-height: 56px;
+    border-radius: 16px;
+  }
+
+  .home .client-modal--auth .client-password-field input {
+    min-height: 52px;
+  }
+
+  .home .client-modal--auth .client-auth-submit {
+    min-height: 58px;
+    border-radius: 17px;
+  }
+}
+
 .admin-page .admin-header__actions > .admin-secondary-button:not(.admin-push-button) {
   background: var(--gradient-primary-action) !important;
   background-image: var(--gradient-primary-action) !important;
