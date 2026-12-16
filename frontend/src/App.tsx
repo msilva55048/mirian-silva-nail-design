@@ -153,9 +153,11 @@ if (IS_PUBLIC_ROUTE && typeof document !== "undefined") {
                 }
 
                 .home > .hero {
-                    min-height: auto !important;
-                    height: auto !important;
-                    padding-bottom: 28px !important;
+                    min-height: 100vh !important;
+                    min-height: 100svh !important;
+                    height: 100vh !important;
+                    height: 100svh !important;
+                    padding-bottom: 0 !important;
                     margin-bottom: 0 !important;
                     box-sizing: border-box;
                 }
@@ -3758,9 +3760,11 @@ function PublicSite() {
                     }
 
                     .home > .hero {
-                        min-height: auto !important;
-                        height: auto !important;
-                        padding-bottom: 28px !important;
+                        min-height: 100vh !important;
+                        min-height: 100svh !important;
+                        height: 100vh !important;
+                        height: 100svh !important;
+                        padding-bottom: 0 !important;
                         margin-bottom: 0 !important;
                         box-sizing: border-box;
                     }
@@ -4385,27 +4389,23 @@ function PublicSite() {
                                 </span>
                             </a>
 
+                            <div className="navbar__access">
+                            <button className="navbar__button navbar__button--client" type="button" onClick={() => openClientAuth("signup")}>
+                                Login cliente
+                            </button>
                             <a className="navbar__button" href="/admin">
                                 Login ADM
                             </a>
+                            </div>
                         </header>
 
                         <div className="hero__content">
-                            <span className="hero__eyebrow">Beleza em cada detalhe</span>
                             <h1>Mirian Silva<span>Nail Design</span></h1>
-                            <p>Cuidados exclusivos para unhas elegantes, saudáveis e cheias de personalidade.</p>
+                            <p className="hero__tagline">Sua beleza merece um cuidado extraordinário.</p>
 
                             <div className="hero__actions">
-                                <button
-                                    className="button button--primary"
-                                    type="button"
-                                    onClick={() => openClientAuth("signup")}
-                                >
-                                    Criar conta / Entrar
-                                </button>
-
                                 <a
-                                    className="button button--instagram"
+                                    className="button button--social"
                                     href="https://www.instagram.com/nails.mirian.silva/"
                                     target="_blank"
                                     rel="noopener noreferrer"
@@ -4414,53 +4414,13 @@ function PublicSite() {
                                 </a>
 
                                 <a
-                                    className="button button--whatsapp"
+                                    className="button button--social"
                                     href="https://wa.me/5548998074518?text=Olá%2C%20Mirian!%20Gostaria%20de%20mais%20informações%20sobre%20os%20serviços."
                                     target="_blank"
                                     rel="noopener noreferrer"
                                 >
                                     WhatsApp
                                 </a>
-                            </div>
-
-                            <div
-                                style={{
-                                    marginTop: "42px",
-                                    paddingTop: "26px",
-                                    textAlign: "center",
-                                }}
-                            >
-                                <strong
-                                    style={{
-                                        display: "block",
-                                        fontFamily:
-                                            '"Cormorant Garamond", Georgia, "Times New Roman", serif',
-                                        fontSize:
-                                            "clamp(1.75rem, 6.4vw, 3.2rem)",
-                                        fontWeight: 500,
-                                        fontStyle: "italic",
-                                        letterSpacing: "-0.015em",
-                                        lineHeight: 1.02,
-                                        color: "#c77f91",
-                                    }}
-                                >
-                                    Suas unhas. Sua marca.
-                                </strong>
-
-                                <span
-                                    style={{
-                                        display: "block",
-                                        marginTop: "16px",
-                                        fontSize:
-                                            "clamp(1.18rem, 4.3vw, 1.48rem)",
-                                        fontWeight: 800,
-                                        letterSpacing: "0.02em",
-                                        lineHeight: 1.3,
-                                        color: "#6d4a55",
-                                    }}
-                                >
-                                    O detalhe que completa você
-                                </span>
                             </div>
 
                             <div
