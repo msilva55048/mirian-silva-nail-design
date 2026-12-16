@@ -60,6 +60,8 @@ button {
     cursor: pointer;
 }
 
+
+
 /* Redesign mobile-only da página pública de entrada. Mantém os mesmos links e ações. */
 @media (max-width: 700px) {
   body:has(.home > .hero) {
@@ -165,3 +167,5 @@ button {
     text-align: center;
   }
 }
+
+/* Rebuild preview after attaching isolated visual-test environment variables. */
