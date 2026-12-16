@@ -2902,6 +2902,11 @@ a {
   .home > .hero .hero__overlay {
     background: rgba(255, 250, 247, .04) !important;
   }
+
+  /* Sobe o conjunto da marca, frase e acessos sociais para o centro visual do celular. */
+  .home .hero__content {
+    transform: translateY(-8svh);
+  }
 }
 
 .home > .hero .hero__overlay {
