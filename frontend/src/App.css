@@ -2903,10 +2903,6 @@ a {
     background: rgba(255, 250, 247, .04) !important;
   }
 
-  /* Sobe o conjunto da marca, frase e acessos sociais para o centro visual do celular. */
-  .home .hero__content {
-    transform: translateY(-8svh);
-  }
 }
 
 .home > .hero .hero__overlay {
@@ -3017,4 +3013,28 @@ a {
 .home .hero__content > div:last-child {
   margin-top: 30px !important;
   padding-top: 12px !important;
+}
+
+@media (max-width: 700px) {
+  .home > .hero .hero__content {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    width: 100%;
+    min-height: 0;
+    margin: 0;
+    padding: 0 0 calc(10px + env(safe-area-inset-bottom, 0px));
+    text-align: center;
+  }
+
+  .home > .hero .hero__main-content {
+    width: 100%;
+    margin-block: auto;
+  }
+
+  .home > .hero .hero__credit {
+    flex: 0 0 auto;
+    margin: 0 !important;
+    padding: 0 0 10px !important;
+  }
 }

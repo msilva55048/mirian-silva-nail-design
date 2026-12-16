@@ -4400,30 +4400,33 @@ function PublicSite() {
                         </header>
 
                         <div className="hero__content">
-                            <h1>Mirian Silva<span>Nail Design</span></h1>
-                            <p className="hero__tagline">Sua beleza merece um cuidado extraordinário.</p>
+                            <div className="hero__main-content">
+                                <h1>Mirian Silva<span>Nail Design</span></h1>
+                                <p className="hero__tagline">Sua beleza merece um cuidado extraordinário.</p>
 
-                            <div className="hero__actions">
-                                <a
-                                    className="button button--social"
-                                    href="https://www.instagram.com/nails.mirian.silva/"
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                >
-                                    Instagram
-                                </a>
+                                <div className="hero__actions">
+                                    <a
+                                        className="button button--social"
+                                        href="https://www.instagram.com/nails.mirian.silva/"
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                    >
+                                        Instagram
+                                    </a>
 
-                                <a
-                                    className="button button--social"
-                                    href="https://wa.me/5548998074518?text=Olá%2C%20Mirian!%20Gostaria%20de%20mais%20informações%20sobre%20os%20serviços."
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                >
-                                    WhatsApp
-                                </a>
+                                    <a
+                                        className="button button--social"
+                                        href="https://wa.me/5548998074518?text=Olá%2C%20Mirian!%20Gostaria%20de%20mais%20informações%20sobre%20os%20serviços."
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                    >
+                                        WhatsApp
+                                    </a>
+                                </div>
                             </div>
 
                             <div
+                                className="hero__credit"
                                 style={{
                                     marginTop: "34px",
                                     paddingTop: "18px",
