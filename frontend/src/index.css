@@ -60,3 +60,110 @@ button {
     cursor: pointer;
 }
 
+
+
+/* Redesign mobile-only da página pública de entrada. Mantém os mesmos links e ações. */
+@media (max-width: 700px) {
+  body:has(.home > .hero) {
+    background: #fbf7f5;
+    color: #4a3a3d;
+    font-family: Arial, Helvetica, sans-serif;
+  }
+
+  .home > .hero {
+    min-height: 100svh;
+    padding: env(safe-area-inset-top, 0px) 16px max(24px, env(safe-area-inset-bottom, 0px));
+    overflow: hidden;
+    background:
+      radial-gradient(ellipse at 88% 46%, rgba(190, 130, 143, .14), transparent 38%),
+      linear-gradient(150deg, #fffdfb 0%, #fbf4f2 58%, #f3e7e5 100%);
+  }
+
+  .home > .hero .hero__overlay { background: transparent; }
+  .home > .hero .navbar {
+    min-height: 72px;
+    border: 0;
+    justify-content: flex-end;
+    gap: 10px;
+  }
+  .home > .hero .brand { display: none; }
+  .home > .hero .navbar__button,
+  .home > .hero .hero__actions .button--primary {
+    width: calc((100vw - 48px) / 2);
+    min-height: 48px;
+    padding: 8px 10px;
+    border: 1px solid #eadcdf;
+    border-radius: 14px;
+    background: #fffdfc;
+    color: #8b626c;
+    box-shadow: 0 3px 10px rgba(89, 57, 65, .05);
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1.25;
+    text-align: center;
+  }
+  .home > .hero .hero__actions .button--primary {
+    position: absolute;
+    z-index: 11;
+    top: calc(env(safe-area-inset-top, 0px) + 12px);
+    left: 16px;
+    margin: 0;
+  }
+  .home > .hero .navbar__button { flex: 0 0 auto; }
+  .home > .hero .hero__content {
+    position: static;
+    width: 100%;
+    margin: auto 0;
+    padding: 52px 0 28px;
+    text-align: center;
+  }
+  .home > .hero .hero__eyebrow {
+    justify-content: center;
+    color: #9a7078;
+    font-size: 11px;
+    letter-spacing: 2.4px;
+  }
+  .home > .hero .hero__eyebrow::before { background: #c99c8b; }
+  .home > .hero h1 {
+    margin-top: 18px;
+    color: #44363a;
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: clamp(42px, 12vw, 58px);
+    font-weight: 500;
+    line-height: .98;
+    letter-spacing: -1.8px;
+  }
+  .home > .hero h1 span {
+    margin-top: 8px;
+    color: #a66f7b;
+    font-size: .58em;
+  }
+  .home > .hero .hero__content > p {
+    max-width: 440px;
+    margin: 22px auto 0;
+    color: #796c6e;
+    font-size: 15px;
+    line-height: 1.65;
+  }
+  .home > .hero .hero__actions {
+    margin-top: 28px;
+    align-items: stretch;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .home > .hero .hero__actions .button--instagram,
+  .home > .hero .hero__actions .button--whatsapp {
+    min-height: 52px;
+    border: 1px solid #eadcdf;
+    border-radius: 14px;
+    background: rgba(255, 253, 252, .88);
+    color: #815c65;
+    box-shadow: 0 4px 14px rgba(89, 57, 65, .06);
+    font-size: 15px;
+    font-weight: 700;
+  }
+  .home > .hero .hero__details {
+    justify-content: center;
+    text-align: center;
+  }
+}
