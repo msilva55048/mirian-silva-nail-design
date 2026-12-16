@@ -1775,7 +1775,7 @@ a {
   max-height: min(calc(100dvh - 32px), 820px);
   padding: 34px 28px 30px;
   border: 1px solid #eadfe0 !important;
-  border-radius: 30px;
+  border-radius: 20px;
   background: #fff;
   box-shadow: 0 24px 72px rgba(44, 28, 33, .2);
 }
@@ -1785,6 +1785,7 @@ a {
   right: 20px;
   width: 44px;
   height: 44px;
+  border-radius: 12px;
   border: 1px solid #eadfe0;
   background: #fffafa;
   color: #a66e7d;
@@ -1813,17 +1814,17 @@ a {
 }
 
 .home .client-modal--auth .client-auth-tabs {
-  gap: 8px;
-  margin: 0 0 30px;
-  padding: 8px;
+  gap: 5px;
+  margin: 0 0 22px;
+  padding: 5px;
   border: 1px solid #eadfe0 !important;
-  border-radius: 24px;
+  border-radius: 15px;
   background: #f8f3f1;
 }
 
 .home .client-modal--auth .client-auth-tabs button {
-  min-height: 58px;
-  border-radius: 19px;
+  min-height: 46px;
+  border-radius: 9px;
   color: #85797c;
   font-size: 1.08rem;
   font-weight: 750;
@@ -1836,11 +1837,11 @@ a {
 }
 
 .home .client-modal--auth .client-auth-form {
-  gap: 24px;
+  gap: 16px;
 }
 
 .home .client-modal--auth .client-auth-form label {
-  gap: 10px;
+  gap: 7px;
   color: #665a5e;
   font-size: 1rem;
   font-weight: 700;
@@ -1848,23 +1849,27 @@ a {
 
 .home .client-modal--auth .client-auth-form input,
 .home .client-modal--auth .client-password-field {
-  min-height: 62px;
+  min-height: 50px;
   border: 1.5px solid #eadfe0 !important;
-  border-radius: 19px;
+  border-radius: 11px;
   background: #fff;
   color: #4b3e42;
   font-size: 1rem;
 }
 
 .home .client-modal--auth .client-password-field input {
-  min-height: 58px;
+  min-height: 48px;
+  border: 0 !important;
+  border-radius: 10px;
+  box-shadow: none !important;
+  outline: none;
 }
 
 .home .client-modal--auth .client-password-toggle {
-  min-height: 46px;
+  min-height: 36px;
   margin-right: 7px;
   border: 1px solid #eadfe0;
-  border-radius: 14px;
+  border-radius: 8px;
   background: #fff8f9;
   color: #986776;
   font-weight: 750;
@@ -1879,9 +1884,9 @@ a {
 }
 
 .home .client-modal--auth .client-auth-submit {
-  min-height: 68px;
+  min-height: 54px;
   border: 0;
-  border-radius: 20px;
+  border-radius: 11px;
   background: #bd818b;
   color: #fff;
   font-size: 1.12rem;
@@ -1896,7 +1901,7 @@ a {
 @media (max-width: 560px) {
   .home .client-modal.client-modal--auth {
     padding: 34px 20px 26px;
-    border-radius: 28px;
+    border-radius: 20px;
   }
 
   .home .client-modal--auth .client-modal__close {
@@ -1920,31 +1925,32 @@ a {
   }
 
   .home .client-modal--auth .client-auth-tabs {
-    margin-bottom: 24px;
+    margin-bottom: 18px;
   }
 
   .home .client-modal--auth .client-auth-tabs button {
-    min-height: 52px;
+    min-height: 43px;
     font-size: 1rem;
   }
 
   .home .client-modal--auth .client-auth-form {
-    gap: 18px;
+    gap: 14px;
   }
 
   .home .client-modal--auth .client-auth-form input,
   .home .client-modal--auth .client-password-field {
-    min-height: 56px;
-    border-radius: 16px;
+    min-height: 48px;
+    border-radius: 10px;
   }
 
   .home .client-modal--auth .client-password-field input {
-    min-height: 52px;
+    min-height: 46px;
+    border-radius: 9px;
   }
 
   .home .client-modal--auth .client-auth-submit {
-    min-height: 58px;
-    border-radius: 17px;
+    min-height: 50px;
+    border-radius: 10px;
   }
 }
 
@@ -2587,6 +2593,48 @@ a {
 
 .admin-page .admin-login__card .admin-field input {
   border: 1px solid var(--color-gold-border) !important;
+}
+
+/* Acesso ADM: dimensões e cantos alinhados ao login compacto da cliente. */
+.admin-page .admin-login__card {
+  border-radius: 20px !important;
+  padding: 28px !important;
+}
+
+.admin-page .admin-login__card .admin-field {
+  gap: 7px !important;
+  margin-bottom: 14px !important;
+}
+
+.admin-page .admin-login__card .admin-field input {
+  min-height: 48px !important;
+  padding: 10px 12px !important;
+  border-radius: 10px !important;
+}
+
+.admin-page .admin-login__card .admin-primary-button {
+  min-height: 50px !important;
+  padding: 10px 16px !important;
+  border: 1px solid #eadfe0 !important;
+  border-radius: 10px !important;
+  background: #bd818b !important;
+  color: #fff !important;
+  box-shadow: none !important;
+}
+
+@media (max-width: 560px) {
+  .admin-page .admin-login {
+    padding: 16px !important;
+  }
+
+  .admin-page .admin-login__card {
+    padding: 22px 18px !important;
+  }
+
+  .admin-page .admin-login__brand {
+    gap: 11px !important;
+    margin-bottom: 22px !important;
+  }
 }
 
 /* Histórico da cliente no Admin: apenas contornos e separadores dourados. */

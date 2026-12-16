@@ -1705,6 +1705,11 @@ function PublicSite() {
     const [profileEditPassword, setProfileEditPassword] = useState("");
     const [profileEditPasswordConfirm, setProfileEditPasswordConfirm] = useState("");
     const [showProfileEditPassword, setShowProfileEditPassword] = useState(false);
+    const [showAdminLogin, setShowAdminLogin] = useState(false);
+    const [adminLoginEmail, setAdminLoginEmail] = useState("");
+    const [adminLoginPassword, setAdminLoginPassword] = useState("");
+    const [adminLoginError, setAdminLoginError] = useState("");
+    const [isSubmittingAdminLogin, setIsSubmittingAdminLogin] = useState(false);
     const [profileEditError, setProfileEditError] = useState("");
     const [profileEditSuccess, setProfileEditSuccess] = useState("");
     const [isSavingProfileEdit, setIsSavingProfileEdit] = useState(false);
@@ -2293,6 +2298,33 @@ function PublicSite() {
         setShowAuthPassword(false);
         resetAuthMessages();
         setShowClientAuth(true);
+    }
+
+    async function submitAdminLogin(event: React.FormEvent<HTMLFormElement>) {
+        event.preventDefault();
+        setAdminLoginError("");
+        setIsSubmittingAdminLogin(true);
+
+        const normalizedEmail = adminLoginEmail.trim().toLowerCase();
+        if (normalizedEmail !== MIRIAN_ADMIN_EMAIL) {
+            setAdminLoginError("Esta conta não possui acesso ao painel administrativo.");
+            setIsSubmittingAdminLogin(false);
+            return;
+        }
+
+        const {data, error} = await supabase.auth.signInWithPassword({
+            email: normalizedEmail,
+            password: adminLoginPassword,
+        });
+
+        if (error || data.user?.email?.trim().toLowerCase() !== MIRIAN_ADMIN_EMAIL) {
+            if (data.session) await supabase.auth.signOut({scope: "local"});
+            setAdminLoginError("E-mail ou senha incorretos.");
+            setIsSubmittingAdminLogin(false);
+            return;
+        }
+
+        window.location.assign("/admin");
     }
 
     function openPasswordRecoveryRequest() {
@@ -4390,12 +4422,15 @@ function PublicSite() {
                             </a>
 
                             <div className="navbar__access">
-                            <button className="navbar__button navbar__button--client" type="button" onClick={() => openClientAuth("signup")}>
+                            <button className="navbar__button navbar__button--client" type="button" onClick={() => openClientAuth("login")}>
                                 Login cliente
                             </button>
-                            <a className="navbar__button" href="/admin">
+                            <button className="navbar__button" type="button" onClick={() => {
+                                setAdminLoginError("");
+                                setShowAdminLogin(true);
+                            }}>
                                 Login ADM
-                            </a>
+                            </button>
                             </div>
                         </header>
 
@@ -4440,7 +4475,7 @@ function PublicSite() {
                             >
                                 Desenvolvido por{" "}
                                 <a
-                                    href="https://www.instagram.com/msilva55048/"
+                                    href="https://www.instagram.com/moises.048/"
                                     target="_blank"
                                     rel="noopener noreferrer"
                                     style={{
@@ -4449,7 +4484,7 @@ function PublicSite() {
                                         fontWeight: "inherit",
                                     }}
                                 >
-                                    @msilva55048
+                                    @moises.048
                                 </a>
                             </div>
                         </div>
@@ -4586,6 +4621,33 @@ function PublicSite() {
                                     : clientAuthMode === "login"
                                         ? "Entrar"
                                         : "Criar minha conta"}
+                            </button>
+                        </form>
+                    </section>
+                </div>
+            )}
+
+            {showAdminLogin && (
+                <div className="client-modal-backdrop" onMouseDown={(event) => {
+                    if (event.target === event.currentTarget && !isSubmittingAdminLogin) setShowAdminLogin(false);
+                }}>
+                    <section className="client-modal client-modal--auth" role="dialog" aria-modal="true" aria-labelledby="admin-login-modal-title">
+                        <button className="client-modal__close" type="button" aria-label="Fechar login ADM" onClick={() => setShowAdminLogin(false)} disabled={isSubmittingAdminLogin}>×</button>
+                        <span className="client-modal__eyebrow">Área administrativa</span>
+                        <h2 id="admin-login-modal-title">Acesso da Mirian</h2>
+                        <p>Entre com o e-mail e a senha cadastrados no painel.</p>
+                        <form className="client-auth-form" onSubmit={(event) => void submitAdminLogin(event)}>
+                            <label>
+                                E-mail
+                                <input type="email" autoComplete="username" value={adminLoginEmail} onChange={(event) => setAdminLoginEmail(event.target.value)} required />
+                            </label>
+                            <label>
+                                Senha
+                                <input type="password" autoComplete="current-password" value={adminLoginPassword} onChange={(event) => setAdminLoginPassword(event.target.value)} required />
+                            </label>
+                            {adminLoginError && <p className="client-auth-message is-error" role="alert">{adminLoginError}</p>}
+                            <button className="client-auth-submit" type="submit" disabled={isSubmittingAdminLogin}>
+                                {isSubmittingAdminLogin ? "Entrando..." : "Entrar no painel"}
                             </button>
                         </form>
                     </section>
