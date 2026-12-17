@@ -7,11 +7,9 @@ type Props = {
     disabled?: boolean;
 };
 
-const hours = Array.from({length: 24}, (_, hour) => String(hour).padStart(2, "0"));
-const minutes = Array.from({length: 60}, (_, minute) => String(minute).padStart(2, "0"));
-
 export function PersonalBlockTimePicker({label, value, onChange, disabled = false}: Props) {
     const [open, setOpen] = useState(false);
+    const [draft, setDraft] = useState("");
     const root = useRef<HTMLDivElement>(null);
     const trigger = useRef<HTMLButtonElement>(null);
 
@@ -34,8 +32,23 @@ export function PersonalBlockTimePicker({label, value, onChange, disabled = fals
         };
     }, [open]);
 
-    const selectedHour = value.slice(0, 2);
-    const selectedMinute = value.slice(3, 5);
+    const formattedDraft = draft.length > 2
+        ? `${draft.slice(0, 2)}:${draft.slice(2)}`
+        : draft;
+
+    function appendDigit(digit: string) {
+        setDraft((current) => current.length < 4 ? `${current}${digit}` : current);
+    }
+
+    function applyTime() {
+        if (draft.length !== 4) return;
+        const hour = Number(draft.slice(0, 2));
+        const minute = Number(draft.slice(2, 4));
+        if (hour > 23 || minute > 59) return;
+        onChange(`${draft.slice(0, 2)}:${draft.slice(2, 4)}`);
+        setOpen(false);
+        trigger.current?.focus();
+    }
 
     return (
         <div className="personal-block-time-picker" ref={root}>
@@ -48,34 +61,30 @@ export function PersonalBlockTimePicker({label, value, onChange, disabled = fals
                 aria-expanded={open}
                 aria-haspopup="dialog"
                 disabled={disabled}
-                onClick={() => setOpen((current) => !current)}
+                onClick={() => {
+                    setDraft("");
+                    setOpen((current) => !current);
+                }}
             >
                 {value || "--:--"}
             </button>
             {open && (
-                <div className="personal-block-time-picker__menu" role="dialog" aria-label={`Selecionar horário de ${label.toLowerCase()}`}>
-                    <div className="personal-block-time-picker__column" role="group" aria-label="Horas">
-                        <span>Hora</span>
-                        <div className="personal-block-time-picker__options">
-                            {hours.map((hour) => (
-                                <button key={hour} type="button" aria-label={`${hour} horas`} aria-pressed={selectedHour === hour}
-                                    onClick={() => onChange(`${hour}:${selectedMinute || "00"}`)}>{hour}</button>
-                            ))}
-                        </div>
+                <div className="personal-block-time-picker__menu" role="dialog" aria-label={`Digitar horário de ${label.toLowerCase()}`}>
+                    <strong className="personal-block-time-picker__prompt">Digite o horário</strong>
+                    <output className="personal-block-time-picker__display" aria-live="polite">
+                        {formattedDraft ? `${formattedDraft}${draft.length < 4 ? "▏" : ""}` : "HH:MM"}
+                    </output>
+                    <div className="personal-block-time-picker__keypad" aria-label="Teclado numérico">
+                        {["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((digit) => (
+                            <button key={digit} type="button" onClick={() => appendDigit(digit)}>{digit}</button>
+                        ))}
+                        <button type="button" className="is-utility" onClick={() => setDraft("")}>Limpar</button>
+                        <button type="button" onClick={() => appendDigit("0")}>0</button>
+                        <button type="button" className="is-utility" aria-label="Apagar último dígito" onClick={() => setDraft((current) => current.slice(0, -1))}>⌫</button>
                     </div>
-                    <div className="personal-block-time-picker__column" role="group" aria-label="Minutos">
-                        <span>Minuto</span>
-                        <div className="personal-block-time-picker__options">
-                            {minutes.map((minute) => (
-                                <button key={minute} type="button" aria-label={`${minute} minutos`} aria-pressed={selectedMinute === minute}
-                                    onClick={() => {
-                                        onChange(`${selectedHour || "00"}:${minute}`);
-                                        setOpen(false);
-                                        trigger.current?.focus();
-                                    }}>{minute}</button>
-                            ))}
-                        </div>
-                    </div>
+                    <button className="personal-block-time-picker__apply" type="button" disabled={draft.length !== 4 || Number(draft.slice(0, 2)) > 23 || Number(draft.slice(2, 4)) > 59} onClick={applyTime}>
+                        Usar horário
+                    </button>
                 </div>
             )}
         </div>

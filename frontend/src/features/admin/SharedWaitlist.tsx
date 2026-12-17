@@ -5,38 +5,174 @@ import type {ClientProfile} from "./types";
 import {ServicePicker} from "../shared/ServicePicker";
 import {SelectedClientCard} from "./SelectedClientCard";
 import {isClientBookingDateBlocked} from "../public/bookingDateRules";
+import "./waitingList.css";
 
 type Service = {id: number; name: string; duration_minutes: number; price_cents: number};
 type Request = {id: string; client_id: string; service_name_snapshot: string; selected_date: string; week_start?: string; week_end?: string; source: string; status: string};
 type SelectedClient = {id: string; name: string; phone: string; email?: string | null};
-type Props = {profiles: ClientProfile[]; services: Service[]; onBook: (client: ClientProfile, service: string, date: string) => void};
+type Props = {profiles: ClientProfile[]; services: Service[]; onBook: (client: ClientProfile, service: string, date: string, time: string) => Promise<string | void>; onGetAvailableTimes: (client: ClientProfile, service: string, date: string) => Promise<string[]>};
 
-export function SharedWaitlist({profiles, services, onBook}: Props) {
-  // CLIENTE SELECIONADA is rendered by the shared SelectedClientCard component.
+export function SharedWaitlist({profiles, services, onBook, onGetAvailableTimes}: Props) {
   const [requests, setRequests] = useState<Request[]>([]);
   const [selectedClient, setSelectedClient] = useState<SelectedClient | null>(null);
-  const [clientQuery, setClientQuery] = useState(""); const [serviceId, setServiceId] = useState(""); const [selectedDate, setSelectedDate] = useState("");
-  const [month, setMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1)); const [error, setError] = useState(""); const [saving, setSaving] = useState(false);
-  const load = useCallback(async () => { const {data, error: loadError} = await supabase.rpc("admin_list_waitlist_requests", {p_include_history: false}); if (loadError) setError("Não foi possível carregar a lista compartilhada."); else setRequests((data ?? []) as Request[]); }, []);
-  useEffect(() => { void load(); const channel = supabase.channel("shared-waitlist-admin").on("postgres_changes", {event: "*", schema: "public", table: "waiting_list_requests"}, () => void load()).subscribe(); return () => { void supabase.removeChannel(channel); }; }, [load]);
+  const [clientQuery, setClientQuery] = useState("");
+  const [serviceId, setServiceId] = useState("");
+  const [selectedDate, setSelectedDate] = useState("");
+  const [month, setMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [showCreateForm, setShowCreateForm] = useState(false);
+  const [pendingCancelId, setPendingCancelId] = useState<string | null>(null);
+  const [busyCancelId, setBusyCancelId] = useState<string | null>(null);
+  const [busyInviteId, setBusyInviteId] = useState<string | null>(null);
+  const [activeInviteId, setActiveInviteId] = useState<string | null>(null);
+  const [inviteDate, setInviteDate] = useState("");
+  const [inviteMonth, setInviteMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
+  const [inviteTimes, setInviteTimes] = useState<string[]>([]);
+  const [inviteTime, setInviteTime] = useState("");
+  const [loadingInviteTimes, setLoadingInviteTimes] = useState(false);
+
+  const load = useCallback(async () => {
+    const {data, error: loadError} = await supabase.rpc("admin_list_waitlist_requests", {p_include_history: false});
+    if (loadError) setError("Não foi possível carregar a lista de espera.");
+    else { setRequests((data ?? []) as Request[]); setError(""); }
+  }, []);
+
+  useEffect(() => {
+    void load();
+    const channel = supabase.channel("shared-waitlist-admin").on("postgres_changes", {event: "*", schema: "public", table: "waiting_list_requests"}, () => void load()).subscribe();
+    return () => { void supabase.removeChannel(channel); };
+  }, [load]);
+
   const byId = useMemo(() => new Map(profiles.map((profile) => [profile.id, profile])), [profiles]);
-  const matches = useMemo(() => { const query = clientQuery.trim().toLocaleLowerCase("pt-BR"); const digits = clientQuery.replace(/\D/g, ""); if (!query) return []; return profiles.filter((profile) => profile.full_name.toLocaleLowerCase("pt-BR").includes(query) || (Boolean(digits) && profile.phone.replace(/\D/g, "").includes(digits))).slice(0, 8); }, [clientQuery, profiles]);
-  function selectClient(profile: ClientProfile) { setSelectedClient({id: profile.id, name: profile.full_name, phone: profile.phone, email: profile.email}); setClientQuery(profile.full_name); }
-  function clearSelectedClient() { setSelectedClient(null); setClientQuery(""); }
-  async function create() { if (!selectedClient?.id || !serviceId || !selectedDate) { setError("Selecione cliente, serviço e data."); return; } setSaving(true); setError(""); const {error: saveError} = await supabase.rpc("admin_create_waitlist_request", {p_client_id: selectedClient.id, p_service_id: Number(serviceId), p_selected_date: selectedDate}); if (saveError) setError(saveError.code === "23505" ? "Esta cliente já está na lista para esse serviço nesta semana." : saveError.code === "22023" ? saveError.message : "Não foi possível criar a solicitação."); else { setSelectedDate(""); await load(); } setSaving(false); }
-  async function cancel(id: string) { if (!window.confirm("Encerrar esta solicitação?")) return; const {error: cancelError} = await supabase.rpc("admin_cancel_waitlist_request", {p_request_id: id}); if (cancelError) setError("Não foi possível encerrar a solicitação."); else await load(); }
-  const today = formatDateForInput(new Date()); const days = Array.from({length: new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate()}, (_, i) => formatDateForInput(new Date(month.getFullYear(), month.getMonth(), i + 1)));
-  return (<div className="admin-waiting-list"><style>{`.shared-waitlist-client-search{position:relative;display:grid;gap:6px}.shared-waitlist-client-search label{color:#6d3445;font-weight:800}.shared-waitlist-client-search input{width:100%;box-sizing:border-box;border:1px solid #d8c7cc;border-radius:11px;padding:11px 12px;background:#fff;color:#312428;font:inherit}.shared-waitlist-client-suggestions{position:absolute;z-index:30;top:calc(100% + 27px);left:0;right:0;display:grid;gap:3px;padding:6px;border:1px solid #dbc5cc;border-radius:12px;background:#fff;box-shadow:0 12px 28px rgba(86,48,62,.16);pointer-events:auto}.shared-waitlist-client-suggestions button{display:grid;gap:2px;border:0;border-radius:8px;padding:9px 10px;background:#fff;color:#5d464d;font:inherit;text-align:left;cursor:pointer;touch-action:manipulation}.shared-waitlist-client-suggestions button:hover,.shared-waitlist-client-suggestions button:focus-visible{background:#f7e9ed;color:#6d3445}.shared-waitlist-client-suggestions small{color:#987a85}.shared-waitlist-selected-card{display:grid;gap:3px;position:relative;padding:12px 76px 12px 14px;border:1px solid #d7b3a9;border-radius:12px;background:#fff8f5}.shared-waitlist-selected-card span{color:#8f4e5b;font-size:.72rem;font-weight:900;letter-spacing:.04em}.shared-waitlist-selected-card strong{color:#4d363e}.shared-waitlist-selected-card small{color:#80666e}.shared-waitlist-selected-card button{position:absolute;right:12px;top:50%;transform:translateY(-50%);border:1px solid #c98f82;border-radius:9px;padding:7px 10px;background:var(--color-primary-action);color:#fff;font:inherit;font-weight:800;cursor:pointer}.shared-waitlist-submit{display:flex;align-items:center;justify-content:center;text-align:center;width:100%;margin-top:14px;justify-self:stretch;background:var(--color-primary-action) !important;background-image:none !important;color:#fff !important;border-color:var(--color-primary-action) !important}.shared-waitlist-submit:hover,.shared-waitlist-submit:focus-visible,.shared-waitlist-submit:disabled{background:var(--color-primary-action) !important;background-image:none !important;color:#fff !important;border-color:var(--color-primary-action) !important;opacity:.72;cursor:not-allowed}.shared-waitlist-request-card{display:grid;gap:6px;min-width:0;margin-top:8px;padding:14px;border:1px solid #ead9df;border-radius:12px;background:#fff;color:#6d5961;overflow-wrap:anywhere}.shared-waitlist-request-card__client{display:grid;gap:3px}.shared-waitlist-request-card__client strong{color:#5f3c47;font-size:1.05rem}.shared-waitlist-request-card__client span{color:#80666e}.shared-waitlist-request-card__service,.shared-waitlist-request-card__date,.shared-waitlist-request-card__week,.shared-waitlist-request-card__status{display:block;line-height:1.4}.shared-waitlist-request-card__service{color:#5f3c47;font-weight:700}.shared-waitlist-request-card__status{color:#80666e}.shared-waitlist-request-card__actions{display:flex;gap:10px;width:100%;margin-top:8px}.shared-waitlist-request-card__actions button{display:flex;align-items:center;justify-content:center;flex:1;min-width:0;min-height:44px;padding:12px 16px;border:1px solid var(--color-primary-action);border-radius:10px;background:var(--color-primary-action);color:#fff;font:inherit;font-weight:800;line-height:1.2;text-align:center;cursor:pointer;box-shadow:0 8px 22px rgba(83,48,58,.18);transition:transform .16s ease,box-shadow .16s ease}.shared-waitlist-request-card__actions button:hover,.shared-waitlist-request-card__actions button:focus-visible{transform:translateY(-1px);box-shadow:0 11px 26px rgba(83,48,58,.24);background:var(--color-primary-action-hover)}.shared-waitlist-request-card__actions button:focus-visible{outline:3px solid rgba(154,83,104,.24);outline-offset:3px}.shared-waitlist-request-card__actions .is-danger{background:var(--color-primary-action);color:#fff}@media (max-width:430px){.shared-waitlist-request-card__actions{flex-direction:column;gap:10px}.shared-waitlist-request-card__actions button{width:100%}}`}</style>
-    <h3>Nova solicitação compartilhada</h3>
-    <div className="admin-manual-form">
-      <div className="admin-waitlist-client-selection">
-        {!selectedClient ? <div className="admin-client-picker"><label htmlFor="shared-waitlist-client-input">Pesquisar cliente</label><input id="shared-waitlist-client-input" value={clientQuery} placeholder="Digite nome ou sobrenome" onChange={(event) => { setClientQuery(event.target.value); setSelectedClient(null); }} />{matches.length > 0 && <div className="admin-client-picker__results" role="listbox">{matches.map((profile) => <button type="button" role="option" key={profile.id} onPointerDown={(event) => { event.preventDefault(); selectClient(profile); }} onClick={() => selectClient(profile)}><span className="admin-client-picker__avatar">{profile.full_name.split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase()}</span><span><strong>{profile.full_name}</strong><small>{profile.phone}{profile.email ? ` • ${profile.email}` : ""}</small></span></button>)}</div>}</div> : <SelectedClientCard name={selectedClient.name} phone={selectedClient.phone} email={selectedClient.email} onChange={clearSelectedClient} />}
-      </div>
-      <ServicePicker label="Serviço" services={services} value={serviceId} onChange={setServiceId} />
+  const matches = useMemo(() => {
+    const query = clientQuery.trim().toLocaleLowerCase("pt-BR");
+    const digits = clientQuery.replace(/\D/g, "");
+    if (!query) return [];
+    return profiles.filter((profile) => profile.full_name.toLocaleLowerCase("pt-BR").includes(query) || (Boolean(digits) && profile.phone.replace(/\D/g, "").includes(digits))).slice(0, 8);
+  }, [clientQuery, profiles]);
+  const activeRequests = requests.filter((request) => request.status === "active");
+  const today = formatDateForInput(new Date());
+  const days = Array.from({length: new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate()}, (_, index) => formatDateForInput(new Date(month.getFullYear(), month.getMonth(), index + 1)));
+
+  function selectClient(profile: ClientProfile) {
+    setSelectedClient({id: profile.id, name: profile.full_name, phone: profile.phone, email: profile.email});
+    setClientQuery(profile.full_name);
+    setError("");
+  }
+
+  function clearForm() {
+    setSelectedClient(null);
+    setClientQuery("");
+    setServiceId("");
+    setSelectedDate("");
+    setError("");
+  }
+
+  async function create() {
+    if (!selectedClient?.id || !serviceId || !selectedDate) { setError("Selecione a cliente, o serviço e a data preferida."); return; }
+    setSaving(true);
+    setError("");
+    const {error: saveError} = await supabase.rpc("admin_create_waitlist_request", {p_client_id: selectedClient.id, p_service_id: Number(serviceId), p_selected_date: selectedDate});
+    if (saveError) setError(saveError.code === "23505" ? "Esta cliente já está na lista para esse serviço nesta semana." : saveError.code === "22023" ? saveError.message : "Não foi possível adicionar à lista de espera.");
+    else { clearForm(); setShowCreateForm(false); await load(); }
+    setSaving(false);
+  }
+
+  async function cancel(id: string) {
+    setBusyCancelId(id);
+    const {error: cancelError} = await supabase.rpc("admin_cancel_waitlist_request", {p_request_id: id});
+    if (cancelError) setError("Não foi possível remover a solicitação da lista.");
+    else { setPendingCancelId(null); await load(); }
+    setBusyCancelId(null);
+  }
+
+  async function openInvite(request: Request, profile: ClientProfile | undefined) {
+    if (!profile) return;
+    setActiveInviteId(request.id);
+    setInviteDate(request.selected_date);
+    const date = new Date(`${request.selected_date}T12:00:00`);
+    setInviteMonth(new Date(date.getFullYear(), date.getMonth(), 1));
+    setInviteTime("");
+    setError("");
+    setLoadingInviteTimes(true);
+    setInviteTimes(await onGetAvailableTimes(profile, request.service_name_snapshot, request.selected_date));
+    setLoadingInviteTimes(false);
+  }
+
+  async function changeInviteDate(request: Request, profile: ClientProfile | undefined, date: string) {
+    if (!profile) return;
+    setInviteDate(date);
+    setInviteTime("");
+    setLoadingInviteTimes(true);
+    setInviteTimes(await onGetAvailableTimes(profile, request.service_name_snapshot, date));
+    setLoadingInviteTimes(false);
+  }
+
+  async function confirmInvite(request: Request, profile: ClientProfile | undefined) {
+    if (!profile || !inviteDate || !inviteTime) return;
+    setBusyInviteId(request.id);
+    setError("");
+    const result = await onBook(profile, request.service_name_snapshot, inviteDate, inviteTime);
+    if (result) {
+      setError(result);
+      setBusyInviteId(null);
+      return;
+    }
+    const {error: cancelError} = await supabase.rpc("admin_cancel_waitlist_request", {p_request_id: request.id});
+    if (cancelError) setError("O agendamento foi criado, mas não foi possível retirar a solicitação da lista.");
+    else { setActiveInviteId(null); await load(); }
+    setBusyInviteId(null);
+  }
+
+  function formatRequestDate(date: string) {
+    return new Date(`${date}T12:00:00`).toLocaleDateString("pt-BR", {weekday: "long", day: "2-digit", month: "2-digit", year: "numeric"});
+  }
+
+  return <div className="admin-waiting-list admin-waiting-list--redesigned">
+      <div className="admin-waiting-list__toolbar">
+      <div><h3>Lista de espera</h3><p>Gerencie as preferências e agende clientes quando surgir um horário.</p></div>
+      <button type="button" className="admin-waiting-list__add-button" aria-expanded={showCreateForm} onClick={() => { setShowCreateForm((visible) => !visible); setError(""); }}>
+        {showCreateForm ? "× Fechar" : "+ Adicionar à lista"}
+      </button>
     </div>
-    <div className="admin-manual-month-calendar admin-month-calendar--same-size"><div className="admin-manual-month-calendar__header"><button type="button" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))}>‹</button><strong>{month.toLocaleDateString("pt-BR", {month: "long", year: "numeric"})}</strong><button type="button" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))}>›</button></div><div className="admin-manual-month-calendar__weekdays">{["DOM", "SEG", "TER", "QUA", "QUI", "SEX", "SÁB"].map((day) => <span key={day}>{day}</span>)}</div><div className="admin-manual-month-calendar__grid">{Array.from({length: month.getDay()}, (_, i) => <span className="is-empty" key={i}/>)}{days.map((date) => { const isClosed = isClientBookingDateBlocked(date); const disabled = date < today || isClosed; return <button type="button" key={date} disabled={disabled} className={[selectedDate === date ? "is-selected" : "", date < today ? "is-past" : "", isClosed ? "is-blocked" : ""].filter(Boolean).join(" ")} onClick={() => setSelectedDate(date)}>{new Date(`${date}T12:00:00`).getDate()}</button>; })}</div></div>
-    <button type="button" className="admin-dashboard-card shared-waitlist-submit" disabled={saving || !selectedClient?.id || !serviceId || !selectedDate} onClick={() => void create()}>{saving ? "Salvando..." : "Adicionar à lista compartilhada"}</button>{error && <p className="admin-manual-form__error">{error}</p>}
-    <h3>Solicitações compartilhadas</h3>
-    {requests.map((request) => { const profile = byId.get(request.client_id); return <article className="shared-waitlist-request-card" key={request.id}><div className="shared-waitlist-request-card__client"><strong>{profile?.full_name ?? "Cliente"}</strong><span>{profile?.phone ?? ""}</span></div><span className="shared-waitlist-request-card__service">Serviço: {request.service_name_snapshot}</span><span className="shared-waitlist-request-card__date">Data: {new Date(`${request.selected_date}T12:00:00`).toLocaleDateString("pt-BR")}</span><span className="shared-waitlist-request-card__week">Semana: {request.week_start ? new Date(`${request.week_start}T12:00:00`).toLocaleDateString("pt-BR") : "—"} a {request.week_end ? new Date(`${request.week_end}T12:00:00`).toLocaleDateString("pt-BR") : "—"}</span><span className="shared-waitlist-request-card__status">{request.status === "active" ? "Na lista de espera" : request.status === "cancelled" ? "Cancelada" : request.status}</span>{request.status === "active" && <div className="shared-waitlist-request-card__actions"><button type="button" onClick={() => profile && onBook(profile, request.service_name_snapshot, request.selected_date)}>Agendar</button><button type="button" className="is-danger" onClick={() => void cancel(request.id)}>Encerrar</button></div>}</article>; })}
-  </div>);
+
+    {showCreateForm && <section className="admin-waiting-list__form-card" aria-label="Adicionar cliente à lista de espera">
+      <div className="admin-waiting-list__form-heading"><h4>Adicionar à lista de espera</h4><p>Escolha a cliente, o serviço e a data de preferência.</p></div>
+      <div className="admin-waiting-list__form-grid">
+        <div className="admin-waiting-list__client-field">
+          {!selectedClient ? <div className="admin-client-picker"><label htmlFor="shared-waitlist-client-input">Cliente</label><input id="shared-waitlist-client-input" value={clientQuery} placeholder="Buscar nome ou telefone" onChange={(event) => { setClientQuery(event.target.value); setSelectedClient(null); }} />{matches.length > 0 && <div className="admin-client-picker__results" role="listbox">{matches.map((profile) => <button type="button" role="option" key={profile.id} onPointerDown={(event) => {event.preventDefault(); selectClient(profile);}} onClick={() => selectClient(profile)}><span className="admin-client-picker__avatar">{profile.full_name.split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase()}</span><span><strong>{profile.full_name}</strong><small>{profile.phone}{profile.email ? ` • ${profile.email}` : ""}</small></span></button>)}</div>}</div> : <SelectedClientCard name={selectedClient.name} phone={selectedClient.phone} email={selectedClient.email} onChange={() => {setSelectedClient(null); setClientQuery("");}} />}
+        </div>
+        <div className="admin-waiting-list__service-field"><ServicePicker variant="minimal" label="Serviço desejado" services={services} value={serviceId} onChange={setServiceId} /></div>
+      </div>
+      <div className="admin-waiting-list__calendar-card">
+        <div className="admin-waiting-list__calendar-heading"><strong>Data preferida</strong><span>{selectedDate ? formatRequestDate(selectedDate) : "Selecione um dia"}</span></div>
+        <div className="admin-manual-month-calendar admin-month-calendar--same-size"><div className="admin-manual-month-calendar__header"><button type="button" aria-label="Mês anterior" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))}>‹</button><strong>{month.toLocaleDateString("pt-BR", {month: "long", year: "numeric"})}</strong><button type="button" aria-label="Próximo mês" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))}>›</button></div><div className="admin-manual-month-calendar__weekdays">{["DOM", "SEG", "TER", "QUA", "QUI", "SEX", "SÁB"].map((day) => <span key={day}>{day}</span>)}</div><div className="admin-manual-month-calendar__grid">{Array.from({length: month.getDay()}, (_, index) => <span className="is-empty" key={`empty-${index}`} />)}{days.map((date) => { const isClosed = isClientBookingDateBlocked(date); const isPast = date < today; const isSelected = selectedDate === date; return <button type="button" key={date} disabled={isPast || isClosed} aria-pressed={isSelected} className={[isSelected ? "is-selected" : "", isPast ? "is-past" : "", isClosed ? "is-blocked" : ""].filter(Boolean).join(" ")} onClick={() => {setSelectedDate(date); setError("");}}>{new Date(`${date}T12:00:00`).getDate()}</button>; })}</div></div>
+      </div>
+      {error && <p className="admin-waiting-list__error" role="alert">{error}</p>}
+      <div className="admin-waiting-list__form-actions"><button type="button" disabled={saving} onClick={() => {clearForm(); setShowCreateForm(false);}}>Cancelar</button><button type="button" disabled={saving || !selectedClient || !serviceId || !selectedDate} onClick={() => void create()}>{saving ? "Salvando..." : "Adicionar à lista"}</button></div>
+    </section>}
+
+    <section className="admin-waiting-list__requests">
+      <div className="admin-waiting-list__requests-header"><h4>Solicitações</h4><span>{activeRequests.length} aguardando</span></div>
+      {error && !showCreateForm && <p className="admin-waiting-list__error" role="alert">{error}</p>}
+      {activeRequests.length === 0 ? <p className="admin-waiting-list__empty">Nenhuma cliente aguardando no momento.</p> : <div className="admin-waiting-list__entries">
+        {activeRequests.map((request) => {
+          const profile = byId.get(request.client_id);
+          return <article className="admin-waiting-list__request" key={request.id}>
+            <div className="admin-waiting-list__request-heading"><h5>{profile?.full_name ?? "Cliente"}</h5><span className="admin-waiting-list__status">Aguardando</span></div>
+            <strong className="admin-waiting-list__service">{request.service_name_snapshot}</strong>
+            <div className="admin-waiting-list__preferences"><span>{formatRequestDate(request.selected_date)}</span></div>
+            {activeInviteId === request.id && profile && <div className="admin-waiting-list__invite-flow">
+              <div className="admin-waiting-list__calendar-heading"><strong>Escolha o dia</strong><span>{inviteDate ? formatRequestDate(inviteDate) : "Selecione uma data"}</span></div>
+              <div className="admin-manual-month-calendar admin-month-calendar--same-size"><div className="admin-manual-month-calendar__header"><button type="button" aria-label="Mês anterior" onClick={() => setInviteMonth((value) => new Date(value.getFullYear(), value.getMonth() - 1, 1))}>‹</button><strong>{inviteMonth.toLocaleDateString("pt-BR", {month: "long", year: "numeric"})}</strong><button type="button" aria-label="Próximo mês" onClick={() => setInviteMonth((value) => new Date(value.getFullYear(), value.getMonth() + 1, 1))}>›</button></div><div className="admin-manual-month-calendar__weekdays">{["DOM", "SEG", "TER", "QUA", "QUI", "SEX", "SÁB"].map((day) => <span key={day}>{day}</span>)}</div><div className="admin-manual-month-calendar__grid">{Array.from({length: inviteMonth.getDay()}, (_, index) => <span className="is-empty" key={`invite-empty-${index}`} />)}{Array.from({length: new Date(inviteMonth.getFullYear(), inviteMonth.getMonth() + 1, 0).getDate()}, (_, index) => { const date = formatDateForInput(new Date(inviteMonth.getFullYear(), inviteMonth.getMonth(), index + 1)); const isPast = date < today; const isClosed = isClientBookingDateBlocked(date); const isSelected = inviteDate === date; return <button type="button" key={date} disabled={isPast || isClosed} aria-pressed={isSelected} className={[isSelected ? "is-selected" : "", isPast ? "is-past" : "", isClosed ? "is-blocked" : ""].filter(Boolean).join(" ")} onClick={() => void changeInviteDate(request, profile, date)}>{index + 1}</button>; })}</div></div>
+              <div className="admin-waiting-list__invite-times"><strong>Horários disponíveis</strong>{loadingInviteTimes ? <span>Buscando horários...</span> : inviteTimes.length ? inviteTimes.map((time) => <button type="button" key={time} className={inviteTime === time ? "is-selected" : ""} onClick={() => setInviteTime(time)}>{time}</button>) : <span>Não há horários disponíveis nessa data.</span>}</div>
+              <div className="admin-waiting-list__invite-actions"><button type="button" disabled={busyInviteId === request.id} onClick={() => setActiveInviteId(null)}>Cancelar</button><button type="button" disabled={busyInviteId === request.id || !inviteTime || !inviteDate} onClick={() => void confirmInvite(request, profile)}>{busyInviteId === request.id ? "Agendando..." : "Confirmar agendamento"}</button></div>
+            </div>}
+            {pendingCancelId === request.id ? <div className="admin-waiting-list__confirm"><p>Remover esta solicitação da lista de espera?</p><div><button type="button" disabled={busyCancelId === request.id} onClick={() => setPendingCancelId(null)}>Cancelar</button><button type="button" disabled={busyCancelId === request.id} onClick={() => void cancel(request.id)}>{busyCancelId === request.id ? "Removendo..." : "Confirmar remoção"}</button></div></div> : <div className="admin-waiting-list__request-actions"><button type="button" disabled={busyInviteId === request.id} onClick={() => activeInviteId === request.id ? setActiveInviteId(null) : void openInvite(request, profile)}>{activeInviteId === request.id ? "Fechar agendamento" : "Agendar"}</button><button type="button" onClick={() => setPendingCancelId(request.id)}>Remover</button></div>}
+          </article>;
+        })}
+      </div>}
+    </section>
+  </div>;
 }
