@@ -139,30 +139,32 @@ test("sem perfil autenticado, a Central não mantém notificações anteriores",
 
 test("classificação temporal preserva limites, status, deduplicação e ordenação", () => {
     const sourceFile = parse(app, "App.tsx");
+    // A confirmação aparece das 6h do dia anterior até a hora do atendimento.
+    const clock = new Date(2099, 0, 1, 6, 0).getTime();
+    const dateTime = (appointment) => new Date(`${appointment.appointment_date}T${appointment.start_time}`);
     const dueTypesDeclaration = findNode(sourceFile, (node) => ts.isVariableDeclaration(node)
         && ts.isIdentifier(node.name) && node.name.text === "getDueNotificationTypes");
-    const getDueNotificationTypes = compileExpression(dueTypesDeclaration.initializer, ["useCallback", "notificationClock", "getAppointmentDateTime"], [(callback) => callback, 0, (appointment) => new Date(appointment.at)]);
+    const getDueNotificationTypes = compileExpression(dueTypesDeclaration.initializer, ["useCallback", "notificationClock", "getAppointmentDateTime"], [(callback) => callback, clock, dateTime]);
     const getNotificationKey = (appointmentId, type) => `${appointmentId}:${type}`;
     const memoDeclaration = findNode(sourceFile, (node) => ts.isVariableDeclaration(node)
         && ts.isIdentifier(node.name) && node.name.text === "pendingWhatsAppNotifications");
     assert.ok(ts.isCallExpression(memoDeclaration.initializer));
     const getPending = compileExpression(memoDeclaration.initializer.arguments[0], ["appointments", "getDueNotificationTypes", "getNotificationKey", "getAppointmentDateTime"], [
         [
-            {id: "later", status: "confirmed", at: 10 * 60 * 60 * 1000, confirmation_sent_at: null},
-            {id: "earlier", status: "pending", at: 3 * 60 * 60 * 1000, confirmation_sent_at: null},
-            {id: "boundary-low", status: "pending", at: 2 * 60 * 60 * 1000, confirmation_sent_at: null},
-            {id: "boundary-high", status: "pending", at: 40 * 60 * 60 * 1000, confirmation_sent_at: null},
-            {id: "sent", status: "confirmed", at: 4 * 60 * 60 * 1000, confirmation_sent_at: "2026-10-10T00:00:00Z"},
-            {id: "cancelled", status: "cancelled", at: 4 * 60 * 60 * 1000, confirmation_sent_at: null},
+            {id: "later", status: "confirmed", appointment_date: "2099-01-02", start_time: "19:00:00", confirmation_sent_at: null},
+            {id: "earlier", status: "pending", appointment_date: "2099-01-01", start_time: "09:00:00", confirmation_sent_at: null},
+            {id: "already-started", status: "pending", appointment_date: "2099-01-01", start_time: "06:00:00", confirmation_sent_at: null},
+            {id: "two-days-ahead", status: "pending", appointment_date: "2099-01-03", start_time: "07:00:00", confirmation_sent_at: null},
+            {id: "sent", status: "confirmed", appointment_date: "2099-01-01", start_time: "10:00:00", confirmation_sent_at: "2098-12-31T10:00:00Z"},
+            {id: "cancelled", status: "cancelled", appointment_date: "2099-01-01", start_time: "10:00:00", confirmation_sent_at: null},
         ],
         getDueNotificationTypes,
         getNotificationKey,
-        (appointment) => new Date(appointment.at),
+        dateTime,
     ]);
 
     assert.deepEqual(getPending().map(({appointment, key}) => [appointment.id, key]), [
         ["earlier", "earlier:attendance-confirmation"],
         ["later", "later:attendance-confirmation"],
-        ["boundary-high", "boundary-high:attendance-confirmation"],
     ]);
 });

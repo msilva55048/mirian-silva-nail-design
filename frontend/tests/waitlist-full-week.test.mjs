@@ -17,11 +17,11 @@ test("cliente e Admin aceitam todos os dias futuros da semana", () => {
   assert.match(client, /isBlocked = isClientBookingDateBlocked\(date\)/);
   assert.match(admin, /isClosed = isClientBookingDateBlocked\(date\)/);
   assert.match(client, /getWaitlistWeek/);
-  assert.match(admin, /Semana:/);
+  assert.match(admin, /disabled=\{isPast \|\| isClosed\}/);
 });
 
 test("busca Admin não abre lista completa e limita sugestões", () => {
-  assert.match(admin, /Digite nome ou sobrenome/);
+  assert.match(admin, /if \(!query\) return \[\];/);
   assert.match(admin, /slice\(0, 8\)/);
   assert.match(admin, /setSelectedClient\(null\)/);
 });
