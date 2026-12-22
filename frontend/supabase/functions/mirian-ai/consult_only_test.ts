@@ -23,5 +23,6 @@ Deno.test("consulta não é confundida com alteração", () => {
     "agenda de hoje", "minha agenda de amanhã", "quem vem na sexta", "e amanhã?", "próxima cliente",
     "quantos agendamentos confirmados eu tenho", "quanto vou receber hoje", "qual o telefone da Marcela",
     "lista de espera", "horários livres na quinta",
+    "confirmados de amanhã", "bloqueios desta semana", "cancelamentos do mês", "agenda da Maria",
   ]) expect(asksForWrite(text), false, text);
 });
