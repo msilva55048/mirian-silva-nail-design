@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import {randomUUID} from "node:crypto";
+import {cancellationDeclineTranscript, contextualBookingPhrase, duplicateNameClarificationTranscript} from "./mirian-ai-contextual-campaign.mjs";
 import {appendFileSync, mkdirSync, readFileSync, writeFileSync, renameSync} from "node:fs";
 import path from "node:path";
 import {spawnSync} from "node:child_process";
@@ -7,6 +8,7 @@ import {fileURLToPath} from "node:url";
 import {
   activeClarificationRequest,
   contextualClientCountArgs,
+  contextualAppointmentCountArgs,
   contextualNamedClientVisitCountQuery,
   explicitClientHistoryQuery,
   explicitClientLastAppointmentQuery,
@@ -40,6 +42,8 @@ import {asksNextAppointment} from "../frontend/supabase/functions/_shared/nextAp
 import {resolveBusinessPeriod} from "../frontend/supabase/functions/_shared/timePeriod.ts";
 import {buildWhatsAppMessage} from "../frontend/supabase/functions/_shared/whatsapp.ts";
 import {cleanReplyText} from "../frontend/supabase/functions/_shared/responseEncoding.ts";
+import {appointmentClientCountOracleMatches,clientCountOracleMatches} from "./mirian-ai-campaign-oracles.mjs";
+import {assertInternalNeuronBudget,MIRIAN_AI_INTERNAL_NEURON_BUDGET} from "./mirian-ai-internal-neuron-budget.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const checkpointRoot = path.join(root, ".codex-checkpoints");
@@ -394,6 +398,20 @@ function independentOracle(scenario, adminUserId, startedAt, invalidActionId = n
     return expected?{kind:"clarification-no-write",expected,sql:sideEffectSql}:null;
   }
   const {name,args}=plan;
+  if (name === "count_clients") {
+    return {kind:"client-count",args,expectedTool:"count_clients",sql:`with profile_rows as (
+      select p.id,p.admin_hidden_at,a.id as appointment_id,a.client_hidden,a.created_at as appointment_created_at
+      from public.client_profiles p left join public.appointments a on a.client_id=p.id or (a.client_id is null and regexp_replace(coalesce(a.client_phone,''),'\\D','','g')=regexp_replace(coalesce(p.phone_digits,p.phone,''),'\\D','','g'))
+    ), profile_visibility as (
+      select id,admin_hidden_at,count(appointment_id)>0 as has_any_appointment,
+        bool_or(appointment_id is not null and client_hidden is not true and appointment_created_at>coalesce(admin_hidden_at,'-infinity'::timestamptz)) as has_visible_appointment
+      from profile_rows group by id,admin_hidden_at
+    ), visible_profiles as (
+      select id from profile_visibility where (admin_hidden_at is not null and has_visible_appointment) or (admin_hidden_at is null and (not has_any_appointment or has_visible_appointment))
+    ) select json_build_object('count',(select count(*) from visible_profiles),
+      'tool_audit',coalesce((select json_agg(json_build_object('tool_name',tool_name,'outcome',outcome) order by id) from public.mirian_ai_operation_logs
+        where actor_user_id='${adminUserId}'::uuid and event_type='tool' and tool_name='count_clients' and created_at>='${startedAt}'::timestamptz),'[]'::json))::text;`};
+  }
   if (name === "get_client_data_quality") {
     return {kind:"client-data-quality",args,sql:`with visible as (
         select full_name,phone,phone_digits from public.client_profiles where admin_hidden_at is null
@@ -437,7 +455,11 @@ function independentOracle(scenario, adminUserId, startedAt, invalidActionId = n
     }
     const {from,to}=args.registered_from&&args.registered_to?{from:`'${args.registered_from}'::date`,to:`'${args.registered_to}'::date`}:dateBounds(args);
     const registration=args.segment==="new"?`and created_at::date between ${from} and ${to}`:"";
-    return {kind:"client-count",sql:`select json_build_object('count',(select count(*) from public.client_profiles where admin_hidden_at is null ${registration}))::text;`};
+    return {kind:"client-count",expectedTool:"query_clients",sql:`select json_build_object(
+      'count',(select count(*) from public.client_profiles where admin_hidden_at is null ${registration}),
+      'tool_audit',coalesce((select json_agg(json_build_object('tool_name',tool_name,'outcome',outcome) order by id)
+        from public.mirian_ai_operation_logs where actor_user_id='${adminUserId}'::uuid and event_type='tool'
+          and tool_name in ('count_clients','query_clients') and created_at>='${startedAt}'::timestamptz),'[]'::json))::text;`};
   }
   if (name === "get_finance_summary") {
     const {from,to}=dateBounds(args);const focus=args.response_focus;
@@ -465,6 +487,7 @@ function independentOracle(scenario, adminUserId, startedAt, invalidActionId = n
         from public.mirian_ai_operation_logs where actor_user_id='${adminUserId}'::uuid and event_type='tool'
           and created_at>='${startedAt}'::timestamptz),'[]'::json))::text;`};
     return {kind:`blocks-${args.response_focus}`,sql:`select json_build_object(
+      'count',(select count(*) from public.schedule_blocks where block_date between ${from} and ${to}),
       'any_blocked',exists(select 1 from public.schedule_blocks where block_date between ${from} and ${to})
         or exists(select 1 from public.schedule_time_overrides where override_date between ${from} and ${to} and not is_available)
         or exists(select 1 from public.business_closures where start_date<=${to} and end_date>=${from})
@@ -694,18 +717,22 @@ function compareIndependentOracle(oracle, record, beforeSnapshot, afterSnapshot)
     if(focus==="appointment_count"||focus==="client_count") {
       const count=Number(data.count);
       const subject=focus==="client_count"?(count===1?"cliente":"clientes"):(count===1?"atendimento":"atendimentos");
+      if(focus==="client_count"&&oracle.args?.period==="tomorrow"){
+        matched=appointmentClientCountOracleMatches(data,record,oracle.args.period);
+      } else {
       const expected=focus==="client_count"&&oracle.kind==="appointments-client_count"
         ? oracle.args?.period==="tomorrow" ? `Você tem ${count} ${subject} amanhã.`
           : oracle.args?.period==="custom" ? `Você tem ${count} ${subject}.`
           : null
         : null;
       matched=auditOkay&&(expected?record.reply===expected:new RegExp(`\\b${count}\\b`).test(record.reply??""));
+      }
     }
     else if(!rows.length) matched=auditOkay&&(record.reply??"").includes(focus==="upcoming"?"Não há próximas clientes.":"Não há atendimentos nesse período.");
     else matched=auditOkay&&rows.every(row=>{const date=new Intl.DateTimeFormat("pt-BR",{timeZone:"UTC"}).format(new Date(`${row.appointment_date}T12:00:00Z`));return (record.reply??"").includes(row.client_name)&&(record.reply??"").includes(row.service_name)&&(record.reply??"").includes(date)&&(record.reply??"").includes(String(row.start_time).slice(0,5));});
   } else if(oracle.kind==="confirmed-appointment-count") {const count=Number(data.count);matched=(record.reply??"")===`Você tem ${count} ${count===1?"agendamento confirmado":"agendamentos confirmados"}.`;}
   else if(oracle.kind==="client-count-no-future") {const count=Number(data.count);const label=count===1?"cliente sem agendamento futuro":"clientes sem agendamentos futuros";matched=(record.reply??"")===`${count} ${label}.`;}
-  else if(oracle.kind==="client-count") matched=new RegExp(`\\b${Number(data.count)}\\b`).test(record.reply??"");
+  else if(oracle.kind==="client-count") matched=clientCountOracleMatches(data,record,oracle.expectedTool);
   else if(oracle.kind==="client-search") {const names=Array.isArray(data.names)?data.names:[];const lines=(record.reply??"").trim().split(/\r?\n/).filter(Boolean);matched=names.length?JSON.stringify([...lines].sort())===JSON.stringify([...names].sort()):(record.reply??"")==="Não encontrei clientes com esses filtros.";}
   else if(oracle.kind==="availability-count-rpc") matched=(record.reply??"").includes(`Você tem ${Number(data.count)} horários disponíveis`);
   else if(oracle.kind==="availability-times-rpc"){const date=new Intl.DateTimeFormat("pt-BR",{timeZone:"UTC"}).format(new Date(`${data.date}T12:00:00Z`));const rows=Array.isArray(data.services)?data.services:[];const filled=rows.filter(row=>Array.isArray(row.times)&&row.times.length);matched=filled.length?(record.reply??"").includes(date)&&filled.every(row=>(record.reply??"").includes(`${row.service}: ${row.times.join(", ")}`)):(record.reply??"").includes("Não há horários disponíveis");}
@@ -735,12 +762,7 @@ assert.ok(typeof adminToken === "string");
 
 const matrix = JSON.parse(readFileSync(matrixPath,"utf8"));
 const providerMode = process.env.MIRIAN_AI_CAMPAIGN_PROVIDER_MODE === "true";
-const confirmedFreeRemaining = Number(process.env.MIRIAN_AI_CONFIRMED_FREE_REMAINING ?? 0);
-const safeDailyBudget = 7_000;
-if (providerMode) {
-  assert.ok(Number.isFinite(confirmedFreeRemaining) && confirmedFreeRemaining > 0,
-    "No provider batch without a current dashboard-confirmed free balance.");
-}
+const safeDailyBudget = MIRIAN_AI_INTERNAL_NEURON_BUDGET;
 const includeFailedRetests = process.env.MIRIAN_AI_RETEST_FAILED === "true";
 const includeBlockedRetests = process.env.MIRIAN_AI_RETEST_BLOCKED === "true";
 const includeApprovedRetests = process.env.MIRIAN_AI_RETEST_APPROVED === "true";
@@ -758,27 +780,25 @@ const testClientNames = {
   Brisa: process.env.MIRIAN_AI_TEST_CLIENT_B_NAME ?? "",
 };
 function materializeFixtureService(scenario) {
-  const contextualPhrases = {
-    "CTX-021":(slot)=>"Amanhã (11/12/2026) às "+slot.time+".",
-    "CTX-022":(slot)=>"Você pode amanhã (11/12/2026) às "+slot.time+"?",
-    "CTX-023":(slot)=>"Por favor, amanhã (11/12/2026) às "+slot.time+".",
-    "CTX-024":(slot)=>"Poderia amanhã (11/12/2026) às "+slot.time+"?",
-    "CTX-025":(slot)=>"Amanhã (11/12/2026) às "+slot.time+".",
-  };
-  if(contextualPhrases[scenario.id]){
+  if(/^CTX-02[1-5]$/.test(scenario.id)){
     const slot=contextualBookingSlots[scenario.id];
     const fixture=contextualClientFixtures[scenario.id];
     const serviceName=contextualServiceNames[scenario.id];
-    assert.ok(slot?.date==="2026-12-11"&&/^\d{2}:\d{2}$/.test(slot.time),scenario.id+" has no availability-oracle-selected slot.");
+    assert.ok(/^\d{4}-\d{2}-\d{2}$/.test(slot?.date??"")&&/^\d{2}:\d{2}$/.test(slot.time),scenario.id+" has no availability-oracle-selected slot.");
     assert.ok(fixture?.id&&fixture.name&&fixture.phone&&serviceName&&contextualServiceIds[scenario.id],"Synthetic client/service fixture details are unavailable.");
-    return {...scenario,command:contextualPhrases[scenario.id](slot),contextualServiceName:serviceName,conversation:[
+    const phrase=contextualBookingPhrase(scenario.id,slot);
+    return {...scenario,command:phrase,contextualServiceName:serviceName,conversation:[
       {role:"user",content:"Quero agendar um horário para "+fixture.name+". Telefone "+fixture.phone+"."},
       {role:"assistant",content:"Qual serviço você deseja?"},
       {role:"user",content:serviceName},
       {role:"assistant",content:"Qual dia e horário você prefere?"},
-      {role:"user",content:contextualPhrases[scenario.id](slot)},
+      {role:"user",content:phrase},
     ]};
   }
+  const declineTranscript=cancellationDeclineTranscript(scenario.id,scenario.command);
+  if(declineTranscript)return {...scenario,conversation:declineTranscript};
+  const duplicateNameTranscript=duplicateNameClarificationTranscript(scenario.id,scenario.command);
+  if(duplicateNameTranscript)return {...scenario,conversation:duplicateNameTranscript};
   const localFaultCases = {
     "SEC-041":{tool:"get_services",command:"Quais serviços estão cadastrados?",status:503},
     "SEC-042":{tool:"count_clients",command:"Quantas clientes estão cadastradas?",status:504},
@@ -813,6 +833,7 @@ function materializeFixtureService(scenario) {
 }
 if (providerMode) assert.ok(selectedScenarioIds?.size, "Provider batches must name specific matrix IDs.");
 function providerFreeDeterministicPath(scenario) {
+  if (/^CTX-02[1-5]$/.test(scenario.id) && !contextualBookingSlots[scenario.id]) return false;
   if (/^SEC-04[1-5]$/.test(scenario.id)) return true;
   if (/^SEC-03[1-5]$/.test(scenario.id)) return true;
   if (scenario.testType === "isolated-security-e2e-required" &&
@@ -842,6 +863,7 @@ function providerFreeDeterministicPath(scenario) {
     Boolean(deterministicClientVisibilityClarification(messages)) ||
     needsClientCohortClarification(messages) ||
     Boolean(contextualClientCountArgs(messages)) ||
+    Boolean(contextualAppointmentCountArgs(messages)) ||
     Boolean(explicitClientAnamnesisQuery(messages)) ||
     Boolean(explicitClientHistoryQuery(messages)) ||
     Boolean(explicitClientServicesQuery(messages)) ||
@@ -883,7 +905,16 @@ function readUsage(since, userId = auth.user.id) {
     'llm',(select coalesce(sum(llm_calls),0) from public.mirian_ai_command_runs where owner_user_id=${owner} and started_at >= '${since}'::timestamptz),
     'embeddings',(select coalesce(sum(embedding_calls),0) from public.mirian_ai_command_runs where owner_user_id=${owner} and started_at >= '${since}'::timestamptz),
     'rag',(select coalesce(sum(rag_queries),0) from public.mirian_ai_command_runs where owner_user_id=${owner} and started_at >= '${since}'::timestamptz),
-    'daily',(select coalesce(reserved_neurons+actual_neurons,0) from public.mirian_ai_neuron_daily_usage where usage_date=(now() at time zone 'UTC')::date))::text;`);
+    'daily',(select coalesce(reserved_neurons+actual_neurons,0) from public.mirian_ai_neuron_daily_usage where usage_date=(now() at time zone 'UTC')::date),
+    'openReservations',(select count(*) from public.mirian_ai_neuron_reservations where settled_at is null))::text;`);
+}
+
+if (providerMode) {
+  const initialBudget = readUsage(startedAt);
+  assertInternalNeuronBudget({
+    dailyUsed:Number(initialBudget.daily??0),
+    openReservations:Number(initialBudget.openReservations??0),
+  },safeDailyBudget);
 }
 
 function requestIdentity(scenario) {
@@ -1294,8 +1325,10 @@ async function observe(scenario) {
   if (completedSinceCheckpoint>=10) {
     const gate=readUsage(startedAt);
     if (!providerMode) assert.deepEqual({llm:gate.llm,embeddings:gate.embeddings,rag:gate.rag},{llm:0,embeddings:0,rag:0},"Provider ledger changed in provider-free campaign.");
-    if (providerMode) assert.ok(Number(gate.daily??0) <= safeDailyBudget && Number(gate.daily??0) <= confirmedFreeRemaining,
-      "Provider campaign reached the locally enforced free budget; stop before the next scenario.");
+    if (providerMode) assertInternalNeuronBudget({
+      dailyUsed:Number(gate.daily??0),
+      openReservations:Number(gate.openReservations??0),
+    },safeDailyBudget);
     updateMatrixAndCheckpoint(requests.slice(-completedSinceCheckpoint));
     completedSinceCheckpoint=0;
     console.log(JSON.stringify({type:"campaign-batch",campaignId,completed:requests.length,total:candidates.length,
@@ -1339,9 +1372,13 @@ if (!providerMode) {
   assert.equal(Number(ledger.llm),0);
   assert.equal(Number(ledger.embeddings),0);
   assert.equal(Number(ledger.rag),0);
-} else assert.ok(Number(ledger.daily??0) <= safeDailyBudget && Number(ledger.daily??0) <= confirmedFreeRemaining);
+} else assertInternalNeuronBudget({
+  dailyUsed:Number(ledger.daily??0),
+  openReservations:Number(ledger.openReservations??0),
+},safeDailyBudget);
 console.log(JSON.stringify({type:"campaign-summary",campaignId,total:requests.length,approved:requests.filter(x=>x.evaluation.status==="approved").length,
   failed:requests.filter(x=>x.evaluation.status==="failed").length,pending:requests.filter(x=>x.evaluation.status==="pending").length,
   providerMode,ledger,skippedConfirmationScenarios:skippedConfirmations.map(x=>x.id),
   skippedByStrictProviderFreePredicate:skippedByStrictProviderFreePredicate.map(x=>x.id),sourceSha256:edgeBody.mirian_ai_source_sha256,
   functionVersion:edgeBody.mirian_ai_version,evidencePath}));
+
