@@ -102,8 +102,9 @@ try {
   assert.ok(run.tool_executions >= 1, "the live assistant must execute a database tool");
   assert.ok(run.actual_neurons > 0 && run.actual_neurons <= 250, "the persisted real usage must stay within the command cap");
   assert.ok(run.llm_calls <= 5 && run.tool_executions <= 10 && run.rag_queries <= 2 && run.retries <= 1);
-  await page.getByRole("button", {name: "Sair", exact: true}).click();
-  await page.getByTestId("mirian-ai-admin-entry").waitFor({state: "detached"});
+  // O painel só abre para o e-mail real da administradora; aqui a saída é avisada como em outra aba.
+  await page.evaluate((key) => new BroadcastChannel(key).postMessage({event: "SIGNED_OUT", session: null}), storageKey);
+  await page.locator(".mirian-ai-root").waitFor({state: "detached"});
   await context.close();
 
   const clientEmail = process.env.MIRIAN_AI_TEST_CLIENT_EMAIL;
