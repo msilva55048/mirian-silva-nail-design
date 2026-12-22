@@ -6941,6 +6941,56 @@ body,
   box-shadow: none !important;
 }
 
+.admin-page .admin-clients--redesigned .admin-client-card__actions .admin-client-card__whatsapp-reactivation {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 62px;
+  padding: 9px;
+  border: 1px solid #e8e2e1 !important;
+  border-radius: 10px !important;
+  background: #fff !important;
+  color: #514b4d !important;
+  text-align: left;
+  text-decoration: none;
+  box-shadow: none !important;
+}
+
+.admin-page .admin-clients--redesigned .admin-client-card__actions .admin-client-card__whatsapp-reactivation:hover,
+.admin-page .admin-clients--redesigned .admin-client-card__actions .admin-client-card__whatsapp-reactivation:focus-visible {
+  border-color: #d9d0d1 !important;
+  background: #f7f5f4 !important;
+  color: #514b4d !important;
+}
+
+.admin-clients--redesigned .admin-client-card__compact-whatsapp {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 31px;
+  margin-top: 5px;
+  padding: 6px 12px;
+  border: 1px solid #e8e2e1 !important;
+  border-radius: 9px;
+  background: #f8f1f3 !important;
+  background-image: none !important;
+  color: #805663 !important;
+  font-size: .74rem;
+  font-weight: 700;
+  line-height: 1.1;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.admin-clients--redesigned .admin-client-card__compact-whatsapp:hover,
+.admin-clients--redesigned .admin-client-card__compact-whatsapp:focus-visible {
+  border-color: #d9d0d1 !important;
+  background: #f1e9eb !important;
+  background-image: none !important;
+  color: #704d59 !important;
+}
+
 .admin-page .admin-clients--redesigned .admin-client-card.is-expanded .admin-client-card__actions button:hover,
 .admin-page .admin-clients--redesigned .admin-client-card.is-expanded .admin-client-card__actions button:focus-visible {
   border-color: #d9d0d1 !important;
@@ -7555,7 +7605,10 @@ body,
   width: 100%;
   min-height: 100%;
   margin: 0;
+  background-color: #fff;
 }
+
+body { color-scheme: light; }
 
 @media (max-width: 700px) {
   body {
@@ -8490,3 +8543,11 @@ body,
     .admin-page .admin-service-entry__fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .admin-page .admin-service-entry__fields > label:first-child { grid-column: 1 / -1; }
 }
+.admin-page .admin-manual-month-calendar__grid button.is-past:not(:disabled),
+.admin-page .admin-manual-week-day.is-past:not(:disabled) { opacity: 1; color: #8f5e69; border-color: #ead8dc; background: #fcf5f6; cursor: pointer; }
+.admin-page .admin-manual-month-calendar__grid button.is-past:not(:disabled).is-selected,
+.admin-page .admin-manual-week-day.is-past:not(:disabled).is-selected { color: #fff; border-color: #b87d87; background: #b87d87; }
+.admin-page .admin-manual-month-calendar__grid button.is-past:not(:disabled),
+.admin-page .admin-manual-week-day.is-past:not(:disabled) { opacity: 1; color: #8f5e69; border-color: #ead8dc; background: #fcf5f6; cursor: pointer; }
+.admin-page .admin-manual-month-calendar__grid button.is-past:not(:disabled).is-selected,
+.admin-page .admin-manual-week-day.is-past:not(:disabled).is-selected { color: #fff; border-color: #b87d87; background: #b87d87; }

@@ -608,6 +608,7 @@ type PublicClientAppointment = {
     status: "pending" | "confirmed" | "completed" | "cancelled" | "no-show";
     created_at: string;
     confirmation_sent_at?: string | null;
+    completion_recorded_without_time?: boolean;
 };
 
 type ReferralSummary = {
@@ -1961,7 +1962,8 @@ function PublicSite() {
         return Array.isArray(data) ? (data[0] ?? null) : data;
     }
     async function loadClientAppointments(profileId: string, isCurrent = () => true) {
-        const {data, error} = await supabase.rpc("get_my_client_appointments_v2");
+        let {data, error} = await supabase.rpc("get_my_client_appointments_v3");
+        if (error && ["PGRST202", "42883"].includes(error.code ?? "")) ({data, error} = await supabase.rpc("get_my_client_appointments_v2"));
         if (!isCurrent()) return;
 
         if (error) {
@@ -2955,6 +2957,7 @@ function PublicSite() {
     }
 
     function getClientAppointmentDisplayStatus(appointment: PublicClientAppointment) {
+        if (appointment.completion_recorded_without_time) return {label: "Antecipada", className: "completed"};
         if (appointment.status === "cancelled") return {label: "Cancelado", className: "cancelled"};
         if (appointment.status === "completed") return {label: "Realizado", className: "completed"};
         if (appointment.confirmation_sent_at) return {label: "Confirmado", className: "confirmed"};
@@ -5008,8 +5011,7 @@ function PublicSite() {
                                                         <strong>{appointment.service_name}</strong>
                                                         <span>
                                                             {formatClientAppointmentDate(appointment.appointment_date)}
-                                                            {" às "}
-                                                            {String(appointment.start_time).slice(0, 5)}
+                                                            {!appointment.completion_recorded_without_time && <> às {String(appointment.start_time).slice(0, 5)}</>}
                                                         </span>
                                                         {referralSummary?.discounted_appointment_id === appointment.id && (
                                                             <span className="client-account__appointment-discount">
@@ -5273,6 +5275,9 @@ type AdminAppointment = {
     is_paid?: boolean | null;
     client_hidden: boolean;
     confirmation_sent_at?: string | null;
+    anticipated_from_date?: string | null;
+    anticipated_from_time?: string | null;
+    completion_recorded_without_time?: boolean;
     status: "pending" | "confirmed" | "completed" | "cancelled" | "no-show";
     created_at: string;
 };
@@ -7413,6 +7418,36 @@ function normalizePhoneForWhatsApp(phone: string) {
     }
 
     return `55${digits}`;
+}
+
+function getClientReactivationWhatsAppUrl(client: AdminClient, today: Date) {
+    if (client.nextAppointment) return null;
+
+    const firstName = client.name.trim().split(/\s+/)[0];
+    let message: string | null = null;
+
+    if (client.lastAppointment) {
+        const [year, month, day] = client.lastAppointment.appointment_date.split("-").map(Number);
+        const lastDate = new Date(year, month - 1, day);
+        const todayDate = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+        const elapsedDays = Math.floor((todayDate.getTime() - lastDate.getTime()) / 86_400_000);
+        if (Number.isFinite(elapsedDays) && elapsedDays > 30) {
+            const formattedDate = lastDate.toLocaleDateString("pt-BR", {day: "numeric", month: "long"});
+            const elapsed = `${elapsedDays} dias`;
+            message = `Oi, ${firstName}! Tudo bem? Estou sentindo sua falta e com saudade de te atender 😊\n\nSeu último agendamento de manutenção foi no dia ${formattedDate}. Já faz ${elapsed} desde então! Vamos realizar um novo agendamento para mantermos suas unhas lindas e impecáveis?\n\nVai ser um prazer te atender novamente! Você pode escolher o melhor dia e horário pelo nosso site: https://agendamentosmiriansilva.com.br/`;
+        }
+    } else {
+        const cancelledFirstAppointment = client.appointments.find((appointment) => appointment.status === "cancelled");
+        if (cancelledFirstAppointment) {
+            message = `Oi, ${firstName}! Tudo bem? 😊\n\nVi que seu primeiro agendamento de manutenção acabou sendo cancelado e não chegamos a nos conhecer. Quando for um bom momento para você, vou adorar te receber e cuidar das suas unhas.\n\nVocê pode escolher o melhor dia e horário pelo nosso site: https://agendamentosmiriansilva.com.br/`;
+        } else if (client.appointments.length === 0) {
+            message = `Oi, ${firstName}! Tudo bem? 😊\n\nVi que você se cadastrou no site, mas ainda não fez seu primeiro agendamento de manutenção. Quando quiser, será um prazer te receber e cuidar das suas unhas.\n\nVocê pode escolher o melhor dia e horário pelo nosso site: https://agendamentosmiriansilva.com.br/`;
+        }
+    }
+
+    if (!message) return null;
+    const phone = normalizePhoneForWhatsApp(client.phone);
+    return phone.length >= 12 ? `https://wa.me/${phone}?text=${encodeURIComponent(message)}` : null;
 }
 
 function addDaysToInputDate(date: string, amount: number) {
@@ -10770,10 +10805,15 @@ function AdminPanel() {
                 {data: clientProfileData, error: clientProfileLoadError},
                 {data: timeOverrideData, error: timeOverrideLoadError},
             ] = await Promise.all([
-                supabase.from("appointments")
-                    .select("id, client_id, client_name, client_phone, client_email, musical_taste, service_name, appointment_date, start_time, duration_minutes, price_cents, original_price_cents, referral_discount_percent, referral_reward_id, is_referred_first_appointment, is_paid, client_hidden, status, confirmation_sent_at, created_at")
-                    .order("appointment_date", {ascending: true})
-                    .order("start_time", {ascending: true}),
+                (async () => {
+                    const withAnticipation = await supabase.from("appointments")
+                        .select("id, client_id, client_name, client_phone, client_email, musical_taste, service_name, appointment_date, start_time, duration_minutes, price_cents, original_price_cents, referral_discount_percent, referral_reward_id, is_referred_first_appointment, is_paid, client_hidden, status, confirmation_sent_at, anticipated_from_date, anticipated_from_time, completion_recorded_without_time, created_at")
+                        .order("appointment_date", {ascending: true}).order("start_time", {ascending: true});
+                    if (!withAnticipation.error || !["42703", "PGRST204"].includes(withAnticipation.error.code ?? "")) return withAnticipation;
+                    return supabase.from("appointments")
+                        .select("id, client_id, client_name, client_phone, client_email, musical_taste, service_name, appointment_date, start_time, duration_minutes, price_cents, original_price_cents, referral_discount_percent, referral_reward_id, is_referred_first_appointment, is_paid, client_hidden, status, confirmation_sent_at, created_at")
+                        .order("appointment_date", {ascending: true}).order("start_time", {ascending: true});
+                })(),
                 supabase.rpc("admin_list_schedule_blocks", {p_block_date: null}),
                 supabase.from("services")
                     .select("id, name, description, duration_minutes, price_cents, display_order, is_active")
@@ -11236,8 +11276,8 @@ function AdminPanel() {
 
     function selectEditAppointmentDate(date: string) {
         const today = formatDateForInput(new Date());
-
-        if (date < today) return;
+        const canAnticipate = Boolean(selectedAdminAppointment && ["pending", "confirmed"].includes(selectedAdminAppointment.status) && getAppointmentDateTime(selectedAdminAppointment).getTime() > Date.now());
+        if (date < today && !canAnticipate) return;
 
         setEditAppointmentDate(date);
         setEditWeekReferenceDate(date);
@@ -11251,7 +11291,7 @@ function AdminPanel() {
         const nextReference = addDaysToInputDate(currentWeek[0], amount * 7);
         const nextWeek = getManualWeekDates(nextReference);
         const today = formatDateForInput(new Date());
-        const firstSelectable = nextWeek.find((date) => date >= today);
+        const firstSelectable = selectedAdminAppointment && ["pending", "confirmed"].includes(selectedAdminAppointment.status) && getAppointmentDateTime(selectedAdminAppointment).getTime() > Date.now() ? nextWeek[0] : nextWeek.find((date) => date >= today);
 
         setEditWeekReferenceDate(nextReference);
         setEditAppointmentTime("");
@@ -11303,6 +11343,7 @@ function AdminPanel() {
                 is_active: true,
             } satisfies AdminServiceSetting
             : undefined);
+    const editCanAnticipatePastDate = Boolean(selectedAdminAppointment && ["pending", "confirmed"].includes(selectedAdminAppointment.status) && getAppointmentDateTime(selectedAdminAppointment).getTime() > Date.now());
 
     const editAppointmentAvailableTimes = useMemo(() => {
         if (
@@ -11381,8 +11422,30 @@ function AdminPanel() {
             return;
         }
 
-        if (!editAppointmentDate || !editAppointmentTime) {
+        const isAnticipatedCompletion = Boolean(editAppointmentDate && editAppointmentDate < formatDateForInput(new Date()));
+        if (!editAppointmentDate || (!isAnticipatedCompletion && !editAppointmentTime)) {
             setAppointmentEditError("Escolha a nova data e o horário.");
+            return;
+        }
+        if (isAnticipatedCompletion) {
+            if (!["pending", "confirmed"].includes(selectedAdminAppointment.status) || getAppointmentDateTime(selectedAdminAppointment).getTime() <= Date.now()) {
+                setAppointmentEditError("Somente um agendamento ativo futuro pode ser antecipado.");
+                return;
+            }
+            setIsSavingAppointment(true);
+            try {
+                const {data, error} = await supabase.rpc("admin_anticipate_appointment", {p_appointment_id: selectedAdminAppointment.id, p_expected_client_id: selectedAdminAppointment.client_id, p_expected_status: selectedAdminAppointment.status, p_expected_date: selectedAdminAppointment.appointment_date, p_expected_time: selectedAdminAppointment.start_time, p_completed_date: editAppointmentDate});
+                if (error) throw error;
+                const updated = (Array.isArray(data) ? data[0] : data) as AdminAppointment | null;
+                if (!updated?.id) throw new Error("O banco não retornou o atendimento atualizado.");
+                const anticipated = {...updated, completion_recorded_without_time: true, anticipated_from_date: selectedAdminAppointment.appointment_date, anticipated_from_time: selectedAdminAppointment.start_time};
+                setAppointments((current) => current.map((item) => item.id === anticipated.id ? anticipated : item));
+                setSelectedAdminAppointment(null);
+                setAgendaDate(editAppointmentDate);
+                setAppointmentEditError("");
+            } catch (error) {
+                setAppointmentEditError(error instanceof Error ? error.message : "Não foi possível registrar a manutenção antecipada.");
+            } finally { setIsSavingAppointment(false); }
             return;
         }
         if (editAppointmentName.trim().length < 3 || editAppointmentPhone.replace(/\D/g, "").length < 10) {
@@ -13312,6 +13375,7 @@ function AdminPanel() {
     }
 
     function getAdminAppointmentDisplayStatusLabel(appointment: AdminAppointment) {
+        if (appointment.completion_recorded_without_time) return "Antecipada";
         if (appointment.status === "cancelled") return "Cancelado";
         if (appointment.status === "completed") return "Realizado";
         if (appointment.status === "no-show") return "Não compareceu";
@@ -14251,7 +14315,9 @@ function AdminPanel() {
                                                 </strong>
 
                                                 <span className="admin-edit-date-time__time">
-                                                    {editAppointmentTime
+                                                    {editAppointmentDate < formatDateForInput(new Date())
+                                                        ? "Manutenção antecipada · sem horário"
+                                                        : editAppointmentTime
                                                         ? editAppointmentTime
                                                         : "Escolha o horário"}
                                                 </span>
@@ -14333,7 +14399,7 @@ function AdminPanel() {
                                                                         <button
                                                                             key={date}
                                                                             type="button"
-                                                                            disabled={isPast}
+                                                                            disabled={isPast && !editCanAnticipatePastDate}
                                                                             className={`admin-manual-week-day${
                                                                                 editAppointmentDate ===
                                                                                 date
@@ -14395,7 +14461,7 @@ function AdminPanel() {
                                                                         <button
                                                                             key={date}
                                                                             type="button"
-                                                                            disabled={isPast}
+                                                                            disabled={isPast && !editCanAnticipatePastDate}
                                                                             className={`admin-manual-week-day${
                                                                                 editAppointmentDate ===
                                                                                 date
@@ -14526,7 +14592,7 @@ function AdminPanel() {
                                                                             <button
                                                                                 type="button"
                                                                                 key={date}
-                                                                                disabled={isPast}
+                                                                                disabled={isPast && !editCanAnticipatePastDate}
                                                                                 className={`${
                                                                                     editAppointmentDate ===
                                                                                     date
@@ -14555,9 +14621,9 @@ function AdminPanel() {
                                                     )}
                                                 </div>
 
-                                                <div className="admin-edit-date-time__times">
+                                                <div className={`admin-edit-date-time__times${editAppointmentDate < formatDateForInput(new Date()) ? " is-anticipated" : ""}`}>
                                                     <div className="admin-edit-date-time__times-heading">
-                                                        <strong>Horários disponíveis</strong>
+                                                        <strong>{editAppointmentDate < formatDateForInput(new Date()) ? "Manutenção antecipada" : "Horários disponíveis"}</strong>
                                                         <span>
                                                             {editSelectedService
                                                                 ? `${editSelectedService.duration_minutes} min`
@@ -14565,7 +14631,7 @@ function AdminPanel() {
                                                         </span>
                                                     </div>
 
-                                                    <div className="admin-manual-times">
+                                                    {editAppointmentDate < formatDateForInput(new Date()) ? <div className="admin-manual-times__empty">Para registrar manutenção antecipada, não é necessário escolher horário.</div> : <div className="admin-manual-times">
                                                         {editAppointmentAvailableTimes.map(
                                                             (time) => (
                                                                 <button
@@ -14590,9 +14656,9 @@ function AdminPanel() {
                                                                 </button>
                                                             ),
                                                         )}
-                                                    </div>
+                                                    </div>}
 
-                                                    {!editAppointmentAvailableTimes.length && (
+                                                    {editAppointmentDate >= formatDateForInput(new Date()) && !editAppointmentAvailableTimes.length && (
                                                         <div className="admin-manual-times__empty">
                                                             Nenhum horário disponível
                                                             para este serviço neste dia.
@@ -14604,7 +14670,7 @@ function AdminPanel() {
                                     </div>
                                     {appointmentEditError && <p className="admin-reschedule__message admin-edit-form__full">{appointmentEditError}</p>}
                                     <div className="admin-edit-actions">
-                                        <button className="save" type="button" disabled={isSavingAppointment} onClick={() => void saveAppointmentChanges()}>{isSavingAppointment ? "Salvando..." : "Salvar alterações"}</button>
+                                        <button className="save" type="button" disabled={isSavingAppointment} onClick={() => void saveAppointmentChanges()}>{isSavingAppointment ? "Salvando..." : editAppointmentDate < formatDateForInput(new Date()) ? "Confirmar manutenção antecipada" : "Salvar alterações"}</button>
                                         <button className="cancel" type="button" onClick={() => void cancelAppointment(selectedAdminAppointment)}>Cancelar agendamento</button>
                                         {(selectedAdminAppointment.status === "confirmed" ||
                                             selectedAdminAppointment.status === "pending") && (
@@ -14643,7 +14709,7 @@ function AdminPanel() {
         return (
             <article className={`admin-agenda-client-row${isExpanded ? " is-expanded" : ""}`} key={appointment.id}>
                 <div className="admin-agenda-client-row__main">
-                    <time>{String(appointment.start_time).slice(0, 5)}</time>
+                    <time>{appointment.completion_recorded_without_time ? "—" : String(appointment.start_time).slice(0, 5)}</time>
                     {profile
                         ? <ProfilePhoto profileId={profile.id} name={appointment.client_name} path={profile.profile_photo_path} size={38} />
                         : <ProfilePhoto profileId="unavailable" name={appointment.client_name} size={38} />}
@@ -14728,7 +14794,7 @@ function AdminPanel() {
                         {appointmentProfile ? <ProfilePhoto profileId={appointmentProfile.id} name={appointment.client_name} path={appointmentProfile.profile_photo_path} size={38} /> : <ProfilePhoto profileId="unavailable" name={appointment.client_name} size={38} />}
                         <div>
                         <span className="admin-booking-card__time">
-                            {String(appointment.start_time).slice(0, 5)}
+                            {appointment.completion_recorded_without_time ? "Sem horário" : String(appointment.start_time).slice(0, 5)}
                         </span>
                         <h3>{appointment.client_name}</h3>
                         </div>
@@ -15458,6 +15524,7 @@ function AdminPanel() {
                         <div className="admin-clients__table-head"><span>Cliente</span><span>Telefone</span></div>
                         <div className="admin-clients__grid">
                             {filteredClients.map((client) => {
+                                const reactivationWhatsAppUrl = getClientReactivationWhatsAppUrl(client, adminNow);
                                 const realized = client.appointments.filter(
                                     (item) =>
                                         item.status !== "cancelled" &&
@@ -15511,6 +15578,14 @@ function AdminPanel() {
                                                 <ProfilePhoto profileId={adminClientProfiles.find((item) => normalizeClientPhone(item.phone ?? "") === normalizeClientPhone(client.phone))?.id ?? "unavailable"} name={client.name} path={adminClientProfiles.find((item) => normalizeClientPhone(item.phone ?? "") === normalizeClientPhone(client.phone))?.profile_photo_path} size={42} />
                                                 <div className="admin-client-card__compact-main">
                                                     <h3>{client.name}</h3>
+                                                    {reactivationWhatsAppUrl && <a
+                                                        className="admin-client-card__compact-whatsapp"
+                                                        href={reactivationWhatsAppUrl}
+                                                        target="_blank"
+                                                        rel="noopener noreferrer"
+                                                        aria-label={`Abrir WhatsApp de ${client.name} com mensagem de manutenção`}
+                                                        onClick={(event) => event.stopPropagation()}
+                                                    >WhatsApp</a>}
                                                 </div>
                                                 <span className="admin-client-card__compact-phone">{client.phone || "Telefone não informado"}</span>
                                             </div>
