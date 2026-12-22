@@ -93,6 +93,7 @@ import { safeFailureDiagnostic } from "../_shared/safeDiagnostics.ts";
 import { nextAppointmentClarification } from "../_shared/appointmentClarification.ts";
 import { formatConciseVerifiedReadReply, formatNextAppointment } from "../_shared/responseFormatter.ts";
 import { asksNextAppointment, queryNextAppointment } from "../_shared/nextAppointment.ts";
+import { dropUngroundedAppointmentFilters } from "../_shared/groundedFilters.ts";
 import { aiJsonResponse, readUtf8Json, UTF8_JSON } from "../_shared/responseEncoding.ts";
 import {
   digestMirianAiSourceRows,
@@ -6155,6 +6156,11 @@ async function handleChat(
       const args = safeObject(privacy.resolve(parsedArgs));
       if (name === "get_available_times") {
         args.__request_text = requestMessage;
+      }
+      if (name === "list_appointments") {
+        const dropped = dropUngroundedAppointmentFilters(args, rawMessages);
+        // Registra só os nomes dos campos; nunca o conteúdo.
+        if (dropped.length) console.warn("MIRIAN_AI_UNGROUNDED_FILTER_DROPPED " + JSON.stringify({ dropped }));
       }
       if (
         requestPeriod &&
