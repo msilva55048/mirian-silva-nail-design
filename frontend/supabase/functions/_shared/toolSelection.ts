@@ -1,3 +1,4 @@
+import { everydayAdminReadPlan } from "./everydayQuestions.ts";
 import { hasNamedCalendarMonth, inferBusinessPeriod, inferNamedCalendarMonth, resolveBusinessPeriod } from "./timePeriod.ts";
 
 const NORMALIZE = (value: string) =>
@@ -459,7 +460,11 @@ export function deterministicAdminReadPlan(
   if (contextualWaitlist) return contextualWaitlist;
   const contextualFinance = contextualFinancePeriodPlan(messages);
   if (contextualFinance) return contextualFinance;
+  const everyday = everydayAdminReadPlan(last.content, now);
+  if (everyday) return everyday;
   const text = NORMALIZE(last.content);
+  // As regras abaixo só conhecem "amanhã" e responderiam o dia errado.
+  if (/\bdepois de amanha\b/.test(text)) return null;
   if (!isExplicitMutationRequest(last.content) &&
     /\b(?:proxim\w*|seguinte)\s+(?:agendament\w*|atendiment\w*)\b/.test(text)) {
     const match = last.content.match(/\b(?:pr[oó]xim\w*|seguinte)\s+(?:agendament\w*|atendiment\w*)\s+(?:da\s+cliente\s+|de\s+)([\p{L}\p{N}][\p{L}\p{N}'’-]*(?:\s+[\p{L}\p{N}][\p{L}\p{N}'’-]*){0,3})\s*[?.!]*$/iu);
@@ -613,6 +618,8 @@ export function deterministicAdminReadPlan(
     const date = `${explicitDate[3]}-${explicitDate[2].padStart(2, "0")}-${explicitDate[1].padStart(2, "0")}`;
     return {name: "list_appointments", args: {response_focus: "list", period: "custom", date_from: date, date_to: date}};
   }
+  // "Vou receber" é previsão; aqui só se responde sobre o que já foi realizado.
+  if (/\b(?:vou|vamos|devo|irei)\s+(?:ainda\s+)?receber\b/.test(text)) return null;
   if (/\b(faturamento|receb\w*)\b/.test(text) && period) {
     const response_focus = /\bpendente\w*\b/.test(text) ? "pending_completed"
       : /\bprev(is|is[aã]o|isto)\w*\b/.test(text) ? "scheduled_forecast"

@@ -1704,11 +1704,12 @@ function dueMessageTypes(appointment: MessageAppointment, now = new Date()) {
     }-03:00`,
   );
   if (Number.isNaN(at.getTime())) return [] as string[];
-  const deltaMinutes = (at.getTime() - now.getTime()) / 60_000;
-  // Mirror the current admin panel: one manual confirmation between 2 and 40 hours before.
+  // Mesma regra do painel: a partir das 6h do dia anterior até a hora do atendimento.
+  const availableFrom = new Date(`${appointment.appointment_date}T06:00:00-03:00`).getTime() -
+    24 * 60 * 60 * 1000;
   if (
-    !appointment.confirmation_sent_at && deltaMinutes > 120 &&
-    deltaMinutes <= 2_400
+    !appointment.confirmation_sent_at && now.getTime() >= availableFrom &&
+    now.getTime() < at.getTime()
   ) return ["attendance-confirmation"];
   return [];
 }
@@ -2432,6 +2433,8 @@ async function runReadTool(
         query = query.or(`client_name.ilike.%${safe}%,client_phone.ilike.%${safe}%`);
       }
       if (status) query = query.eq("status", status);
+      // Na agenda, cancelada e falta não são atendimentos; só aparecem se pedidas.
+      else if (focus === "list") query = query.not("status", "in", "(cancelled,no-show)");
       if (service) query = query.ilike("service_name", `%${service.replace(/[%_]/g, " ")}%`);
     const { data, error, count } = await query;
     if (error) throw error;
@@ -2931,7 +2934,7 @@ async function runReadTool(
     }).format(now);
     const lastDueDate = new Intl.DateTimeFormat("sv-SE", {
       timeZone: "America/Sao_Paulo",
-    }).format(new Date(now.getTime() + 40 * 60 * 60 * 1000));
+    }).format(new Date(now.getTime() + 24 * 60 * 60 * 1000));
     const fields = args.response_focus === "list"
       ? "id,client_name,service_name,appointment_date,start_time,status,confirmation_sent_at,reminder_2h_sent_at"
       : "id,appointment_date,start_time,status,confirmation_sent_at,reminder_2h_sent_at";

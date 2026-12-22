@@ -266,7 +266,11 @@ export function formatConciseVerifiedReadReply(
           String(row.start_time ?? "").slice(0, 5)
         }`;
       }).filter(Boolean);
-      return lines.join("\n") || "Não há atendimentos nesse período.";
+      const summary = data.summary as Record<string, unknown> | undefined;
+      const notice = summary?.truncated === true
+        ? `\nMostrando só os ${lines.length} primeiros; peça um período menor para ver todos.`
+        : "";
+      return lines.length ? `${lines.join("\n")}${notice}` : "Não há atendimentos nesse período.";
     }
   }
 

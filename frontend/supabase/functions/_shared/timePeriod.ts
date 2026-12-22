@@ -38,6 +38,8 @@ function normalizeText(value: string) {
 
 export function inferBusinessPeriod(message: string): BusinessPeriod | null {
   const value = normalizeText(message);
+  // Não existe período pronto para "depois de amanhã"; nunca tratar como amanhã.
+  if (/\bdepois de amanh\w*/.test(value)) return null;
   if (/\b(amanh\w*|dia seguinte)\b/.test(value)) return "tomorrow";
   if (/\b(ontem|dia anterior)\b/.test(value)) return "yesterday";
   if (/\b(hoje|hj|neste dia)\b/.test(value)) return "today";

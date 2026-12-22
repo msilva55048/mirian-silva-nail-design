@@ -15,6 +15,10 @@ export function asksNextAppointment(message: string) {
     .toLocaleLowerCase("pt-BR").trim()
     .replace(/^(?:voce pode me dizer|me informe|quero saber|poderia me dizer|poderia me informar)\s+/, "")
     .replace(/\s+/g, " ");
+  const everyday = text.replace(/^(?:e|oi|me (?:diz|diga|fala|fale))\s+/, "");
+  if (/^(?:(?:quando|que horas?|qual(?: e)?(?: o)? horario)(?: que)?(?: e| vem| sera| vai ser)? (?:d?[ao] )?(?:minha |meu )?proxim[ao] (?:cliente|atendimento|agendamento)(?: vem| chega)?|quem(?: que)?(?: e| vem| vai vir| sera)?(?: a)? proxima|qual(?: e)? a proxima)[?!.]*$/.test(everyday)) {
+    return true;
+  }
   return /^(?:(?:qual|quem)(?: que)?(?: é| e| será| sera)?\s+)?(?:[ao] )?(?:minha |meu )?pr[oó]xim[ao] (?:cliente|atendimento|agendamento)(?:,? por favor)?[?!.]*$/
     .test(text);
 }
