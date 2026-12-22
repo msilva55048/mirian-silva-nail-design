@@ -97,7 +97,8 @@ try {
   const run = rows[0];
   assert.equal(run.is_admin, true, "the authenticated fixture must be authorized as admin");
   assert.equal(run.status, "completed");
-  assert.ok(run.llm_calls >= 2, "a tool choice and final answer must use the live model");
+  // O modelo escolhe a consulta; o texto final vem do formatador, com os dados do banco.
+  assert.ok(run.llm_calls >= 1, "the live model must choose the database tool");
   assert.ok(run.tool_executions >= 1, "the live assistant must execute a database tool");
   assert.ok(run.actual_neurons > 0 && run.actual_neurons <= 250, "the persisted real usage must stay within the command cap");
   assert.ok(run.llm_calls <= 5 && run.tool_executions <= 10 && run.rag_queries <= 2 && run.retries <= 1);
