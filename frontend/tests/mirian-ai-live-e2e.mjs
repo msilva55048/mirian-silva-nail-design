@@ -12,12 +12,13 @@ const loginResponse = await fetch(`${apiUrl}/auth/v1/token?grant_type=password`,
 if (!loginResponse.ok) throw new Error(`Fictitious admin authentication failed (${loginResponse.status}); response withheld.`);
 const session = await loginResponse.json();
 if (!session.access_token || !session.user?.id) throw new Error("Local Auth returned no admin session.");
-const buildSupabaseUrl = process.env.VITE_SUPABASE_URL ?? "";
+// O app de teste é compilado com a API local; a sessão precisa usar a mesma origem.
+const buildSupabaseUrl = apiUrl;
 const storageClient = createClient(buildSupabaseUrl, publishableKey, {auth: {persistSession: false, autoRefreshToken: false}});
 const storageKey = storageClient.auth.storageKey;
 const apiOrigin = new URL(apiUrl).origin;
 const buildSupabaseOrigin = new URL(buildSupabaseUrl).origin;
-if (buildSupabaseOrigin !== "https://homolog.invalid") throw new Error("The isolated app must use the reserved homologation origin.");
+if (buildSupabaseOrigin !== "http://127.0.0.1:54321") throw new Error("The isolated app must use the local disposable Supabase.");
 const appOrigin = "http://127.0.0.1:5173";
 const browser = await chromium.launch({headless: true, args: ["--no-sandbox", "--disable-dev-shm-usage"]});
 let commandId = null;
@@ -60,7 +61,7 @@ try {
   await page.goto(`${appOrigin}/admin`);
   await page.getByRole("button", {name: "Abrir Mirian AI"}).waitFor();
   await page.getByRole("button", {name: "Abrir Mirian AI"}).click();
-  await page.getByRole("textbox", {name: "Comando para Mirian AI"}).fill("Quais são os agendamentos de amanhã?");
+  await page.getByRole("textbox", {name: "Comando para Mirian AI"}).fill("Pode me contar quais agendamentos eu tenho amanhã, com o serviço e o horário de cada um?");
   await page.getByRole("button", {name: "Enviar"}).click();
   const answer = page.locator(".mirian-ai-message--assistant").last();
   const chatOutcome = await Promise.race([
