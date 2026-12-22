@@ -20,9 +20,11 @@ const requiredAi = [
   "20261211140645_mirian_ai_knowledge_freshness.sql",
   "20261212120000_mirian_ai_private_table_privilege_hardening.sql",
   "20261212130000_mirian_ai_service_only_budget_rpc.sql",
+  "20261222160000_mirian_ai_pending_action_lifecycle.sql",
+  "20261222170000_mirian_ai_admin_only.sql",
 ].sort();
 if (JSON.stringify(ai) !== JSON.stringify(requiredAi)) {
-  throw new Error(`Mirian AI migration set does not match the eight reviewed migrations: ${ai.length} found.`);
+  throw new Error(`Mirian AI migration set does not match the ten reviewed migrations: ${ai.length} found.`);
 }
 const requiredMain = [
   "20261203160000_reserve_dynamic_lunch_slot.sql",
