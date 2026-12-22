@@ -1,8 +1,9 @@
 import {useEffect, useState} from "react";
+import {createPortal} from "react-dom";
 import {supabase} from "../../lib/supabase";
 import "./ProfilePhoto.css";
 
-type Props = {profileId: string; name: string; path?: string | null; editable?: boolean; onSaved?: (path: string | null) => void; size?: number};
+type Props = {profileId: string; name: string; path?: string | null; editable?: boolean; viewable?: boolean; onSaved?: (path: string | null) => void; size?: number};
 
 function errorMessage(error: unknown): string {
     const detail = error as {message?: string; status?: number; statusCode?: string | number; code?: string};
@@ -44,7 +45,7 @@ async function prepareImage(file: File, cropX: number, cropY: number): Promise<B
     return new Promise((resolve, reject) => canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error("Não foi possível preparar esta imagem.")), "image/jpeg", 0.84));
 }
 
-export default function ProfilePhoto({profileId, name, path, editable = false, onSaved, size = 56}: Props) {
+export default function ProfilePhoto({profileId, name, path, editable = false, viewable = false, onSaved, size = 56}: Props) {
     const [photo, setPhoto] = useState<{path: string; url: string} | null>(null);
     const [preview, setPreview] = useState("");
     const [pendingFile, setPendingFile] = useState<File | null>(null);
@@ -52,6 +53,7 @@ export default function ProfilePhoto({profileId, name, path, editable = false, o
     const [cropY, setCropY] = useState(50);
     const [busy, setBusy] = useState(false);
     const [message, setMessage] = useState("");
+    const [showViewer, setShowViewer] = useState(false);
     useEffect(() => () => {if (preview) URL.revokeObjectURL(preview);}, [preview]);
     useEffect(() => {
         let alive = true;
@@ -62,6 +64,14 @@ export default function ProfilePhoto({profileId, name, path, editable = false, o
         }).catch((error: unknown) => {if (alive) setMessage(errorMessage(error));});
         return () => {alive = false;};
     }, [path]);
+    useEffect(() => {
+        if (!showViewer) return;
+        const previousOverflow = document.body.style.overflow;
+        const closeOnEscape = (event: KeyboardEvent) => { if (event.key === "Escape") setShowViewer(false); };
+        document.body.style.overflow = "hidden";
+        window.addEventListener("keydown", closeOnEscape);
+        return () => { document.body.style.overflow = previousOverflow; window.removeEventListener("keydown", closeOnEscape); };
+    }, [showViewer]);
     async function save(file?: File) {
         if (!file && !path) return;
         setBusy(true); setMessage("");
@@ -99,9 +109,11 @@ export default function ProfilePhoto({profileId, name, path, editable = false, o
         } catch (error) { setMessage(errorMessage(error)); }
         finally { setBusy(false); }
     }
+    const photoUrl = preview || (path && photo?.path === path ? photo.url : "");
     return <section className="profile-photo" style={{"--profile-photo-size": `${size}px`} as React.CSSProperties}>
-        {preview || (path && photo?.path === path && photo.url) ? <img src={preview || photo?.url || ""} alt={`Foto de ${name}`} style={preview ? {objectPosition: `${cropX}% ${cropY}%`} : undefined} /> : <span aria-hidden="true" />}
+        {photoUrl ? <img src={photoUrl} alt={`Foto de ${name}`} style={{...(preview ? {objectPosition: `${cropX}% ${cropY}%`} : {}), ...(viewable ? {cursor: "zoom-in"} : {})}} onClick={viewable ? (event) => {event.stopPropagation(); setShowViewer(true);} : undefined} onKeyDown={viewable ? (event) => {if (event.key === "Enter" || event.key === " ") {event.preventDefault(); event.stopPropagation(); setShowViewer(true);}} : undefined} role={viewable ? "button" : undefined} tabIndex={viewable ? 0 : undefined} aria-label={viewable ? `Ampliar foto de ${name}` : undefined} /> : <span aria-hidden="true" />}
         {editable && <section className="profile-photo__controls"><label>{pendingFile ? "Escolher outra" : path ? "Alterar foto" : "Adicionar foto"}<input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={(event) => {const file = event.target.files?.[0]; if (!file) return; setMessage(""); setCropX(50); setCropY(50); setPendingFile(file); setPreview(URL.createObjectURL(file)); event.currentTarget.value = "";}} /></label>{pendingFile && <><label className="profile-photo__crop">Horizontal<input aria-label="Ajustar enquadramento horizontal" type="range" min="0" max="100" value={cropX} onChange={(event) => setCropX(Number(event.target.value))} /></label><label className="profile-photo__crop">Vertical<input aria-label="Ajustar enquadramento vertical" type="range" min="0" max="100" value={cropY} onChange={(event) => setCropY(Number(event.target.value))} /></label><button type="button" disabled={busy} onClick={() => void save(pendingFile)}>{busy ? "Enviando…" : "Salvar foto"}</button><button type="button" disabled={busy} onClick={() => {setPendingFile(null); setPreview("");}}>Cancelar</button></>}{path && !pendingFile && <button type="button" disabled={busy} onClick={() => void save()}>{busy ? "Removendo…" : "Remover"}</button>}</section>}
         {message && <small role="status">{message}</small>}
+        {showViewer && photoUrl && createPortal(<div className="profile-photo-viewer" role="dialog" aria-modal="true" aria-label={`Foto de ${name}`} onClick={(event) => {if (event.target === event.currentTarget) setShowViewer(false);}}><button type="button" aria-label="Fechar foto" onClick={() => setShowViewer(false)}>×</button><img src={photoUrl} alt={`Foto de ${name}`} /></div>, document.body)}
     </section>;
 }

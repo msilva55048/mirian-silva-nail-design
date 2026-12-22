@@ -5,9 +5,9 @@ import {isClientBookingDateBlocked} from "./features/public/bookingDateRules";
 import {getAvailableClientStarts} from "./features/public/clientAvailability";
 import {SelectedClientCard} from "./features/admin/SelectedClientCard";
 import {useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type FormEvent, type MouseEvent} from "react";
+import {createPortal} from "react-dom";
 import {supabase} from "./lib/supabase";
 import {filterAdminClients, type ClientAppointmentFilter} from "./features/admin/clientFilters";
-import {isClientInactive} from "./features/admin/clientWithoutAppointment";
 import {SharedWaitlist} from "./features/admin/SharedWaitlist";
 import {ServicePicker} from "./features/shared/ServicePicker";
 import ProfilePhoto from "./features/shared/ProfilePhoto";
@@ -153,9 +153,9 @@ if (IS_PUBLIC_ROUTE && typeof document !== "undefined") {
                 }
 
                 .home > .hero {
-                    min-height: auto !important;
-                    height: auto !important;
-                    padding-bottom: 28px !important;
+                    min-height: 100dvh !important;
+                    height: 100dvh !important;
+                    padding-bottom: 0 !important;
                     margin-bottom: 0 !important;
                     box-sizing: border-box;
                 }
@@ -178,11 +178,36 @@ if (IS_PUBLIC_ROUTE && typeof document !== "undefined") {
                 }
 
                 body {
-                    padding-top: env(safe-area-inset-top, 0px);
-                    padding-right: env(safe-area-inset-right, 0px);
-                    padding-bottom: env(safe-area-inset-bottom, 0px);
-                    padding-left: env(safe-area-inset-left, 0px);
+                    padding: 0;
                     box-sizing: border-box;
+                    background: #ffffff;
+                }
+            }
+
+            @media (max-width: 700px) {
+                html,
+                body,
+                #root,
+                .home,
+                .admin-page,
+                .client-logged-page {
+                    width: 100%;
+                    min-height: 100dvh !important;
+                }
+
+                body { background: #ffffff; }
+
+                .home > .hero {
+                    min-height: 100dvh !important;
+                    height: 100dvh !important;
+                }
+
+                .client-logged-page {
+                    padding-bottom: 0 !important;
+                }
+
+                .client-logged-page .client-fixed-bottom-bar {
+                    display: none !important;
                 }
             }
         `;
@@ -474,11 +499,6 @@ function getConfiguredAdminStartMinutes(
     return [...new Set([...baseStarts, ...added])].filter((start) => !removed.has(start)).sort((a, b) => a - b);
 }
 
-function getConfiguredClientBlockEndMinutes(start: number, configuredStarts: number[]) {
-    // O último horário preserva o fallback de 30 minutos, sem criar fechamento.
-    return configuredStarts.find((candidate) => candidate > start) ?? start + 30;
-}
-
 function normalizeBrazilianPhoneDigits(value: string) {
     let digits = value.replace(/\D/g, "");
 
@@ -588,6 +608,7 @@ type PublicClientAppointment = {
     status: "pending" | "confirmed" | "completed" | "cancelled" | "no-show";
     created_at: string;
     confirmation_sent_at?: string | null;
+    completion_recorded_without_time?: boolean;
 };
 
 type ReferralSummary = {
@@ -1696,6 +1717,7 @@ function PublicSite() {
     const [showClientAuth, setShowClientAuth] = useState(false);
     const [showClientAccount, setShowClientAccount] = useState(false);
     const [clientAccountSection, setClientAccountSection] = useState<ClientAccountSection>("profile");
+    const [clientHomeActive, setClientHomeActive] = useState(true);
     const [showClientProfileEditor, setShowClientProfileEditor] = useState(false);
     const [profileEditName, setProfileEditName] = useState("");
     const [profileEditPhone, setProfileEditPhone] = useState("");
@@ -1703,6 +1725,11 @@ function PublicSite() {
     const [profileEditPassword, setProfileEditPassword] = useState("");
     const [profileEditPasswordConfirm, setProfileEditPasswordConfirm] = useState("");
     const [showProfileEditPassword, setShowProfileEditPassword] = useState(false);
+    const [showAdminLogin, setShowAdminLogin] = useState(false);
+    const [adminLoginEmail, setAdminLoginEmail] = useState("");
+    const [adminLoginPassword, setAdminLoginPassword] = useState("");
+    const [adminLoginError, setAdminLoginError] = useState("");
+    const [isSubmittingAdminLogin, setIsSubmittingAdminLogin] = useState(false);
     const [profileEditError, setProfileEditError] = useState("");
     const [profileEditSuccess, setProfileEditSuccess] = useState("");
     const [isSavingProfileEdit, setIsSavingProfileEdit] = useState(false);
@@ -1807,6 +1834,7 @@ function PublicSite() {
         if (notification.type.startsWith("appointment-")) setClientAccountSection("appointments");
         else if (notification.type.startsWith("referral-")) setClientAccountSection("referral");
         else if (notification.type === "waitlist-opportunity") setClientAccountSection("waitlist");
+        setClientHomeActive(false);
         setShowClientNotifications(false);
         setShowClientAccount(true);
     }
@@ -1934,7 +1962,8 @@ function PublicSite() {
         return Array.isArray(data) ? (data[0] ?? null) : data;
     }
     async function loadClientAppointments(profileId: string, isCurrent = () => true) {
-        const {data, error} = await supabase.rpc("get_my_client_appointments_v2");
+        let {data, error} = await supabase.rpc("get_my_client_appointments_v3");
+        if (error && ["PGRST202", "42883"].includes(error.code ?? "")) ({data, error} = await supabase.rpc("get_my_client_appointments_v2"));
         if (!isCurrent()) return;
 
         if (error) {
@@ -2291,6 +2320,38 @@ function PublicSite() {
         setShowAuthPassword(false);
         resetAuthMessages();
         setShowClientAuth(true);
+    }
+
+    function closeClientAccountModal() {
+        setShowClientAccount(false);
+        setClientHomeActive(true);
+    }
+
+    async function submitAdminLogin(event: React.FormEvent<HTMLFormElement>) {
+        event.preventDefault();
+        setAdminLoginError("");
+        setIsSubmittingAdminLogin(true);
+
+        const normalizedEmail = adminLoginEmail.trim().toLowerCase();
+        if (normalizedEmail !== MIRIAN_ADMIN_EMAIL) {
+            setAdminLoginError("Esta conta não possui acesso ao painel administrativo.");
+            setIsSubmittingAdminLogin(false);
+            return;
+        }
+
+        const {data, error} = await supabase.auth.signInWithPassword({
+            email: normalizedEmail,
+            password: adminLoginPassword,
+        });
+
+        if (error || data.user?.email?.trim().toLowerCase() !== MIRIAN_ADMIN_EMAIL) {
+            if (data.session) await supabase.auth.signOut({scope: "local"});
+            setAdminLoginError("E-mail ou senha incorretos.");
+            setIsSubmittingAdminLogin(false);
+            return;
+        }
+
+        window.location.assign("/admin");
     }
 
     function openPasswordRecoveryRequest() {
@@ -2895,8 +2956,8 @@ function PublicSite() {
         }, 0);
     }
 
-
     function getClientAppointmentDisplayStatus(appointment: PublicClientAppointment) {
+        if (appointment.completion_recorded_without_time) return {label: "Antecipada", className: "completed"};
         if (appointment.status === "cancelled") return {label: "Cancelado", className: "cancelled"};
         if (appointment.status === "completed") return {label: "Realizado", className: "completed"};
         if (appointment.confirmation_sent_at) return {label: "Confirmado", className: "confirmed"};
@@ -3002,7 +3063,6 @@ function PublicSite() {
 
         void loadPublicSettings();
     }, []);
-
 
     useEffect(() => {
         let hasLoadedPublicSchedule = false;
@@ -3610,7 +3670,6 @@ function PublicSite() {
                     throw insertError;
                 }
 
-
             }
 
             if (!editingClientAppointment) {
@@ -3655,7 +3714,7 @@ function PublicSite() {
     }
 
     return (
-        <main className="home">
+        <main className={`home${clientUserId && clientProfile ? " home--client-panel" : ""}`}>
             {shouldShowOpportunityModal && (
                 <div className="client-reminder-overlay" role="presentation">
                     <section className="client-reminder-modal waitlist-opportunity-modal" role="dialog" aria-modal="true" aria-labelledby="waitlist-opportunity-title">
@@ -3758,9 +3817,11 @@ function PublicSite() {
                     }
 
                     .home > .hero {
-                        min-height: auto !important;
-                        height: auto !important;
-                        padding-bottom: 28px !important;
+                        min-height: 100vh !important;
+                        min-height: 100svh !important;
+                        height: 100vh !important;
+                        height: 100svh !important;
+                        padding-bottom: 0 !important;
                         margin-bottom: 0 !important;
                         box-sizing: border-box;
                     }
@@ -3777,13 +3838,17 @@ function PublicSite() {
             `}</style>
 
             {clientUserId && clientProfile ? (
-                <div className="client-logged-page">
+                <div className={`client-logged-page${!clientHomeActive && clientAccountSection !== "profile" ? " client-logged-page--account-section" : ""}`}>
 
                     <style>{`
                 .client-logged-page {
                     min-height: 100vh;
                     background: #fff8fa;
                     padding: 24px 0 64px;
+                }
+                .client-logged-page--account-section {
+                    min-height: 0 !important;
+                    padding-bottom: 0 !important;
                 }
                 .client-logged-header {
                     width: min(1160px, calc(100% - 32px));
@@ -3989,22 +4054,37 @@ function PublicSite() {
                           </div>
                         </div>
                         <nav className="client-account-nav" aria-label="Área da cliente">
-                            {(["profile", "appointments", "referral", "waitlist"] as const).map((section) => (
+                            <button
+                                className={clientHomeActive ? "is-active" : ""}
+                                type="button"
+                                onClick={() => {
+                                    closeClientAccountModal();
+                                }}
+                            >
+                                <span aria-hidden="true">⌂</span>Início
+                            </button>
+                            {(["appointments", "profile", "waitlist", "referral"] as const).map((section) => (
                                 <button
                                     key={section}
-                                    className={clientAccountSection === section ? "is-active" : ""}
+                                    className={!clientHomeActive && clientAccountSection === section ? "is-active" : ""}
                                     type="button"
                                     onClick={() => {
+                                        setClientHomeActive(false);
                                         if (section === "appointments") {
                                             openClientAppointments();
                                             return;
                                         }
                                         setClientAccountSection(section);
+                                        if (section === "profile") {
+                                            setShowClientAccount(false);
+                                            return;
+                                        }
                                         setShowClientAccount(true);
                                         if (section === "referral") void loadReferralSummary();
                                     }}
                                 >
-                                    {section === "profile" ? "Perfil" : section === "appointments" ? "Agendamentos" : section === "referral" ? "Indicação" : "Lista de espera"}
+                                    <span aria-hidden="true">{section === "appointments" ? "▣" : section === "referral" ? "♡" : "●"}</span>
+                                    {section === "profile" ? "Meu perfil" : section === "appointments" ? "Meus agendamentos" : section === "waitlist" ? "Lista de espera" : "Indicar"}
                                 </button>
                             ))}
                         </nav>
@@ -4017,18 +4097,20 @@ function PublicSite() {
                         <p className="client-auth-message is-error">{clientOpportunityError}</p>
                     )}
 
+                    {clientHomeActive ? <>
                     {nextClientAppointment && <section className="client-next-appointment" aria-live="polite">
                         {nextClientAppointment ? (
                             <>
-                                <p>
-                                    {nextClientAppointment.confirmation_sent_at
-                                        ? `Olá, ${clientProfile.full_name}. Seu próximo agendamento está confirmado para:`
-                                        : `Olá, ${clientProfile.full_name}. Seu próximo agendamento está marcado para:`}
-                                </p>
+                                <div className="client-next-appointment__heading">
+                                    <p>Seu próximo horário</p>
+                                    <span aria-hidden="true">◷</span>
+                                </div>
                                 <strong>{formatClientUpcomingDate(nextClientAppointment.appointment_date, nextClientAppointment.start_time)}</strong>
-                                <span className={`client-next-appointment__status ${nextClientAppointment.confirmation_sent_at ? "is-confirmed" : "is-scheduled"}`}>
-                                    {nextClientAppointment.confirmation_sent_at ? "Confirmado" : "Agendado"}
+                                <b>{nextClientAppointment.service_name}</b>
+                                <span className="client-next-appointment__details">
+                                    {String(nextClientAppointment.start_time).slice(0, 5)} · {nextClientAppointment.confirmation_sent_at ? "Confirmado" : "Agendado"}
                                 </span>
+                                <button type="button" onClick={openClientAppointments}>Ver meus horários</button>
                             </>
                         ) : null}
                     </section>}
@@ -4057,7 +4139,25 @@ function PublicSite() {
                             ))}
                         </div>
                     </section>
-
+                    </> : clientAccountSection === "profile" ? (
+                        <section className="client-profile-dashboard" aria-labelledby="client-profile-title">
+                            <div className="client-profile-dashboard__summary">
+                                <ProfilePhoto profileId={clientProfile.id} name={clientProfile.full_name} path={clientProfile.profile_photo_path} editable onSaved={(path) => setClientProfile((current) => current ? {...current, profile_photo_path: path} : current)} size={96} />
+                                <h2 id="client-profile-title">{clientProfile.full_name}</h2>
+                                <p>{formatBrazilianPhone(clientProfile.phone)}</p>
+                                <button className="client-profile-dashboard__edit" type="button" onClick={openClientProfileEditor}>Editar dados</button>
+                                <button className="client-profile-dashboard__logout" type="button" onClick={() => void logoutClient()}>Sair</button>
+                            </div>
+                            <section className="client-profile-dashboard__details" aria-label="Dados pessoais">
+                                <header>
+                                    <h3>Dados pessoais</h3>
+                                </header>
+                                <div><span>Nome completo</span><strong>{clientProfile.full_name}</strong></div>
+                                <div><span>Telefone</span><strong>{formatBrazilianPhone(clientProfile.phone)}</strong></div>
+                                <div><span>E-mail</span><strong>{clientProfile.email || clientUserEmail}</strong></div>
+                            </section>
+                        </section>
+                    ) : null}
 
                     {bookingStep === 2 && <div className="booking-modal">
                         <div className="booking-modal__content">
@@ -4303,7 +4403,6 @@ function PublicSite() {
                         </div>
                     </div>}
 
-
                     {bookingStep === 4 && <div className="booking-modal">
                         <div className="booking-modal__content">
                             <button className="booking-modal__close" type="button" onClick={() => {
@@ -4356,7 +4455,6 @@ function PublicSite() {
                         </div>
                     </div>}
 
-
                 </div>
 
             ) : (
@@ -4385,85 +4483,47 @@ function PublicSite() {
                                 </span>
                             </a>
 
-                            <a className="navbar__button" href="/admin">
+                            <div className="navbar__access">
+                            <button className="navbar__button navbar__button--client" type="button" onClick={() => openClientAuth("login")}>
+                                Login cliente
+                            </button>
+                            <button className="navbar__button" type="button" onClick={() => {
+                                setAdminLoginError("");
+                                setShowAdminLogin(true);
+                            }}>
                                 Login ADM
-                            </a>
+                            </button>
+                            </div>
                         </header>
 
                         <div className="hero__content">
-                            <span className="hero__eyebrow">Beleza em cada detalhe</span>
-                            <h1>Mirian Silva<span>Nail Design</span></h1>
-                            <p>Cuidados exclusivos para unhas elegantes, saudáveis e cheias de personalidade.</p>
+                            <div className="hero__main-content">
+                                <h1>Mirian Silva<span>Nail Design</span></h1>
+                                <p className="hero__tagline">Sua beleza merece um cuidado extraordinário.</p>
 
-                            <div className="hero__actions">
-                                <button
-                                    className="button button--primary"
-                                    type="button"
-                                    onClick={() => openClientAuth("signup")}
-                                >
-                                    Criar conta / Entrar
-                                </button>
+                                <div className="hero__actions">
+                                    <a
+                                        className="button button--social"
+                                        href="https://www.instagram.com/nails.mirian.silva/"
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                    >
+                                        Instagram
+                                    </a>
 
-                                <a
-                                    className="button button--instagram"
-                                    href="https://www.instagram.com/nails.mirian.silva/"
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                >
-                                    Instagram
-                                </a>
-
-                                <a
-                                    className="button button--whatsapp"
-                                    href="https://wa.me/5548998074518?text=Olá%2C%20Mirian!%20Gostaria%20de%20mais%20informações%20sobre%20os%20serviços."
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                >
-                                    WhatsApp
-                                </a>
+                                    <a
+                                        className="button button--social"
+                                        href="https://wa.me/5548998074518?text=Olá%2C%20Mirian!%20Gostaria%20de%20mais%20informações%20sobre%20os%20serviços."
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                    >
+                                        WhatsApp
+                                    </a>
+                                </div>
                             </div>
 
                             <div
-                                style={{
-                                    marginTop: "42px",
-                                    paddingTop: "26px",
-                                    textAlign: "center",
-                                }}
-                            >
-                                <strong
-                                    style={{
-                                        display: "block",
-                                        fontFamily:
-                                            '"Cormorant Garamond", Georgia, "Times New Roman", serif',
-                                        fontSize:
-                                            "clamp(1.75rem, 6.4vw, 3.2rem)",
-                                        fontWeight: 500,
-                                        fontStyle: "italic",
-                                        letterSpacing: "-0.015em",
-                                        lineHeight: 1.02,
-                                        color: "#c77f91",
-                                    }}
-                                >
-                                    Suas unhas. Sua marca.
-                                </strong>
-
-                                <span
-                                    style={{
-                                        display: "block",
-                                        marginTop: "16px",
-                                        fontSize:
-                                            "clamp(1.18rem, 4.3vw, 1.48rem)",
-                                        fontWeight: 800,
-                                        letterSpacing: "0.02em",
-                                        lineHeight: 1.3,
-                                        color: "#6d4a55",
-                                    }}
-                                >
-                                    O detalhe que completa você
-                                </span>
-                            </div>
-
-                            <div
+                                className="hero__credit"
                                 style={{
                                     marginTop: "34px",
                                     paddingTop: "18px",
@@ -4477,7 +4537,7 @@ function PublicSite() {
                             >
                                 Desenvolvido por{" "}
                                 <a
-                                    href="https://www.instagram.com/msilva55048/"
+                                    href="https://www.instagram.com/moises.048/"
                                     target="_blank"
                                     rel="noopener noreferrer"
                                     style={{
@@ -4486,7 +4546,7 @@ function PublicSite() {
                                         fontWeight: "inherit",
                                     }}
                                 >
-                                    @msilva55048
+                                    @moises.048
                                 </a>
                             </div>
                         </div>
@@ -4496,7 +4556,6 @@ function PublicSite() {
                     </section>
                 </>
             )}
-
 
             {showClientAuth && (
                 <div className="client-modal-backdrop" onMouseDown={(event) => {
@@ -4623,6 +4682,33 @@ function PublicSite() {
                                     : clientAuthMode === "login"
                                         ? "Entrar"
                                         : "Criar minha conta"}
+                            </button>
+                        </form>
+                    </section>
+                </div>
+            )}
+
+            {showAdminLogin && (
+                <div className="client-modal-backdrop" onMouseDown={(event) => {
+                    if (event.target === event.currentTarget && !isSubmittingAdminLogin) setShowAdminLogin(false);
+                }}>
+                    <section className="client-modal client-modal--auth" role="dialog" aria-modal="true" aria-labelledby="admin-login-modal-title">
+                        <button className="client-modal__close" type="button" aria-label="Fechar login ADM" onClick={() => setShowAdminLogin(false)} disabled={isSubmittingAdminLogin}>×</button>
+                        <span className="client-modal__eyebrow">Área administrativa</span>
+                        <h2 id="admin-login-modal-title">Acesso da Mirian</h2>
+                        <p>Entre com o e-mail e a senha cadastrados no painel.</p>
+                        <form className="client-auth-form" onSubmit={(event) => void submitAdminLogin(event)}>
+                            <label>
+                                E-mail
+                                <input type="email" autoComplete="username" value={adminLoginEmail} onChange={(event) => setAdminLoginEmail(event.target.value)} required />
+                            </label>
+                            <label>
+                                Senha
+                                <input type="password" autoComplete="current-password" value={adminLoginPassword} onChange={(event) => setAdminLoginPassword(event.target.value)} required />
+                            </label>
+                            {adminLoginError && <p className="client-auth-message is-error" role="alert">{adminLoginError}</p>}
+                            <button className="client-auth-submit" type="submit" disabled={isSubmittingAdminLogin}>
+                                {isSubmittingAdminLogin ? "Entrando..." : "Entrar no painel"}
                             </button>
                         </form>
                     </section>
@@ -4827,14 +4913,10 @@ function PublicSite() {
             )}
 
             {showClientAccount && clientUserId && !hasOpportunityDeepLink && (
-                <div className="client-modal-backdrop" onMouseDown={(event) => {
-                    if (event.target === event.currentTarget) setShowClientAccount(false);
-                }}>
-                    <section className="client-modal client-modal--account">
-                        <button className="client-modal__close" type="button" onClick={() => setShowClientAccount(false)}>×</button>
-                        <span className="client-modal__eyebrow">Minha conta</span>
-                        <h2>{clientProfile ? `Olá, ${clientProfile.full_name.split(/\s+/)[0]}!` : "Sua conta"}</h2>
-
+                <div className="client-account-page-shell">
+                    <section className={`client-modal client-modal--account client-account-page-card${clientAccountSection === "referral" ? " client-modal--referral" : clientAccountSection === "appointments" ? " client-modal--appointments" : clientAccountSection === "profile" ? " client-modal--profile" : " client-modal--waitlist"}`}>
+                        <span className="client-modal__eyebrow">{clientAccountSection === "referral" ? "Programa de indicação" : clientAccountSection === "appointments" ? "Área da cliente" : clientAccountSection === "profile" ? "Minha conta" : "Meus horários"}</span>
+                        <h2>{clientAccountSection === "referral" ? "Indicar uma amiga" : clientAccountSection === "appointments" ? "Meus horários" : clientAccountSection === "profile" ? "Meu perfil" : clientAccountSection === "waitlist" ? "Lista de espera" : clientProfile ? `Olá, ${clientProfile.full_name.split(/\s+/)[0]}!` : "Sua conta"}</h2>
 
                         {isLoadingClientAccount ? (
                             <div className="client-account__empty">Carregando sua conta...</div>
@@ -4848,6 +4930,10 @@ function PublicSite() {
                                     <div><span>E-mail</span><strong>{clientProfile.email || clientUserEmail}</strong></div>
                                     <div className="client-push-settings"><strong>Notificações push</strong><span>{clientPushState === "active" ? "Ativadas" : clientPushState === "ios-home-screen" ? "Adicione à Tela de Início para ativar" : clientPushState === "unsupported" ? "Indisponíveis neste navegador" : clientPushState === "blocked" ? "Bloqueadas no navegador" : "Desativadas"}</span><button type="button" onClick={() => { if (clientPushState !== "loading") void toggleClientPush(); }}>{clientPushState === "active" ? "Desativar" : "Ativar"}</button></div>
                                 </div>
+                                )}
+
+                                {clientAccountSection === "referral" && isLoadingReferralSummary && !referralSummary && (
+                                    <div className="client-account__referral-summary">Carregando suas indicações...</div>
                                 )}
 
                                 {clientAccountSection === "referral" && referralSummary && (
@@ -4887,7 +4973,7 @@ function PublicSite() {
                                     disabled={isLoadingReferralSummary}
                                     onClick={() => void shareReferralOnWhatsApp()}
                                 >
-                                    Indicação
+                                    Compartilhar no WhatsApp
                                 </button>}
 
                                 {clientAccountSection === "profile" && <div className="client-account__actions">
@@ -4925,8 +5011,7 @@ function PublicSite() {
                                                         <strong>{appointment.service_name}</strong>
                                                         <span>
                                                             {formatClientAppointmentDate(appointment.appointment_date)}
-                                                            {" às "}
-                                                            {String(appointment.start_time).slice(0, 5)}
+                                                            {!appointment.completion_recorded_without_time && <> às {String(appointment.start_time).slice(0, 5)}</>}
                                                         </span>
                                                         {referralSummary?.discounted_appointment_id === appointment.id && (
                                                             <span className="client-account__appointment-discount">
@@ -5167,11 +5252,9 @@ function PublicSite() {
                     </section>
                 </div>
             )}
-            <div className="client-fixed-bottom-bar" aria-hidden="true" />
         </main>
     );
 }
-
 
 type AdminAppointment = {
     id: string;
@@ -5192,9 +5275,14 @@ type AdminAppointment = {
     is_paid?: boolean | null;
     client_hidden: boolean;
     confirmation_sent_at?: string | null;
+    anticipated_from_date?: string | null;
+    anticipated_from_time?: string | null;
+    completion_recorded_without_time?: boolean;
     status: "pending" | "confirmed" | "completed" | "cancelled" | "no-show";
     created_at: string;
 };
+
+type AdminAppointmentConfirmation = {kind: "cancel" | "delete" | "clear-cancelled" | "reopen"; appointment: AdminAppointment};
 
 type AdminScheduleBlock = {
     id: string;
@@ -5213,8 +5301,8 @@ type AdminServiceSetting = {
     duration_minutes: number;
     price_cents: number;
     display_order: number;
+    is_active: boolean;
 };
-
 
 type AdminClient = {
     key: string;
@@ -5227,7 +5315,7 @@ type AdminClient = {
     nextAppointment: AdminAppointment | null;
 };
 
-type AdminSwapStep = "first" | "second" | "confirm";
+type AdminSwapStep = "first" | "client" | "second" | "confirm" | "cede-confirm";
 
 type ClientAnamnesisForm = {
     profession: string;
@@ -5296,8 +5384,6 @@ type NailRecord = {
     created_at: string;
     photos: NailRecordPhoto[];
 };
-
-
 
 const adminSevenDaysOnlyStyles = `
 /* Apenas ADM > Agendamentos */
@@ -5391,7 +5477,6 @@ const adminSevenDaysOnlyStyles = `
 }
 `;
 
-
 const adminAgendaMonthSameSizeStyles = `
 /* Calendário mensal de Agendamentos com o mesmo envelope útil do Novo agendamento. */
 .admin-agenda-month-calendar--same-as-manual {
@@ -5434,7 +5519,6 @@ const adminAgendaMonthSameSizeStyles = `
     }
 }
 `;
-
 
 const adminMatchedCalendarAndWeekStyles = `
 /* Agendamentos e Novo agendamento: calendário mensal exatamente do mesmo tamanho. */
@@ -5856,7 +5940,6 @@ const adminStyles = `
     color: #765f66;
 }
 
-
 .admin-date-navigation button,
 .admin-view-switch button,
 .admin-new-appointment__toggle,
@@ -5883,7 +5966,6 @@ const adminStyles = `
     border-radius: 20px;
     box-shadow: 0 12px 34px rgba(83, 48, 58, 0.07);
 }
-
 
 .admin-clients {
     padding: 22px;
@@ -6255,7 +6337,6 @@ const adminStyles = `
     }
 }
 
-
 .admin-view-controls {
     display: flex;
     flex-wrap: wrap;
@@ -6522,7 +6603,6 @@ const adminStyles = `
     opacity: 0.9;
 }
 
-
 .admin-details-button {
     border: 0;
     border-radius: 8px;
@@ -6787,7 +6867,6 @@ const adminStyles = `
     }
 }
 
-
 .admin-block-manager {
     margin-bottom: 18px;
     padding: 18px;
@@ -6958,7 +7037,6 @@ const adminStyles = `
     }
 }
 
-
 .admin-new-appointment {
     margin-bottom: 18px;
     padding: 18px;
@@ -7023,7 +7101,6 @@ const adminStyles = `
     color: #312428;
     font: inherit;
 }
-
 
 .admin-manual-form__actions {
     display: flex;
@@ -7103,7 +7180,6 @@ const adminStyles = `
         align-items: stretch;
     }
 }
-
 
 .admin-week {
     overflow-x: auto;
@@ -7344,6 +7420,36 @@ function normalizePhoneForWhatsApp(phone: string) {
     return `55${digits}`;
 }
 
+function getClientReactivationWhatsAppUrl(client: AdminClient, today: Date) {
+    if (client.nextAppointment) return null;
+
+    const firstName = client.name.trim().split(/\s+/)[0];
+    let message: string | null = null;
+
+    if (client.lastAppointment) {
+        const [year, month, day] = client.lastAppointment.appointment_date.split("-").map(Number);
+        const lastDate = new Date(year, month - 1, day);
+        const todayDate = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+        const elapsedDays = Math.floor((todayDate.getTime() - lastDate.getTime()) / 86_400_000);
+        if (Number.isFinite(elapsedDays) && elapsedDays > 30) {
+            const formattedDate = lastDate.toLocaleDateString("pt-BR", {day: "numeric", month: "long"});
+            const elapsed = `${elapsedDays} dias`;
+            message = `Oi, ${firstName}! Tudo bem? Estou sentindo sua falta e com saudade de te atender 😊\n\nSeu último agendamento de manutenção foi no dia ${formattedDate}. Já faz ${elapsed} desde então! Vamos realizar um novo agendamento para mantermos suas unhas lindas e impecáveis?\n\nVai ser um prazer te atender novamente! Você pode escolher o melhor dia e horário pelo nosso site: https://agendamentosmiriansilva.com.br/`;
+        }
+    } else {
+        const cancelledFirstAppointment = client.appointments.find((appointment) => appointment.status === "cancelled");
+        if (cancelledFirstAppointment) {
+            message = `Oi, ${firstName}! Tudo bem? 😊\n\nVi que seu primeiro agendamento de manutenção acabou sendo cancelado e não chegamos a nos conhecer. Quando for um bom momento para você, vou adorar te receber e cuidar das suas unhas.\n\nVocê pode escolher o melhor dia e horário pelo nosso site: https://agendamentosmiriansilva.com.br/`;
+        } else if (client.appointments.length === 0) {
+            message = `Oi, ${firstName}! Tudo bem? 😊\n\nVi que você se cadastrou no site, mas ainda não fez seu primeiro agendamento de manutenção. Quando quiser, será um prazer te receber e cuidar das suas unhas.\n\nVocê pode escolher o melhor dia e horário pelo nosso site: https://agendamentosmiriansilva.com.br/`;
+        }
+    }
+
+    if (!message) return null;
+    const phone = normalizePhoneForWhatsApp(client.phone);
+    return phone.length >= 12 ? `https://wa.me/${phone}?text=${encodeURIComponent(message)}` : null;
+}
+
 function addDaysToInputDate(date: string, amount: number) {
     const value = new Date(`${date}T12:00:00`);
     value.setDate(value.getDate() + amount);
@@ -7369,15 +7475,12 @@ function getAppointmentEndDateTime(appointment: AdminAppointment) {
     );
 }
 
-
 type WhatsAppNotificationType = "attendance-confirmation" | "two-hour-reminder";
-
 
 function getWhatsAppNotificationLabel(type: WhatsAppNotificationType) {
     if (type === "attendance-confirmation") return "Solicitar confirmação";
     return "Enviar lembrete";
 }
-
 
 const adminEnhancementStyles = `
 .admin-dashboard-cards {
@@ -7645,7 +7748,6 @@ const adminEnhancementStyles = `
     box-sizing: border-box;
 }
 
-
 .admin-card-list {
     display: grid;
     gap: 13px;
@@ -7745,7 +7847,6 @@ const adminEnhancementStyles = `
 }
 .admin-booking-card__footer button { background: #6d3445; }
 .admin-booking-card__footer a { background: #1f9d59; }
-
 
 .admin-booking-card__footer a.is-due {
     background: #c56b2f;
@@ -8040,7 +8141,6 @@ const adminEnhancementStyles = `
     cursor: pointer;
 }
 .admin-block-submit-row button:disabled { opacity: .55; cursor: wait; }
-
 
 .admin-top-agenda {
     display: grid;
@@ -8787,7 +8887,6 @@ const adminEnhancementStyles = `
     }
 }
 
-
 /* REGISTROS FOTOGRÁFICOS DAS UNHAS */
 
 .admin-client-history {
@@ -9114,8 +9213,6 @@ const adminEnhancementStyles = `
     }
 }
 
-
-
 .admin-manual-booking {
     display: grid;
     gap: 14px;
@@ -9260,7 +9357,6 @@ const adminEnhancementStyles = `
 }
 `;
 
-
 const MIRIAN_ADMIN_EMAIL = "mirian201420@gmail.com";
 const EXISTING_EMAIL_SIGNUP_MESSAGE =
     'Você já possui uma conta cadastrada com esse e-mail. Caso não lembre a senha, você pode recuperá-la na aba Entrar, digitando seu e-mail e clicando em "Esqueci a senha" logo abaixo.';
@@ -9315,137 +9411,6 @@ function clearMirianLastAccessMode() {
         // Navegadores em modo privado podem bloquear localStorage.
     }
 }
-
-
-
-type FriendlyTimePickerProps = {
-    value: string;
-    onChange: (value: string) => void;
-    disabled?: boolean;
-};
-
-function FriendlyTimePicker({
-                                value,
-                                onChange,
-                                disabled = false,
-                            }: FriendlyTimePickerProps) {
-    const [selectedHour = "", selectedMinute = ""] = value
-        ? value.split(":")
-        : ["", ""];
-
-    function normalizePart(nextValue: string, max: number) {
-        const digits = nextValue.replace(/\D/g, "").slice(0, 2);
-
-        if (!digits) return "";
-
-        const numericValue = Number(digits);
-
-        if (Number.isNaN(numericValue)) return "";
-        if (numericValue > max) return String(max).padStart(2, "0");
-
-        return digits;
-    }
-
-    function changeHour(nextValue: string) {
-        const nextHour = normalizePart(nextValue, 23);
-
-        if (!nextHour && !selectedMinute) {
-            onChange("");
-            return;
-        }
-
-        onChange(`${nextHour}:${selectedMinute}`);
-    }
-
-    function changeMinute(nextValue: string) {
-        const nextMinute = normalizePart(nextValue, 59);
-
-        if (!selectedHour && !nextMinute) {
-            onChange("");
-            return;
-        }
-
-        onChange(`${selectedHour}:${nextMinute}`);
-    }
-
-    function finishHour() {
-        if (!selectedHour) return;
-
-        const normalizedHour = String(
-            Math.min(23, Math.max(0, Number(selectedHour) || 0)),
-        ).padStart(2, "0");
-
-        onChange(`${normalizedHour}:${selectedMinute}`);
-    }
-
-    function finishMinute() {
-        if (!selectedMinute) return;
-
-        const normalizedMinute = String(
-            Math.min(59, Math.max(0, Number(selectedMinute) || 0)),
-        ).padStart(2, "0");
-
-        onChange(`${selectedHour}:${normalizedMinute}`);
-    }
-
-    const displayValue =
-        selectedHour && selectedMinute
-            ? `${selectedHour.padStart(2, "0")}:${selectedMinute.padStart(2, "0")}`
-            : selectedHour || selectedMinute
-                ? `${selectedHour || "--"}:${selectedMinute || "--"}`
-                : "--:--";
-
-    return (
-        <div className="admin-friendly-time-picker">
-            <div className="admin-friendly-time-picker__display" aria-live="polite">
-                <span>HORÁRIO ESCOLHIDO</span>
-                <strong>{displayValue}</strong>
-            </div>
-
-            <div className="admin-friendly-time-picker__controls">
-                <label>
-                    <span>HORA</span>
-                    <input
-                        type="text"
-                        inputMode="numeric"
-                        pattern="[0-9]*"
-                        maxLength={2}
-                        placeholder="--"
-                        value={selectedHour}
-                        disabled={disabled}
-                        onChange={(event) => changeHour(event.target.value)}
-                        onBlur={finishHour}
-                        aria-label="Digite a hora"
-                    />
-                </label>
-
-                <span className="admin-friendly-time-picker__separator">:</span>
-
-                <label>
-                    <span>MINUTO</span>
-                    <input
-                        type="text"
-                        inputMode="numeric"
-                        pattern="[0-9]*"
-                        maxLength={2}
-                        placeholder="--"
-                        value={selectedMinute}
-                        disabled={disabled}
-                        onChange={(event) => changeMinute(event.target.value)}
-                        onBlur={finishMinute}
-                        aria-label="Digite os minutos"
-                    />
-                </label>
-            </div>
-
-            <small className="admin-friendly-time-picker__hint">
-                Toque em Hora ou Minuto e digite pelo teclado numérico do celular.
-            </small>
-        </div>
-    );
-}
-
-
 
 const adminServiceManagerStyles = `
 .admin-service-manager {
@@ -10071,8 +10036,6 @@ const adminServiceManagerStyles = `
 }
 `;
 
-
-
 const adminClientScheduledMetricStyles = `
 @media (max-width: 620px) {
     .admin-client-card__metrics {
@@ -10499,7 +10462,6 @@ const adminEditDateTimeStyles = `
 }
 `;
 
-
 function AdminPanel() {
     const [isCheckingSession, setIsCheckingSession] = useState(true);
     const [adminNow, setAdminNow] = useState(() => new Date());
@@ -10572,8 +10534,8 @@ function AdminPanel() {
         return new Date(now.getFullYear(), now.getMonth(), 1);
     });
     const [financeMonth, setFinanceMonth] = useState(() => formatDateForInput(new Date()).slice(0, 7));
-    const [showFinanceMonthPicker, setShowFinanceMonthPicker] = useState(false);
-    const [financePickerYear, setFinancePickerYear] = useState(() => new Date().getFullYear());
+    const hasInitializedFinanceMonth = useRef(false);
+    const [financeMonthPickerOpen, setFinanceMonthPickerOpen] = useState(false);
 
     const [showManualForm, setShowManualForm] = useState(false);
     const [adminClientProfiles, setAdminClientProfiles] = useState<ClientProfile[]>([]);
@@ -10593,9 +10555,11 @@ function AdminPanel() {
     const [isSavingManualAppointment, setIsSavingManualAppointment] = useState(false);
 
     const [selectedAdminAppointment, setSelectedAdminAppointment] = useState<AdminAppointment | null>(null);
+    const [appointmentConfirmation, setAppointmentConfirmation] = useState<AdminAppointmentConfirmation | null>(null);
+    const [isCancellingAdminAppointment, setIsCancellingAdminAppointment] = useState(false);
     const [expandedAppointmentCardId, setExpandedAppointmentCardId] = useState<string | null>(null);
+    const [, setAppointmentSearch] = useState("");
     const [pendingAppointmentNavigationId, setPendingAppointmentNavigationId] = useState<string | null>(null);
-    const [appointmentSearch, setAppointmentSearch] = useState("");
     const [expandedClientCardKey, setExpandedClientCardKey] = useState<string | null>(null);
     const [updatingPaymentAppointmentIds, setUpdatingPaymentAppointmentIds] = useState<string[]>([]);
     const [editAppointmentName, setEditAppointmentName] = useState("");
@@ -10605,7 +10569,6 @@ function AdminPanel() {
     const [editAppointmentService, setEditAppointmentService] = useState("");
     const [editAppointmentDate, setEditAppointmentDate] = useState("");
     const [editAppointmentTime, setEditAppointmentTime] = useState("");
-    const [showEditServicePicker, setShowEditServicePicker] = useState(false);
     const [showEditDateTimePicker, setShowEditDateTimePicker] = useState(false);
     const [editWeekReferenceDate, setEditWeekReferenceDate] = useState(formatDateForInput(new Date()));
     const [showEditMonthCalendar, setShowEditMonthCalendar] = useState(true);
@@ -10617,6 +10580,13 @@ function AdminPanel() {
     const [isSavingAppointment, setIsSavingAppointment] = useState(false);
 
     const [clientSearch, setClientSearch] = useState("");
+    const [showClientCreateForm, setShowClientCreateForm] = useState(false);
+    const [newClientName, setNewClientName] = useState("");
+    const [newClientPhone, setNewClientPhone] = useState("");
+    const [newClientEmail, setNewClientEmail] = useState("");
+    const [newClientError, setNewClientError] = useState("");
+    const [newClientSuccess, setNewClientSuccess] = useState("");
+    const [isCreatingClient, setIsCreatingClient] = useState(false);
     const [clientAppointmentFilter, setClientAppointmentFilter] = useState<ClientAppointmentFilter>("all");
     const [pendingClientNavigationKey, setPendingClientNavigationKey] = useState<string | null>(null);
     const [selectedClient, setSelectedClient] = useState<AdminClient | null>(null);
@@ -10643,10 +10613,11 @@ function AdminPanel() {
     const [swapSecondClient, setSwapSecondClient] = useState<AdminClient | null>(null);
     const [swapFirstAppointment, setSwapFirstAppointment] = useState<AdminAppointment | null>(null);
     const [swapSecondAppointment, setSwapSecondAppointment] = useState<AdminAppointment | null>(null);
-    const [isSwapModalOpen, setIsSwapModalOpen] = useState(false);
+    const [swapClientSearch, setSwapClientSearch] = useState("");
     const [swapError, setSwapError] = useState("");
     const [isSwapping, setIsSwapping] = useState(false);
     const [deletingClientKey, setDeletingClientKey] = useState("");
+    const [clientPendingRemoval, setClientPendingRemoval] = useState<AdminClient | null>(null);
     const [clearingCancelledAppointmentId, setClearingCancelledAppointmentId] =
         useState<string | null>(null);
     const [deletingConfirmedAppointmentId, setDeletingConfirmedAppointmentId] =
@@ -10683,33 +10654,34 @@ function AdminPanel() {
     const [adminTimeOverrides, setAdminTimeOverrides] = useState<ScheduleTimeOverride[]>([]);
 
     const [scheduleConfigDate, setScheduleConfigDate] = useState(formatDateForInput(new Date()));
-    const [scheduleConfigWeekReferenceDate, setScheduleConfigWeekReferenceDate] = useState(formatDateForInput(new Date()));
     const [scheduleConfigCalendarMonth, setScheduleConfigCalendarMonth] = useState(() => {
         const now = new Date();
         return new Date(now.getFullYear(), now.getMonth(), 1);
     });
-    const [scheduleConfigNewTime, setScheduleConfigNewTime] = useState("");
-    const [scheduleConfigEditingTime, setScheduleConfigEditingTime] = useState<string | null>(null);
-    const [scheduleConfigEditedTime, setScheduleConfigEditedTime] = useState("");
     const [scheduleConfigError, setScheduleConfigError] = useState("");
     const [scheduleConfigSuccess, setScheduleConfigSuccess] = useState("");
     const [isSavingScheduleConfig, setIsSavingScheduleConfig] = useState(false);
+    const [isCreatingScheduleEntry, setIsCreatingScheduleEntry] = useState(false);
+    const [scheduleEntryTime, setScheduleEntryTime] = useState("");
+    const [scheduleEntryClientSearch, setScheduleEntryClientSearch] = useState("");
+    const [scheduleEntryClient, setScheduleEntryClient] = useState<AdminBookingClient | null>(null);
+    const [scheduleEntryServiceId, setScheduleEntryServiceId] = useState("");
 
     const [blockDate, setBlockDate] = useState(() => formatEstablishmentDate(new Date()));
-    const [blockWeekReferenceDate, setBlockWeekReferenceDate] = useState(() => formatEstablishmentDate(new Date()));
     const [blockCalendarMonth, setBlockCalendarMonth] = useState(() => {
         const selected = parseLocalDate(formatEstablishmentDate(new Date()));
         return new Date(selected.getFullYear(), selected.getMonth(), 1);
     });
-    const [selectedBlockTimes, setSelectedBlockTimes] = useState<string[]>([]);
-    const [blockReason, setBlockReason] = useState("");
     const [personalBlockStart, setPersonalBlockStart] = useState("");
     const [personalBlockEnd, setPersonalBlockEnd] = useState("");
     const [personalBlockReason, setPersonalBlockReason] = useState("");
     const [editingPersonalBlockId, setEditingPersonalBlockId] = useState<string | null>(null);
+    const [isCreatingPersonalBlock, setIsCreatingPersonalBlock] = useState(false);
+    const [personalBlockEditorReturnView, setPersonalBlockEditorReturnView] = useState<"agenda" | "blocks">("agenda");
+    const [scheduleBlockPendingDelete, setScheduleBlockPendingDelete] = useState<AdminScheduleBlock | null>(null);
+    const [isDeletingScheduleBlock, setIsDeletingScheduleBlock] = useState(false);
     const [isSavingPersonalBlock, setIsSavingPersonalBlock] = useState(false);
     const [blockError, setBlockError] = useState("");
-    const [isSavingBlock, setIsSavingBlock] = useState(false);
 
     const [settingsError, setSettingsError] = useState("");
     const [settingsSuccess, setSettingsSuccess] = useState("");
@@ -10717,6 +10689,9 @@ function AdminPanel() {
     const [serviceFormName, setServiceFormName] = useState("");
     const [serviceFormPrice, setServiceFormPrice] = useState("");
     const [serviceFormDuration, setServiceFormDuration] = useState("");
+    const [showServiceForm, setShowServiceForm] = useState(false);
+    const [serviceAvailabilitySavingId, setServiceAvailabilitySavingId] = useState<number | null>(null);
+    const [servicePendingDeleteId, setServicePendingDeleteId] = useState<number | null>(null);
     const [editingServiceId, setEditingServiceId] = useState<number | null>(null);
     const [expandedServiceId, setExpandedServiceId] = useState<number | null>(null);
     const [deletingServiceId, setDeletingServiceId] = useState<number | null>(null);
@@ -10733,9 +10708,6 @@ function AdminPanel() {
 
         return () => window.clearInterval(clock);
     }, []);
-
-
-
 
     useEffect(() => {
         function updateBackToTopVisibility() {
@@ -10833,13 +10805,18 @@ function AdminPanel() {
                 {data: clientProfileData, error: clientProfileLoadError},
                 {data: timeOverrideData, error: timeOverrideLoadError},
             ] = await Promise.all([
-                supabase.from("appointments")
-                    .select("id, client_id, client_name, client_phone, client_email, musical_taste, service_name, appointment_date, start_time, duration_minutes, price_cents, original_price_cents, referral_discount_percent, referral_reward_id, is_referred_first_appointment, is_paid, client_hidden, status, confirmation_sent_at, created_at")
-                    .order("appointment_date", {ascending: true})
-                    .order("start_time", {ascending: true}),
+                (async () => {
+                    const withAnticipation = await supabase.from("appointments")
+                        .select("id, client_id, client_name, client_phone, client_email, musical_taste, service_name, appointment_date, start_time, duration_minutes, price_cents, original_price_cents, referral_discount_percent, referral_reward_id, is_referred_first_appointment, is_paid, client_hidden, status, confirmation_sent_at, anticipated_from_date, anticipated_from_time, completion_recorded_without_time, created_at")
+                        .order("appointment_date", {ascending: true}).order("start_time", {ascending: true});
+                    if (!withAnticipation.error || !["42703", "PGRST204"].includes(withAnticipation.error.code ?? "")) return withAnticipation;
+                    return supabase.from("appointments")
+                        .select("id, client_id, client_name, client_phone, client_email, musical_taste, service_name, appointment_date, start_time, duration_minutes, price_cents, original_price_cents, referral_discount_percent, referral_reward_id, is_referred_first_appointment, is_paid, client_hidden, status, confirmation_sent_at, created_at")
+                        .order("appointment_date", {ascending: true}).order("start_time", {ascending: true});
+                })(),
                 supabase.rpc("admin_list_schedule_blocks", {p_block_date: null}),
                 supabase.from("services")
-                    .select("id, name, description, duration_minutes, price_cents, display_order")
+                    .select("id, name, description, duration_minutes, price_cents, display_order, is_active")
                     .order("price_cents", {ascending: false})
                     .order("name", {ascending: true}),
                 supabase.from("client_profiles")
@@ -11234,8 +11211,45 @@ function AdminPanel() {
         }
     }
 
+    async function getWaitlistAvailableTimes(_profile: ClientProfile, serviceName: string, date: string): Promise<string[]> {
+        const service = adminServices.find((item) => item.name === serviceName);
+        if (!service) return [];
+        return getConfiguredAdminStartMinutes(date, adminTimeOverrides)
+            .map(minutesToTime)
+            .filter((time) => {
+                const slot = new Date(`${date}T${time}:00`);
+                return slot > new Date() && !manualAppointmentConflicts(date, time, service.duration_minutes);
+            });
+    }
+
+    async function inviteWaitlistClient(profile: ClientProfile, serviceName: string, date: string, startTime: string): Promise<string | void> {
+        const service = adminServices.find((item) => item.name === serviceName);
+        if (!service) return "O serviço desta solicitação não está mais disponível.";
+        if (manualAppointmentConflicts(date, startTime, service.duration_minutes)) return "Esse horário acabou de ficar indisponível. Escolha outro horário.";
+
+        const {data, error} = await supabase.rpc("admin_create_client_appointment", {
+            p_client_profile_id: profile.id,
+            p_client_name: profile.full_name,
+            p_client_phone: profile.phone,
+            p_client_email: profile.email || null,
+            p_service_name: service.name,
+            p_appointment_date: date,
+            p_start_time: startTime,
+            p_duration_minutes: service.duration_minutes,
+            p_price_cents: service.price_cents,
+        });
+        if (error) return error.message || "Não foi possível criar o agendamento.";
+
+        const row = Array.isArray(data) ? data[0] : data;
+        if (!row?.id) return "O agendamento não retornou os dados esperados.";
+        setAppointments((current) => [...current.filter((item) => item.id !== row.id), row as AdminAppointment]);
+        setAgendaDate(date);
+    }
+
     function openAppointmentDetails(appointment: AdminAppointment) {
+        setAppointmentConfirmation(null);
         setSelectedAdminAppointment(appointment);
+        setExpandedAppointmentCardId(appointment.id);
         setEditAppointmentName(appointment.client_name);
         setEditAppointmentPhone(appointment.client_phone);
         setEditAppointmentEmail(appointment.client_email ?? "");
@@ -11250,8 +11264,7 @@ function AdminPanel() {
             new Date(appointmentDate.getFullYear(), appointmentDate.getMonth(), 1),
         );
 
-        setShowEditDateTimePicker(false);
-        setShowEditServicePicker(false);
+        setShowEditDateTimePicker(true);
         setShowEditMonthCalendar(true);
         setAppointmentEditError("");
     }
@@ -11263,8 +11276,8 @@ function AdminPanel() {
 
     function selectEditAppointmentDate(date: string) {
         const today = formatDateForInput(new Date());
-
-        if (date < today) return;
+        const canAnticipate = Boolean(selectedAdminAppointment && ["pending", "confirmed"].includes(selectedAdminAppointment.status) && getAppointmentDateTime(selectedAdminAppointment).getTime() > Date.now());
+        if (date < today && !canAnticipate) return;
 
         setEditAppointmentDate(date);
         setEditWeekReferenceDate(date);
@@ -11278,7 +11291,7 @@ function AdminPanel() {
         const nextReference = addDaysToInputDate(currentWeek[0], amount * 7);
         const nextWeek = getManualWeekDates(nextReference);
         const today = formatDateForInput(new Date());
-        const firstSelectable = nextWeek.find((date) => date >= today);
+        const firstSelectable = selectedAdminAppointment && ["pending", "confirmed"].includes(selectedAdminAppointment.status) && getAppointmentDateTime(selectedAdminAppointment).getTime() > Date.now() ? nextWeek[0] : nextWeek.find((date) => date >= today);
 
         setEditWeekReferenceDate(nextReference);
         setEditAppointmentTime("");
@@ -11327,8 +11340,10 @@ function AdminPanel() {
                 duration_minutes: selectedAdminAppointment.duration_minutes,
                 price_cents: selectedAdminAppointment.price_cents ?? 0,
                 display_order: 0,
+                is_active: true,
             } satisfies AdminServiceSetting
             : undefined);
+    const editCanAnticipatePastDate = Boolean(selectedAdminAppointment && ["pending", "confirmed"].includes(selectedAdminAppointment.status) && getAppointmentDateTime(selectedAdminAppointment).getTime() > Date.now());
 
     const editAppointmentAvailableTimes = useMemo(() => {
         if (
@@ -11399,7 +11414,7 @@ function AdminPanel() {
         adminTimeOverrides,
     ]);
 
-    async function saveAppointmentChanges() {
+    async function saveAppointmentChanges(confirmReopen = false) {
         if (!selectedAdminAppointment) return;
         const service = editSelectedService;
         if (!service) {
@@ -11407,8 +11422,30 @@ function AdminPanel() {
             return;
         }
 
-        if (!editAppointmentDate || !editAppointmentTime) {
+        const isAnticipatedCompletion = Boolean(editAppointmentDate && editAppointmentDate < formatDateForInput(new Date()));
+        if (!editAppointmentDate || (!isAnticipatedCompletion && !editAppointmentTime)) {
             setAppointmentEditError("Escolha a nova data e o horário.");
+            return;
+        }
+        if (isAnticipatedCompletion) {
+            if (!["pending", "confirmed"].includes(selectedAdminAppointment.status) || getAppointmentDateTime(selectedAdminAppointment).getTime() <= Date.now()) {
+                setAppointmentEditError("Somente um agendamento ativo futuro pode ser antecipado.");
+                return;
+            }
+            setIsSavingAppointment(true);
+            try {
+                const {data, error} = await supabase.rpc("admin_anticipate_appointment", {p_appointment_id: selectedAdminAppointment.id, p_expected_client_id: selectedAdminAppointment.client_id, p_expected_status: selectedAdminAppointment.status, p_expected_date: selectedAdminAppointment.appointment_date, p_expected_time: selectedAdminAppointment.start_time, p_completed_date: editAppointmentDate});
+                if (error) throw error;
+                const updated = (Array.isArray(data) ? data[0] : data) as AdminAppointment | null;
+                if (!updated?.id) throw new Error("O banco não retornou o atendimento atualizado.");
+                const anticipated = {...updated, completion_recorded_without_time: true, anticipated_from_date: selectedAdminAppointment.appointment_date, anticipated_from_time: selectedAdminAppointment.start_time};
+                setAppointments((current) => current.map((item) => item.id === anticipated.id ? anticipated : item));
+                setSelectedAdminAppointment(null);
+                setAgendaDate(editAppointmentDate);
+                setAppointmentEditError("");
+            } catch (error) {
+                setAppointmentEditError(error instanceof Error ? error.message : "Não foi possível registrar a manutenção antecipada.");
+            } finally { setIsSavingAppointment(false); }
             return;
         }
         if (editAppointmentName.trim().length < 3 || editAppointmentPhone.replace(/\D/g, "").length < 10) {
@@ -11423,7 +11460,10 @@ function AdminPanel() {
         const scheduleChanged = selectedAdminAppointment.appointment_date !== editAppointmentDate
             || selectedAdminAppointment.start_time.slice(0, 5) !== editAppointmentTime.slice(0, 5);
         const reopening = scheduleChanged && ["completed", "cancelled", "no-show"].includes(selectedAdminAppointment.status);
-        if (reopening && !window.confirm("Este atendimento está encerrado. Deseja reabri-lo como agendado na nova data? O estado anterior será preservado no histórico de auditoria.")) return;
+        if (reopening && !confirmReopen) {
+            setAppointmentConfirmation({kind: "reopen", appointment: selectedAdminAppointment});
+            return;
+        }
 
         setIsSavingAppointment(true);
 
@@ -11481,6 +11521,7 @@ function AdminPanel() {
             }
             setAppointments((current) => current.map((item) => item.id === updated.id ? updated : item));
             setSelectedAdminAppointment(updated);
+            setAppointmentConfirmation(null);
             setAgendaDate(editAppointmentDate);
             setAppointmentEditError("");
         } catch {
@@ -11490,15 +11531,23 @@ function AdminPanel() {
         }
     }
 
-    async function cancelAppointment(appointment: AdminAppointment) {
-        if (!window.confirm(`Cancelar o agendamento de ${appointment.client_name}?`)) return;
-        const {error} = await supabase.from("appointments").update({status: "cancelled"}).eq("id", appointment.id);
-        if (error) {
+    function cancelAppointment(appointment: AdminAppointment) {
+        setAppointmentConfirmation({kind: "cancel", appointment});
+    }
+
+    async function confirmCancelAppointment(appointment: AdminAppointment) {
+        setIsCancellingAdminAppointment(true);
+        try {
+            const {error} = await supabase.from("appointments").update({status: "cancelled"}).eq("id", appointment.id);
+            if (error) throw error;
+            setAppointments((current) => current.map((item) => item.id === appointment.id ? {...item, status: "cancelled"} : item));
+            setAppointmentConfirmation(null);
+            setSelectedAdminAppointment(null);
+        } catch {
             setPanelError("Não foi possível cancelar o agendamento.");
-            return;
+        } finally {
+            setIsCancellingAdminAppointment(false);
         }
-        setAppointments((current) => current.map((item) => item.id === appointment.id ? {...item, status: "cancelled"} : item));
-        setSelectedAdminAppointment(null);
     }
 
     async function permanentlyDeleteAppointment(appointmentId: string, expectedStatus: string) {
@@ -11524,14 +11573,10 @@ function AdminPanel() {
         appointment: AdminAppointment,
     ) {
         if (appointment.status !== "cancelled") return;
+        setAppointmentConfirmation({kind: "clear-cancelled", appointment});
+    }
 
-        const confirmed = window.confirm(
-            `Limpar do histórico o agendamento cancelado de ${formatAdminDate(
-                appointment.appointment_date,
-            )} às ${String(appointment.start_time).slice(0, 5)}?`,
-        );
-
-        if (!confirmed) return;
+    async function confirmClearCancelledAppointment(appointment: AdminAppointment) {
 
         setClearingCancelledAppointmentId(appointment.id);
         setPanelError("");
@@ -11542,6 +11587,7 @@ function AdminPanel() {
             setAppointments((current) =>
                 current.filter((item) => item.id !== appointment.id),
             );
+            setAppointmentConfirmation(null);
 
             setSelectedClient((current) =>
                 current
@@ -11579,13 +11625,10 @@ function AdminPanel() {
             appointment.status !== "pending"
         ) return;
 
-        const confirmed = window.confirm(
-            `Excluir definitivamente o agendamento confirmado de ${formatAdminDate(
-                appointment.appointment_date,
-            )} às ${String(appointment.start_time).slice(0, 5)}?\n\nEsse agendamento será removido e NÃO ficará no histórico como cancelado.`,
-        );
+        setAppointmentConfirmation({kind: "delete", appointment});
+    }
 
-        if (!confirmed) return;
+    async function confirmDeleteAppointment(appointment: AdminAppointment) {
 
         setDeletingConfirmedAppointmentId(appointment.id);
         setPanelError("");
@@ -11596,6 +11639,7 @@ function AdminPanel() {
             setAppointments((current) =>
                 current.filter((item) => item.id !== appointment.id),
             );
+            setAppointmentConfirmation(null);
 
             setSelectedClient((current) =>
                 current
@@ -11651,6 +11695,21 @@ function AdminPanel() {
         setSelectedClient(client);
     }
 
+    const isSelectedAppointmentEditorInline = Boolean(selectedAdminAppointment && selectedAdminAppointment.id === expandedAppointmentCardId);
+
+    useEffect(() => {
+        if (!selectedClient && !editingClient && !passwordResetClient && !selectedAdminAppointment && !swapStep) return;
+        const timer = window.setTimeout(() => {
+            const selector = selectedAdminAppointment
+                ? `#admin-appointment-card-${selectedAdminAppointment.id} .admin-appointment-edit-backdrop`
+                : swapStep && swapFirstClient
+                    ? `#admin-client-flow-${encodeURIComponent(swapFirstClient.key)} .admin-client-swap-flow`
+                    : ".admin-client-flow-backdrop";
+            document.querySelector(selector)?.scrollIntoView({behavior: "smooth", block: "nearest"});
+        }, 60);
+        return () => window.clearTimeout(timer);
+    }, [selectedClient, editingClient, passwordResetClient, selectedAdminAppointment, swapStep, swapFirstClient]);
+
     function openPasswordReset(client: AdminClient) {
         const profileId = client.key.startsWith("profile:") ? client.key.slice("profile:".length) : "";
         const profile = adminClientProfiles.find((item) => item.id === profileId);
@@ -11671,7 +11730,7 @@ function AdminPanel() {
         setPasswordResetError("");
         if (!passwordResetClient?.user_id) return setPasswordResetError("Esta cliente não possui uma conta de acesso vinculada.");
         if (passwordResetPassword !== passwordResetConfirmation) return setPasswordResetError("As senhas não coincidem.");
-        if (!passwordResetAuthorized || !window.confirm(`Confirma a redefinição da senha de ${passwordResetClient.full_name}? Confirme somente se a cliente solicitou ou autorizou esta alteração.`)) return;
+        if (!passwordResetAuthorized) return;
 
         setIsSavingPasswordReset(true);
         const {data, error} = await supabase.functions.invoke("admin-reset-client-password", {
@@ -11691,6 +11750,10 @@ function AdminPanel() {
 
     function openAppointmentFromClientHistory(appointment: AdminAppointment) {
         closeClientHistory();
+        setAppointmentSearch("");
+        setAgendaDate(appointment.appointment_date);
+        setPendingAppointmentNavigationId(appointment.id);
+        setAdminView("agenda");
         openAppointmentDetails(appointment);
     }
 
@@ -11705,6 +11768,7 @@ function AdminPanel() {
         resetNailRecordForm();
         clearNailRecordsForSelectionChange();
         setSelectedClient(null);
+        setAppointmentConfirmation(null);
     }
 
     const adminOverlayKey = selectedAdminAppointment || selectedClient || editingClient || passwordResetClient
@@ -12275,6 +12339,17 @@ function AdminPanel() {
             filterAdminClients(clients, clientSearch, clientAppointmentFilter, adminNow),
         [clients, clientSearch, clientAppointmentFilter, adminNow]);
 
+    const swapClientCandidates = useMemo(() => {
+        const query = swapClientSearch.trim().toLocaleLowerCase("pt-BR");
+        const digits = normalizeClientPhone(swapClientSearch);
+        return clients.filter((candidate) => {
+            if (candidate.key === swapFirstClient?.key) return false;
+            if (!query) return true;
+            return candidate.name.toLocaleLowerCase("pt-BR").includes(query)
+                || (digits.length > 0 && normalizeClientPhone(candidate.phone).includes(digits));
+        });
+    }, [clients, swapClientSearch, swapFirstClient]);
+
     function getSwappableAppointments(client: AdminClient) {
         return client.appointments
             .filter((item) => (item.status === "pending" || item.status === "confirmed") && getAppointmentDateTime(item).getTime() > Date.now())
@@ -12287,21 +12362,23 @@ function AdminPanel() {
         setSwapSecondClient(null);
         setSwapFirstAppointment(null);
         setSwapSecondAppointment(null);
+        setSwapClientSearch("");
         setSwapStep("first");
-        setIsSwapModalOpen(true);
     }
 
     function chooseFirstSwapAppointment(appointment: AdminAppointment) {
         setSwapFirstAppointment(appointment);
-        setSwapStep("second");
+        setSwapSecondClient(null);
+        setSwapSecondAppointment(null);
+        setSwapStep("client");
     }
 
     function openSwapClientAppointments(client: AdminClient) {
-        if (!swapFirstAppointment || swapFirstClient?.key === client.key) return;
+        if (swapFirstClient?.key === client.key) return;
         setSwapSecondClient(client);
         setSwapSecondAppointment(null);
-        setSwapStep("second");
-        setIsSwapModalOpen(true);
+        setSwapError("");
+        setSwapStep(getSwappableAppointments(client).length ? "second" : "cede-confirm");
     }
 
     function chooseSecondSwapAppointment(appointment: AdminAppointment, client: AdminClient) {
@@ -12310,19 +12387,15 @@ function AdminPanel() {
         setSwapStep("confirm");
     }
 
-    function closeAppointmentSwap() {
-        if (isSwapping) return;
+    function closeAppointmentSwap(force = false) {
+        if (isSwapping && !force) return;
         setSwapStep(null);
         setSwapFirstClient(null);
         setSwapSecondClient(null);
         setSwapFirstAppointment(null);
         setSwapSecondAppointment(null);
         setSwapError("");
-        setIsSwapModalOpen(false);
-    }
-
-    function dismissSwapModal() {
-        if (!isSwapping) setIsSwapModalOpen(false);
+        setSwapClientSearch("");
     }
 
     async function confirmAppointmentSwap() {
@@ -12346,7 +12419,48 @@ function AdminPanel() {
         }));
         setPanelSuccess("Horários trocados com sucesso.");
         setIsSwapping(false);
-        closeAppointmentSwap();
+        closeAppointmentSwap(true);
+    }
+
+    async function confirmAppointmentCession() {
+        if (!swapFirstClient || !swapSecondClient || !swapFirstAppointment || isSwapping) return;
+        const recipientProfileId = swapSecondClient.key.startsWith("profile:")
+            ? swapSecondClient.key.slice("profile:".length)
+            : adminClientProfiles.find((profile) => normalizeClientPhone(profile.phone ?? "") === normalizeClientPhone(swapSecondClient.phone))?.id;
+        const expectedClientId = swapFirstAppointment.client_id ?? (swapFirstClient.key.startsWith("profile:")
+            ? swapFirstClient.key.slice("profile:".length)
+            : adminClientProfiles.find((profile) => normalizeClientPhone(profile.phone ?? "") === normalizeClientPhone(swapFirstClient.phone))?.id ?? null);
+        if (!recipientProfileId) {
+            setSwapError("Não foi possível identificar o cadastro das duas clientes para transferir o horário.");
+            return;
+        }
+        setIsSwapping(true);
+        setSwapError("");
+        const {error} = await supabase.rpc("admin_transfer_appointment_to_client", {
+            p_appointment_id: swapFirstAppointment.id,
+            p_expected_client_id: expectedClientId,
+            p_expected_date: swapFirstAppointment.appointment_date,
+            p_expected_time: swapFirstAppointment.start_time,
+            p_new_client_id: recipientProfileId,
+        });
+        if (error) {
+            setSwapError(error.message || "Não foi possível transferir o horário.");
+            setIsSwapping(false);
+            return;
+        }
+        const recipientProfile = adminClientProfiles.find((profile) => profile.id === recipientProfileId);
+        setAppointments((current) => current.map((item) => item.id === swapFirstAppointment.id ? {
+            ...item,
+            client_id: recipientProfileId,
+            client_name: swapSecondClient.name,
+            client_phone: swapSecondClient.phone,
+            client_email: recipientProfile?.email ?? null,
+            musical_taste: recipientProfile?.musical_taste ?? null,
+            confirmation_sent_at: null,
+        } : item));
+        setPanelSuccess(`Horário cedido para ${swapSecondClient.name}.`);
+        setIsSwapping(false);
+        closeAppointmentSwap(true);
     }
 
     useEffect(() => {
@@ -12568,7 +12682,6 @@ function AdminPanel() {
         adminBlocks,
     ]);
 
-
     const manualDisplayedTimes = useMemo(() => {
         // Preserva a seleção especial do Admin, mas nunca recoloca um horário bloqueado.
         if (manualTime && manualSelectedService && hasScheduleBlockConflict(
@@ -12649,6 +12762,50 @@ function AdminPanel() {
         });
 
         setIsLoadingClientAnamnesis(false);
+    }
+
+    async function createAdminClient(event: FormEvent<HTMLFormElement>) {
+        event.preventDefault();
+        const fullName = newClientName.trim();
+        const phone = formatBrazilianPhone(newClientPhone);
+        const phoneDigits = normalizeClientPhone(phone);
+        const email = newClientEmail.trim().toLowerCase();
+        if (!fullName || phoneDigits.length < 10) {
+            setNewClientError("Informe o nome completo e um telefone válido.");
+            return;
+        }
+        if (adminClientProfiles.some((profile) => normalizeClientPhone(profile.phone ?? "") === phoneDigits)) {
+            setNewClientError("Já existe um cadastro com este telefone. Pesquise pelo nome ou telefone na lista.");
+            return;
+        }
+
+        setIsCreatingClient(true);
+        setNewClientError("");
+        setNewClientSuccess("");
+        try {
+            const {data, error} = await supabase.from("client_profiles").insert({
+                full_name: fullName,
+                phone,
+                email: email || null,
+            }).select("id, full_name, phone, email, musical_taste, phone_digits, user_id, profile_photo_path, created_at, updated_at").single();
+            if (error) throw error;
+            const profile = data as ClientProfile;
+            setAdminClientProfiles((current) => [...current, profile]);
+            setClientAppointmentFilter("all");
+            setClientSearch(profile.full_name);
+            setExpandedClientCardKey(`profile:${profile.id}`);
+            setNewClientName("");
+            setNewClientPhone("");
+            setNewClientEmail("");
+            setShowClientCreateForm(false);
+            setNewClientSuccess(`Cadastro de ${profile.full_name} criado. A cliente poderá vincular o acesso ao criar a conta com este telefone.`);
+            window.setTimeout(() => document.getElementById(`admin-client-card-${encodeURIComponent(`profile:${profile.id}`)}`)?.scrollIntoView({behavior: "smooth", block: "center"}), 80);
+        } catch (error) {
+            const detail = error as {message?: string; code?: string};
+            setNewClientError(detail.code === "23505" ? "Já existe um cadastro com estes dados." : detail.message || "Não foi possível cadastrar a cliente. Tente novamente.");
+        } finally {
+            setIsCreatingClient(false);
+        }
     }
 
     async function openClientEditor(client: AdminClient) {
@@ -12793,13 +12950,12 @@ function AdminPanel() {
     }
 
     async function deleteClient(client: AdminClient) {
-        if (!window.confirm(`Remover ${client.name} da lista de clientes? O histórico financeiro e os agendamentos serão preservados.`)) return;
-
         const appointmentIds = client.appointments.map((appointment) => appointment.id);
 
         if (!appointmentIds.length) {
             clearNailRecordsForSelectionChange();
             setSelectedClient(null);
+            setClientPendingRemoval(null);
             return;
         }
 
@@ -12826,6 +12982,7 @@ function AdminPanel() {
 
             clearNailRecordsForSelectionChange();
             setSelectedClient(null);
+            setClientPendingRemoval(null);
         } catch (error) {
             console.error("Erro ao remover cliente da lista:", error);
             setPanelError("Não foi possível remover a cliente da lista.");
@@ -12954,57 +13111,20 @@ function AdminPanel() {
                 .sort(compareAdminAgendaAppointments),
         [appointments, agendaDate, adminNow]);
 
-    const filteredAppointmentSearchClients = useMemo(() => {
-        const query = appointmentSearch
-            .trim()
-            .toLocaleLowerCase("pt-BR");
-        const digits = appointmentSearch.replace(/\D/g, "");
-
-        if (!query) return [] as AdminClient[];
-
-        return clients
-            .filter((client) => {
-                const normalizedName = client.name
-                    .trim()
-                    .toLocaleLowerCase("pt-BR");
-                const clientPhoneDigits = client.phone.replace(/\D/g, "");
-
-                return (
-                    normalizedName.includes(query) ||
-                    (Boolean(digits) && clientPhoneDigits.includes(digits))
-                );
-            })
-            .slice(0, 8);
-    }, [clients, appointmentSearch]);
-
-    const filteredAgendaAppointments = useMemo(() => {
-        if (!appointmentSearch.trim()) return agendaAppointments;
-
-        const seenAppointmentIds = new Set<string>();
-
-        return filteredAppointmentSearchClients
-            .flatMap((client) => client.appointments)
-            .filter(shouldShowAppointmentCardInAdminAgenda)
-            .filter((appointment) => {
-                if (seenAppointmentIds.has(appointment.id)) return false;
-                seenAppointmentIds.add(appointment.id);
-                return true;
-            })
-            .sort((first, second) =>
-                `${first.appointment_date}${String(first.start_time).slice(0, 5)}`
-                    .localeCompare(
-                        `${second.appointment_date}${String(second.start_time).slice(0, 5)}`,
-                    ),
-            );
-    }, [agendaAppointments, filteredAppointmentSearchClients, appointmentSearch, adminNow]);
+    const agendaDateAppointmentCount = useMemo(() => appointments.filter((appointment) => appointment.appointment_date === agendaDate && !["cancelled", "no-show"].includes(appointment.status) && shouldShowAppointmentCardInAdminAgenda(appointment)).length, [appointments, agendaDate, adminNow]);
 
     const dailyAgendaEntries = useMemo(
         () => mergeAdminAgendaItems(
-            filteredAgendaAppointments,
+            agendaAppointments,
             adminBlocks.filter((block) => block.block_date === agendaDate),
-            !appointmentSearch.trim(),
-        ),
-        [filteredAgendaAppointments, adminBlocks, agendaDate, appointmentSearch],
+            true,
+        ).sort((first, second) => {
+            const firstFinished = first.kind === "appointment" && ["completed", "cancelled", "no-show"].includes(first.appointment.status);
+            const secondFinished = second.kind === "appointment" && ["completed", "cancelled", "no-show"].includes(second.appointment.status);
+            if (firstFinished !== secondFinished) return firstFinished ? 1 : -1;
+            return first.startTime.slice(0, 5).localeCompare(second.startTime.slice(0, 5));
+        }),
+        [agendaAppointments, adminBlocks, agendaDate],
     );
 
     const agendaAvailableTimes = useMemo(() => {
@@ -13098,7 +13218,7 @@ function AdminPanel() {
 
     useEffect(() => {
         if (adminView !== "agenda" || !pendingAppointmentNavigationId) return;
-        const targetAppointment = filteredAgendaAppointments.find(
+        const targetAppointment = agendaAppointments.find(
             (appointment) => appointment.id === pendingAppointmentNavigationId,
         );
         if (!targetAppointment) return;
@@ -13109,7 +13229,7 @@ function AdminPanel() {
             setPendingAppointmentNavigationId(null);
         });
         return () => window.cancelAnimationFrame(frame);
-    }, [adminView, filteredAgendaAppointments, pendingAppointmentNavigationId]);
+    }, [adminView, agendaAppointments, pendingAppointmentNavigationId]);
 
     function addMonthsToAgendaMonth(monthValue: string, amount: number) {
         const [year, month] = monthValue.split("-").map(Number);
@@ -13168,42 +13288,38 @@ function AdminPanel() {
         });
     }, [financeMonth]);
 
-    const financeMonthOptions = [
-        "Janeiro",
-        "Fevereiro",
-        "Março",
-        "Abril",
-        "Maio",
-        "Junho",
-        "Julho",
-        "Agosto",
-        "Setembro",
-        "Outubro",
-        "Novembro",
-        "Dezembro",
-    ];
+    const financeMonthBounds = useMemo(() => {
+        const currentMonth = formatDateForInput(new Date()).slice(0, 7);
+        const financialAppointmentMonths = appointments
+            .filter((appointment) => !["cancelled", "no-show"].includes(appointment.status))
+            .map((appointment) => appointment.appointment_date.slice(0, 7));
+        const firstMonths = financialAppointmentMonths.sort();
+        const futureActiveAppointments = appointments
+            .filter((appointment) => !["cancelled", "no-show"].includes(appointment.status) && appointment.appointment_date >= currentMonth + "-01")
+            .map((appointment) => appointment.appointment_date.slice(0, 7))
+            .sort();
+        return {
+            first: firstMonths[0] ?? currentMonth,
+            last: futureActiveAppointments.at(-1) ?? currentMonth,
+        };
+    }, [appointments]);
 
-    function selectFinanceMonth(monthIndex: number) {
-        const month = String(monthIndex + 1).padStart(2, "0");
-        setFinanceMonth(`${financePickerYear}-${month}`);
-        setShowFinanceMonthPicker(false);
-    }
+    const financeMonthOptions = useMemo(() => {
+        const [firstYear, firstMonth] = financeMonthBounds.first.split("-").map(Number);
+        const [lastYear, lastMonth] = financeMonthBounds.last.split("-").map(Number);
+        const count = Math.max(1, (lastYear - firstYear) * 12 + lastMonth - firstMonth + 1);
+        return Array.from({length: count}, (_, index) => {
+        const value = addMonthsToFinanceMonth(financeMonthBounds.first, index);
+        const [year, month] = value.split("-").map(Number);
+        return {value, label: new Date(year, month - 1, 1, 12).toLocaleDateString("pt-BR", {month: "long", year: "numeric"})};
+        });
+    }, [financeMonthBounds]);
 
-    function openFinanceMonthPicker() {
-        const [year] = financeMonth.split("-").map(Number);
-        setFinancePickerYear(year);
-        setShowFinanceMonthPicker((current) => !current);
-    }
-
-    function selectCurrentFinanceMonth() {
-        const now = new Date();
-        setFinanceMonth(
-            `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`,
-        );
-        setFinancePickerYear(now.getFullYear());
-        setShowFinanceMonthPicker(false);
-    }
-
+    useEffect(() => {
+        if (!isAuthenticated || isLoading || hasInitializedFinanceMonth.current) return;
+        setFinanceMonth(financeMonthBounds.first);
+        hasInitializedFinanceMonth.current = true;
+    }, [isAuthenticated, isLoading, financeMonthBounds.first]);
     const financeAppointments = useMemo(
         () => appointments.filter((appointment) => appointment.appointment_date.startsWith(financeMonth)),
         [appointments, financeMonth],
@@ -13250,11 +13366,16 @@ function AdminPanel() {
         );
     }, [completedFinanceAppointments, scheduledFinanceAppointments, adminNow, adminServices]);
 
+    const financeReceivedCents = financeServiceSummary.reduce((total, service) => total + service.completedCents, 0);
+    const financeReceivableCents = financeServiceSummary.reduce((total, service) => total + service.scheduledCents, 0);
+    const financeAppointmentCount = financeServiceSummary.reduce((total, service) => total + service.completedCount + service.scheduledCount, 0);
+
     function getNotificationKey(appointmentId: string, type: WhatsAppNotificationType) {
         return `${appointmentId}:${type}`;
     }
 
     function getAdminAppointmentDisplayStatusLabel(appointment: AdminAppointment) {
+        if (appointment.completion_recorded_without_time) return "Antecipada";
         if (appointment.status === "cancelled") return "Cancelado";
         if (appointment.status === "completed") return "Realizado";
         if (appointment.status === "no-show") return "Não compareceu";
@@ -13329,16 +13450,17 @@ function AdminPanel() {
         if (!["pending", "confirmed"].includes(appointment.status)) return [] as WhatsAppNotificationType[];
 
         const appointmentTime = getAppointmentDateTime(appointment).getTime();
-        const difference = appointmentTime - notificationClock;
-        const hour = 60 * 60 * 1000;
+        const [year, month, day] = appointment.appointment_date.split("-").map(Number);
+        const availableFrom = new Date(year, month - 1, day - 1, 6, 0, 0, 0).getTime();
         const types: WhatsAppNotificationType[] = [];
 
-        if (difference > 2 * hour && difference <= 40 * hour) {
+        if (notificationClock >= availableFrom && notificationClock < appointmentTime) {
             types.push("attendance-confirmation");
         }
 
         // A segunda mensagem automática, que aparecia quando faltavam
-        // até 2 horas para o atendimento, foi desativada por enquanto.
+        // As confirmações ficam disponíveis às 6h do dia anterior,
+        // independentemente do horário marcado.
         return types;
     }, [notificationClock]);
 
@@ -13359,12 +13481,6 @@ function AdminPanel() {
             );
     }, [appointments, getDueNotificationTypes]);
 
-
-    const scheduleConfigVisibleWeekDates = useMemo(
-        () => getManualWeekDates(scheduleConfigWeekReferenceDate),
-        [scheduleConfigWeekReferenceDate],
-    );
-
     const scheduleConfigTimes = useMemo(
         () =>
             getConfiguredClientStartMinutes(
@@ -13374,39 +13490,105 @@ function AdminPanel() {
         [scheduleConfigDate, adminTimeOverrides],
     );
 
+    const filteredScheduleEntryClients = useMemo(() => {
+        const query = scheduleEntryClientSearch.trim().toLocaleLowerCase("pt-BR");
+        const digits = scheduleEntryClientSearch.replace(/\D/g, "");
+        if (!query) return [] as AdminBookingClient[];
+        return manualBookingClients.filter((client) =>
+            client.name.toLocaleLowerCase("pt-BR").includes(query) ||
+            (digits.length > 0 && client.phone.replace(/\D/g, "").includes(digits)),
+        ).slice(0, 6);
+    }, [manualBookingClients, scheduleEntryClientSearch]);
+
+    async function createScheduleEntry() {
+        setScheduleConfigError("");
+        setScheduleConfigSuccess("");
+        const time = normalizeScheduleConfigTime(scheduleEntryTime);
+        const service = adminServices.find((item) => String(item.id) === scheduleEntryServiceId);
+        if (!scheduleConfigDate || scheduleConfigDate < formatDateForInput(new Date())) {
+            setScheduleConfigError("Escolha uma data futura ou de hoje.");
+            return;
+        }
+        if (!time) {
+            setScheduleConfigError("Informe um horário válido.");
+            return;
+        }
+        const chosenDateTime = new Date(scheduleConfigDate + "T" + time + ":00");
+        if (chosenDateTime <= new Date()) {
+            setScheduleConfigError("Não é possível criar um horário que já passou.");
+            return;
+        }
+        const isAlreadyAvailable = scheduleConfigTimes.includes(time);
+        if (isAlreadyAvailable && !scheduleEntryClient) {
+            setScheduleConfigError("Esse horário já está disponível nessa data.");
+            return;
+        }
+        if (scheduleEntryClient && !service) {
+            setScheduleConfigError("Selecione o serviço para vincular o agendamento.");
+            return;
+        }
+        if (scheduleEntryClient && !scheduleEntryClient.profileId) {
+            setScheduleConfigError("Esta cliente ainda não tem um perfil vinculado para receber agendamento.");
+            return;
+        }
+        if (manualAppointmentConflicts(scheduleConfigDate, time, scheduleEntryClient && service ? service.duration_minutes : 30)) {
+            setScheduleConfigError("Este horário entra em conflito com outro agendamento ou bloqueio.");
+            return;
+        }
+
+        const needsDateOverride = !isAlreadyAvailable;
+        setIsSavingScheduleConfig(true);
+        try {
+            if (needsDateOverride) await addScheduleTimeOverride(time);
+            if (scheduleEntryClient && service) {
+                const {data, error} = await supabase.rpc("admin_create_client_appointment", {
+                    p_client_profile_id: scheduleEntryClient.profileId,
+                    p_client_name: scheduleEntryClient.name,
+                    p_client_phone: scheduleEntryClient.phone,
+                    p_client_email: scheduleEntryClient.email || null,
+                    p_service_name: service.name,
+                    p_appointment_date: scheduleConfigDate,
+                    p_start_time: time,
+                    p_duration_minutes: service.duration_minutes,
+                    p_price_cents: service.price_cents,
+                });
+                if (error) {
+                    if (needsDateOverride) await removeScheduleTimeOverride(time).catch(() => undefined);
+                    throw error;
+                }
+                const row = Array.isArray(data) ? data[0] : data;
+                if (!row?.id) {
+                    if (needsDateOverride) await removeScheduleTimeOverride(time).catch(() => undefined);
+                    throw new Error("O agendamento não retornou os dados esperados.");
+                }
+                setAppointments((current) => [...current.filter((item) => item.id !== row.id), row as AdminAppointment]);
+                setScheduleConfigSuccess(`Agendamento de ${scheduleEntryClient.name} criado para ${time}.`);
+            } else {
+                setScheduleConfigSuccess(`Horário aberto às ${time} criado para ${new Date(`${scheduleConfigDate}T12:00:00`).toLocaleDateString("pt-BR")}.`);
+            }
+            setScheduleEntryTime("");
+            setScheduleEntryClientSearch("");
+            setScheduleEntryClient(null);
+            setScheduleEntryServiceId("");
+        } catch (error) {
+            console.error("Erro ao criar horário:", error);
+            setScheduleConfigError(error instanceof Error ? error.message : "Não foi possível criar o horário.");
+        } finally {
+            setIsSavingScheduleConfig(false);
+        }
+    }
+
     function selectScheduleConfigDate(date: string) {
         const today = formatDateForInput(new Date());
         if (date < today) return;
 
         const selected = new Date(`${date}T12:00:00`);
         setScheduleConfigDate(date);
-        setScheduleConfigWeekReferenceDate(date);
         setScheduleConfigCalendarMonth(
             new Date(selected.getFullYear(), selected.getMonth(), 1),
         );
-        setScheduleConfigEditingTime(null);
-        setScheduleConfigEditedTime("");
-        setScheduleConfigNewTime("");
         setScheduleConfigError("");
         setScheduleConfigSuccess("");
-    }
-
-    function moveScheduleConfigWeek(amount: number) {
-        const currentWeek = getManualWeekDates(scheduleConfigWeekReferenceDate);
-        const nextReference = addDaysToInputDate(currentWeek[0], amount * 7);
-        const nextWeek = getManualWeekDates(nextReference);
-        const today = formatDateForInput(new Date());
-        const firstSelectable = nextWeek.find((date) => date >= today);
-
-        setScheduleConfigWeekReferenceDate(nextReference);
-        setScheduleConfigEditingTime(null);
-        setScheduleConfigEditedTime("");
-        setScheduleConfigError("");
-        setScheduleConfigSuccess("");
-
-        if (firstSelectable) {
-            setScheduleConfigDate(firstSelectable);
-        }
     }
 
     function normalizeScheduleConfigTime(value: string) {
@@ -13491,254 +13673,14 @@ function AdminPanel() {
         await saveScheduleTimeOverride(time, false);
     }
 
-    async function addScheduleConfigTime() {
-        setScheduleConfigError("");
-        setScheduleConfigSuccess("");
-
-        const normalizedTime = normalizeScheduleConfigTime(scheduleConfigNewTime);
-
-        if (!normalizedTime) {
-            setScheduleConfigError("Informe um horário válido.");
-            return;
-        }
-
-        if (scheduleConfigTimes.includes(normalizedTime)) {
-            setScheduleConfigError("Esse horário já está disponível nessa data.");
-            return;
-        }
-
-        setIsSavingScheduleConfig(true);
-
-        try {
-            await addScheduleTimeOverride(normalizedTime);
-            setScheduleConfigNewTime("");
-            setScheduleConfigSuccess(
-                `Horário ${normalizedTime} adicionado somente em ${new Date(`${scheduleConfigDate}T12:00:00`).toLocaleDateString("pt-BR")}.`,
-            );
-        } catch (error) {
-            console.error("Erro ao adicionar exceção de horário:", error);
-            setScheduleConfigError("Não foi possível adicionar esse horário.");
-        } finally {
-            setIsSavingScheduleConfig(false);
-        }
-    }
-
-    async function removeScheduleConfigTime(time: string) {
-        const confirmed = window.confirm(
-            `Remover ${time} somente de ${new Date(`${scheduleConfigDate}T12:00:00`).toLocaleDateString("pt-BR")}?`,
-        );
-
-        if (!confirmed) return;
-
-        setScheduleConfigError("");
-        setScheduleConfigSuccess("");
-        setIsSavingScheduleConfig(true);
-
-        try {
-            await removeScheduleTimeOverride(time);
-            setScheduleConfigEditingTime(null);
-            setScheduleConfigEditedTime("");
-            setScheduleConfigSuccess(
-                `Horário ${time} removido somente dessa data.`,
-            );
-        } catch (error) {
-            console.error("Erro ao remover exceção de horário:", error);
-            setScheduleConfigError("Não foi possível remover esse horário.");
-        } finally {
-            setIsSavingScheduleConfig(false);
-        }
-    }
-
-    function beginEditScheduleConfigTime(time: string) {
-        setScheduleConfigEditingTime(time);
-        setScheduleConfigEditedTime(time);
-        setScheduleConfigError("");
-        setScheduleConfigSuccess("");
-    }
-
-    async function saveEditedScheduleConfigTime() {
-        if (!scheduleConfigEditingTime) return;
-
-        const normalizedNewTime = normalizeScheduleConfigTime(
-            scheduleConfigEditedTime,
-        );
-
-        if (!normalizedNewTime) {
-            setScheduleConfigError("Informe um novo horário válido.");
-            return;
-        }
-
-        if (normalizedNewTime === scheduleConfigEditingTime) {
-            setScheduleConfigEditingTime(null);
-            setScheduleConfigEditedTime("");
-            return;
-        }
-
-        if (scheduleConfigTimes.includes(normalizedNewTime)) {
-            setScheduleConfigError("O novo horário já existe nessa data.");
-            return;
-        }
-
-        setScheduleConfigError("");
-        setScheduleConfigSuccess("");
-        setIsSavingScheduleConfig(true);
-
-        try {
-            const {data, error} = await supabase
-                .from("schedule_time_overrides")
-                .upsert(
-                    [
-                        {
-                            override_date: scheduleConfigDate,
-                            start_time: scheduleConfigEditingTime,
-                            is_available: false,
-                            updated_at: new Date().toISOString(),
-                        },
-                        {
-                            override_date: scheduleConfigDate,
-                            start_time: normalizedNewTime,
-                            is_available: true,
-                            updated_at: new Date().toISOString(),
-                        },
-                    ],
-                    {onConflict: "override_date,start_time"},
-                )
-                .select("id, override_date, start_time, is_available, created_at, updated_at");
-
-            if (error) throw error;
-
-            mergeSavedTimeOverrides((data ?? []) as ScheduleTimeOverride[]);
-            setScheduleConfigEditingTime(null);
-            setScheduleConfigEditedTime("");
-            setScheduleConfigSuccess(
-                `Horário alterado de ${scheduleConfigEditingTime} para ${normalizedNewTime} somente nessa data.`,
-            );
-        } catch (error) {
-            console.error("Erro ao alterar exceção de horário:", error);
-            setScheduleConfigError("Não foi possível alterar esse horário.");
-        } finally {
-            setIsSavingScheduleConfig(false);
-        }
-    }
-
-    const blockVisibleWeekDates = useMemo(
-        () => getManualWeekDates(blockWeekReferenceDate),
-        [blockWeekReferenceDate],
-    );
-
     function selectBlockDate(date: string) {
         const today = formatEstablishmentDate(new Date());
         if (date < today) return;
-
-        const selected = new Date(`${date}T12:00:00`);
+        const selected = new Date(date + "T12:00:00");
         setBlockDate(date);
-        setBlockWeekReferenceDate(date);
-        setBlockCalendarMonth(
-            new Date(selected.getFullYear(), selected.getMonth(), 1),
-        );
-        setSelectedBlockTimes([]);
+        setBlockCalendarMonth(new Date(selected.getFullYear(), selected.getMonth(), 1));
         setBlockError("");
-        setEditingPersonalBlockId(null);
-        setPersonalBlockStart("");
-        setPersonalBlockEnd("");
-        setPersonalBlockReason("");
     }
-
-    function moveBlockWeek(amount: number) {
-        const currentWeek = getManualWeekDates(blockWeekReferenceDate);
-        const nextReference = addDaysToInputDate(currentWeek[0], amount * 7);
-        const nextWeek = getManualWeekDates(nextReference);
-        const today = formatEstablishmentDate(new Date());
-        const firstSelectable = nextWeek.find((date) => date >= today);
-
-        setBlockWeekReferenceDate(nextReference);
-        setSelectedBlockTimes([]);
-        setBlockError("");
-
-        if (firstSelectable) {
-            setBlockDate(firstSelectable);
-        }
-    }
-
-    const blockWeekMonthLabel = useMemo(() => {
-        const reference = new Date(`${blockDate}T12:00:00`);
-        return reference.toLocaleDateString("pt-BR", {
-            month: "long",
-            year: "numeric",
-        });
-    }, [blockDate]);
-
-    const blockAvailableTimes = useMemo(() => {
-        const candidateStarts = getConfiguredClientStartMinutes(blockDate, adminTimeOverrides);
-
-        const occupied = appointments
-            .filter(
-                (item) =>
-                    item.appointment_date === blockDate &&
-                    item.status !== "cancelled" && item.status !== "no-show",
-            )
-            .map((item) => {
-                const start = getMinutesFromTime(item.start_time);
-                return {start, end: start + getAgendaDurationMinutes(item.duration_minutes)};
-            });
-
-        return candidateStarts
-            .filter((start) => {
-                const end = getConfiguredClientBlockEndMinutes(start, candidateStarts);
-                const isOccupied = occupied.some((item) =>
-                    intervalsOverlap(start, end, item.start, item.end),
-                );
-
-                return !isOccupied && !hasScheduleBlockConflict(
-                    adminBlocks, blockDate, minutesToTime(start), end - start,
-                );
-            })
-            .map(minutesToTime);
-    }, [appointments, adminBlocks, blockDate, adminTimeOverrides]);
-
-    useEffect(() => {
-        setSelectedBlockTimes((current) => current.filter((time) => blockAvailableTimes.includes(time)));
-    }, [blockAvailableTimes]);
-
-    async function saveSelectedBlocks() {
-        if (!selectedBlockTimes.length || selectedBlockTimes.some((time) => !blockAvailableTimes.includes(time))) {
-            setBlockError("Selecione pelo menos um horário.");
-            return;
-        }
-        setIsSavingBlock(true);
-        setBlockError("");
-        const configuredStarts = getConfiguredClientStartMinutes(blockDate, adminTimeOverrides);
-        const rows = selectedBlockTimes.map((time) => ({
-            block_date: blockDate,
-            start_time: time,
-            end_time: minutesToTime(getConfiguredClientBlockEndMinutes(getMinutesFromTime(time), configuredStarts)),
-            reason: blockReason.trim() || null,
-        }));
-        const {error} = await supabase.from("schedule_blocks").insert(rows);
-        if (error) {
-            console.error("Erro ao bloquear horários:", error);
-            setBlockError("Não foi possível bloquear os horários selecionados.");
-            setIsSavingBlock(false);
-            return;
-        }
-        const {data: refreshedBlocks, error: refreshError} = await supabase.rpc(
-            "admin_list_schedule_blocks",
-            {p_block_date: blockDate},
-        );
-        if (refreshError) {
-            setBlockError("Os bloqueios foram gravados, mas não foi possível atualizar a lista. Recarregue a agenda.");
-            setIsSavingBlock(false);
-            return;
-        }
-        setAdminBlocks((current) => [
-            ...current.filter((item) => item.block_date !== blockDate),
-            ...((refreshedBlocks ?? []) as AdminScheduleBlock[]),
-        ]);
-        setSelectedBlockTimes([]);
-        setBlockReason("");
-        setIsSavingBlock(false);
-    }
-
     async function deleteScheduleBlock(blockId: string) {
         const block = adminBlocks.find((item) => item.id === blockId);
         const {error} = block?.is_personal_commitment
@@ -13746,20 +13688,22 @@ function AdminPanel() {
             : await supabase.from("schedule_blocks").delete().eq("id", blockId);
         if (error) {
             setBlockError("Não foi possível remover o bloqueio.");
-            return;
+            return false;
         }
         setAdminBlocks((current) => current.filter((item) => item.id !== blockId));
+        return true;
     }
 
     function openPersonalBlockEditor(block: AdminScheduleBlock) {
         if (!block.is_personal_commitment) return;
+        setPersonalBlockEditorReturnView(adminView === "blocks" ? "blocks" : "agenda");
         setBlockDate(block.block_date);
-        setBlockWeekReferenceDate(block.block_date);
         setBlockCalendarMonth(new Date(`${block.block_date}T12:00:00`));
         setEditingPersonalBlockId(block.id);
         setPersonalBlockStart(String(block.start_time).slice(0, 5));
         setPersonalBlockEnd(String(block.end_time).slice(0, 5));
         setPersonalBlockReason(block.reason ?? "");
+        setIsCreatingPersonalBlock(true);
         setBlockError("");
         setAdminView("blocks");
         window.setTimeout(() => document.getElementById("admin-personal-block-form")?.scrollIntoView({behavior: "smooth", block: "center"}), 40);
@@ -13770,11 +13714,14 @@ function AdminPanel() {
         setPersonalBlockStart("");
         setPersonalBlockEnd("");
         setPersonalBlockReason("");
+        setIsCreatingPersonalBlock(false);
         setBlockError("");
+        setAdminView(personalBlockEditorReturnView);
     }
 
     async function savePersonalScheduleBlock(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
+        const wasEditing = Boolean(editingPersonalBlockId);
         const reason = personalBlockReason.trim();
         if (!blockDate || !personalBlockStart || !personalBlockEnd || !reason) {
             setBlockError("Informe a data, os horários e a justificativa.");
@@ -13833,7 +13780,15 @@ function AdminPanel() {
                 ? current.map((block) => block.id === savedBlock.id ? savedBlock : block)
                 : [...current, savedBlock],
             );
-            cancelPersonalBlockEdit();
+            if (wasEditing) {
+                cancelPersonalBlockEdit();
+            } else {
+                setPersonalBlockStart("");
+                setPersonalBlockEnd("");
+                setPersonalBlockReason("");
+                setIsCreatingPersonalBlock(false);
+                setBlockError("");
+            }
         } catch (error) {
             const message = error instanceof Error ? error.message : String((error as {message?: unknown})?.message ?? error);
             setBlockError(message.toLowerCase().includes("conflit") || message.toLowerCase().includes("agendamento")
@@ -13845,9 +13800,20 @@ function AdminPanel() {
     }
 
     async function confirmAndDeleteScheduleBlock(block: AdminScheduleBlock) {
-        const reason = block.reason?.trim() ? `\n\n${block.reason.trim()}` : "";
-        if (!window.confirm(`Remover o bloqueio de ${String(block.start_time).slice(0, 5)} a ${String(block.end_time).slice(0, 5)} em ${formatAdminDate(block.block_date)}?${reason}`)) return;
-        await deleteScheduleBlock(block.id);
+        setScheduleBlockPendingDelete(block);
+    }
+
+    async function removePendingScheduleBlock() {
+        if (!scheduleBlockPendingDelete) return;
+        setBlockError("");
+        setIsDeletingScheduleBlock(true);
+        try {
+            if (await deleteScheduleBlock(scheduleBlockPendingDelete.id)) {
+                setScheduleBlockPendingDelete(null);
+            }
+        } finally {
+            setIsDeletingScheduleBlock(false);
+        }
     }
 
     function resetServiceForm() {
@@ -13855,6 +13821,7 @@ function AdminPanel() {
         setServiceFormPrice("");
         setServiceFormDuration("");
         setEditingServiceId(null);
+        setShowServiceForm(false);
     }
 
     function openServiceEditor(service: AdminServiceSetting) {
@@ -13862,6 +13829,7 @@ function AdminPanel() {
         setServiceFormPrice((service.price_cents / 100).toFixed(2).replace(".", ","));
         setServiceFormDuration(String(service.duration_minutes));
         setEditingServiceId(service.id);
+        setShowServiceForm(true);
         setExpandedServiceId(service.id);
         setSettingsError("");
         setSettingsSuccess("");
@@ -13908,7 +13876,7 @@ function AdminPanel() {
                     duration_minutes: durationMinutes,
                 })
                 .eq("id", editingServiceId)
-                .select("id, name, description, duration_minutes, price_cents, display_order")
+                .select("id, name, description, duration_minutes, price_cents, display_order, is_active")
                 .single();
 
             if (error || !data) {
@@ -13954,7 +13922,7 @@ function AdminPanel() {
                 is_active: true,
                 display_order: 0,
             })
-            .select("id, name, description, duration_minutes, price_cents, display_order")
+            .select("id, name, description, duration_minutes, price_cents, display_order, is_active")
             .single();
 
         if (error || !data) {
@@ -13984,13 +13952,29 @@ function AdminPanel() {
         resetServiceForm();
     }
 
+    async function toggleServiceAvailability(service: AdminServiceSetting) {
+        if (serviceAvailabilitySavingId !== null) return;
+        setSettingsError("");
+        setSettingsSuccess("");
+        setServiceAvailabilitySavingId(service.id);
+        const {data, error} = await supabase
+            .from("services")
+            .update({is_active: !service.is_active})
+            .eq("id", service.id)
+            .select("id, is_active")
+            .single();
+        if (error || !data) {
+            console.error("Erro ao alterar disponibilidade do serviço:", error);
+            setSettingsError("Não foi possível alterar a disponibilidade do serviço.");
+            setServiceAvailabilitySavingId(null);
+            return;
+        }
+        setAdminServices((current) => current.map((item) => item.id === service.id ? {...item, is_active: Boolean(data.is_active)} : item));
+        setSettingsSuccess(data.is_active ? `Serviço “${service.name}” disponível para agendamento.` : `Serviço “${service.name}” indisponível para agendamento.`);
+        setServiceAvailabilitySavingId(null);
+    }
+
     async function deleteAdminService(service: AdminServiceSetting) {
-        const confirmed = window.confirm(
-            `Excluir o serviço “${service.name}”? Ele deixará de aparecer para as clientes.`,
-        );
-
-        if (!confirmed) return;
-
         setSettingsError("");
         setSettingsSuccess("");
         setDeletingServiceId(service.id);
@@ -14021,6 +14005,7 @@ function AdminPanel() {
 
         setSettingsSuccess(`Serviço “${service.name}” excluído.`);
         setDeletingServiceId(null);
+        setServicePendingDeleteId(null);
     }
 
     function getAppointmentStatusLabel(status: AdminAppointment["status"]) {
@@ -14158,62 +14143,6 @@ function AdminPanel() {
         }, 40);
     }
 
-    function openNewAppointmentForClient(client: AdminClient) {
-        const clientPhoneDigits = normalizeClientPhone(client.phone);
-        const bookingClient = manualBookingClients.find((candidate) => {
-            const candidatePhoneDigits = normalizeClientPhone(candidate.phone);
-
-            if (clientPhoneDigits && candidatePhoneDigits) {
-                return clientPhoneDigits === candidatePhoneDigits;
-            }
-
-            return (
-                candidate.name.trim().toLocaleLowerCase("pt-BR") ===
-                client.name.trim().toLocaleLowerCase("pt-BR") &&
-                candidate.email.trim().toLocaleLowerCase("pt-BR") ===
-                client.email.trim().toLocaleLowerCase("pt-BR")
-            );
-        }) ?? {
-            key: client.key,
-            profileId: client.key.startsWith("profile:")
-                ? client.key.slice("profile:".length)
-                : null,
-            name: client.name,
-            phone: client.phone,
-            email: client.email,
-        };
-
-        setManualDate(agendaDate);
-        setManualWeekReferenceDate(agendaDate);
-        setManualTime("");
-
-        const selectedDate = new Date(`${agendaDate}T12:00:00`);
-        setManualCalendarMonth(
-            new Date(
-                selectedDate.getFullYear(),
-                selectedDate.getMonth(),
-                1,
-            ),
-        );
-
-        setSelectedManualClient(bookingClient);
-        setManualClientSearch(bookingClient.name);
-        setManualError("");
-        setManualSuccess("");
-        setShowManualMonthCalendar(true);
-        setShowManualForm(true);
-        setAdminView("new");
-
-        window.setTimeout(() => {
-            document
-                .getElementById("admin-active-content")
-                ?.scrollIntoView({
-                    behavior: "smooth",
-                    block: "start",
-                });
-        }, 40);
-    }
-
     async function toggleAppointmentPayment(appointment: AdminAppointment) {
         if (updatingPaymentAppointmentIds.includes(appointment.id)) return;
 
@@ -14313,7 +14242,7 @@ function AdminPanel() {
         return (
             <article
                 key={`schedule-block-${block.id}`}
-                className={`admin-booking-card admin-block-card${isPersonalCommitment ? " admin-block-card--personal" : ""}`}
+                className={`admin-booking-card admin-block-card admin-agenda-block-row${isPersonalCommitment ? " admin-block-card--personal" : ""}`}
                 style={isPersonalCommitment ? {border: "2px solid rgba(150, 72, 92, .38)", background: "linear-gradient(135deg, rgba(255, 249, 250, .98), rgba(255, 255, 255, .96))"} : undefined}
                 aria-label={`Bloqueado de ${String(block.start_time).slice(0, 5)} a ${String(block.end_time).slice(0, 5)}, ${formatAdminDate(block.block_date)}`}
             >
@@ -14332,7 +14261,16 @@ function AdminPanel() {
                 {isPersonalCommitment && (
                     <div className="admin-booking-card__footer" style={{display: "flex", gap: 8, flexWrap: "wrap"}}>
                         <button type="button" onClick={() => openPersonalBlockEditor(block)}>Editar compromisso</button>
-                        <button type="button" onClick={() => void confirmAndDeleteScheduleBlock(block)}>Remover bloqueio</button>
+                        {scheduleBlockPendingDelete?.id === block.id ? (
+                            <div className="admin-block-inline-confirm" role="group" aria-label="Confirmar remoção do bloqueio">
+                                <span>Remover este bloqueio?</span>
+                                {blockError && <small role="alert">{blockError}</small>}
+                                <button type="button" disabled={isDeletingScheduleBlock} onClick={() => { setScheduleBlockPendingDelete(null); setBlockError(""); }}>Cancelar</button>
+                                <button type="button" disabled={isDeletingScheduleBlock} onClick={() => void removePendingScheduleBlock()}>{isDeletingScheduleBlock ? "Removendo..." : "Confirmar remoção"}</button>
+                            </div>
+                        ) : (
+                            <button type="button" onClick={() => void confirmAndDeleteScheduleBlock(block)}>Remover bloqueio</button>
+                        )}
                     </div>
                 )}
             </article>
@@ -14344,6 +14282,482 @@ function AdminPanel() {
     ) => entry.kind === "block"
         ? renderBlockCard(entry.block)
         : renderAppointmentCard(entry.appointment);
+
+    const renderSelectedAppointmentEditor = () => selectedAdminAppointment ? (
+                    <div className="admin-appointment-edit-backdrop admin-client-flow-backdrop">
+                        <section className="admin-modal admin-appointment-edit-modal" role="region" aria-labelledby="admin-appointment-edit-title">
+                            <div className="admin-modal__header"><div><h2 id="admin-appointment-edit-title">Editar data e horário</h2></div><button className="admin-modal__close" type="button" aria-label="Fechar edição do agendamento" onClick={() => setSelectedAdminAppointment(null)}>×</button></div>
+                            <div className="admin-modal__body">
+                                <div className="admin-edit-form">
+                                    <div className="admin-edit-date-time admin-edit-form__full">
+                                        <span className="admin-edit-date-time__label">Data e hora</span>
+
+                                        <button
+                                            type="button"
+                                            className={`admin-edit-date-time__toggle${
+                                                showEditDateTimePicker ? " is-open" : ""
+                                            }`}
+                                            onClick={() => {
+                                                setShowEditDateTimePicker((current) => !current);
+                                                setAppointmentEditError("");
+                                            }}
+                                        >
+                                            <span className="admin-edit-date-time__icon" aria-hidden="true">
+                                                📅
+                                            </span>
+
+                                            <div className="admin-edit-date-time__selected">
+                                                <small>Data selecionada</small>
+                                                <strong>
+                                                    {editAppointmentDate
+                                                        ? formatAdminDate(editAppointmentDate)
+                                                        : "Escolha uma data"}
+                                                </strong>
+
+                                                <span className="admin-edit-date-time__time">
+                                                    {editAppointmentDate < formatDateForInput(new Date())
+                                                        ? "Manutenção antecipada · sem horário"
+                                                        : editAppointmentTime
+                                                        ? editAppointmentTime
+                                                        : "Escolha o horário"}
+                                                </span>
+                                            </div>
+
+                                            <span
+                                                className="admin-edit-date-time__chevron"
+                                                aria-hidden="true"
+                                            >
+                                                {showEditDateTimePicker ? "⌃" : "⌄"}
+                                            </span>
+                                        </button>
+
+                                        {showEditDateTimePicker && (
+                                            <div className="admin-edit-date-time__picker">
+                                                <div className="admin-manual-week-picker">
+                                                    <div className="admin-manual-week-picker__top">
+                                                        <div className="admin-manual-week-picker__month">
+                                                            <button
+                                                                type="button"
+                                                                onClick={openEditAppointmentMonthCalendar}
+                                                                aria-label="Abrir calendário mensal"
+                                                            >
+                                                                📅
+                                                            </button>
+
+                                                            <strong>
+                                                                {new Date(
+                                                                    `${editWeekReferenceDate}T12:00:00`,
+                                                                ).toLocaleDateString(
+                                                                    "pt-BR",
+                                                                    {
+                                                                        month: "long",
+                                                                        year: "numeric",
+                                                                    },
+                                                                )}
+                                                            </strong>
+                                                        </div>
+
+                                                        <div className="admin-manual-week-picker__navs">
+                                                            <button
+                                                                type="button"
+                                                                onClick={() =>
+                                                                    moveEditAppointmentWeek(-1)
+                                                                }
+                                                                aria-label="Semana anterior"
+                                                            >
+                                                                ‹
+                                                            </button>
+
+                                                            <button
+                                                                type="button"
+                                                                onClick={() =>
+                                                                    moveEditAppointmentWeek(1)
+                                                                }
+                                                                aria-label="Próxima semana"
+                                                            >
+                                                                ›
+                                                            </button>
+                                                        </div>
+                                                    </div>
+
+                                                    <div className="admin-manual-week-days">
+                                                        <div className="admin-manual-week-days__row admin-manual-week-days__row--four">
+                                                            {editVisibleWeekDates
+                                                                .slice(0, 4)
+                                                                .map((date) => {
+                                                                    const parsed =
+                                                                        new Date(
+                                                                            `${date}T12:00:00`,
+                                                                        );
+                                                                    const isPast =
+                                                                        date <
+                                                                        formatDateForInput(
+                                                                            new Date(),
+                                                                        );
+
+                                                                    return (
+                                                                        <button
+                                                                            key={date}
+                                                                            type="button"
+                                                                            disabled={isPast && !editCanAnticipatePastDate}
+                                                                            className={`admin-manual-week-day${
+                                                                                editAppointmentDate ===
+                                                                                date
+                                                                                    ? " is-selected"
+                                                                                    : ""
+                                                                            }${
+                                                                                isPast
+                                                                                    ? " is-past"
+                                                                                    : ""
+                                                                            }`}
+                                                                            onClick={() =>
+                                                                                selectEditAppointmentDate(
+                                                                                    date,
+                                                                                )
+                                                                            }
+                                                                        >
+                                                                            <span>
+                                                                                {parsed
+                                                                                    .toLocaleDateString(
+                                                                                        "pt-BR",
+                                                                                        {
+                                                                                            weekday:
+                                                                                                "short",
+                                                                                        },
+                                                                                    )
+                                                                                    .replace(
+                                                                                        ".",
+                                                                                        "",
+                                                                                    )}
+                                                                            </span>
+                                                                            <strong>
+                                                                                {String(
+                                                                                    parsed.getDate(),
+                                                                                ).padStart(
+                                                                                    2,
+                                                                                    "0",
+                                                                                )}
+                                                                            </strong>
+                                                                        </button>
+                                                                    );
+                                                                })}
+                                                        </div>
+
+                                                        <div className="admin-manual-week-days__row admin-manual-week-days__row--three">
+                                                            {editVisibleWeekDates
+                                                                .slice(4)
+                                                                .map((date) => {
+                                                                    const parsed =
+                                                                        new Date(
+                                                                            `${date}T12:00:00`,
+                                                                        );
+                                                                    const isPast =
+                                                                        date <
+                                                                        formatDateForInput(
+                                                                            new Date(),
+                                                                        );
+
+                                                                    return (
+                                                                        <button
+                                                                            key={date}
+                                                                            type="button"
+                                                                            disabled={isPast && !editCanAnticipatePastDate}
+                                                                            className={`admin-manual-week-day${
+                                                                                editAppointmentDate ===
+                                                                                date
+                                                                                    ? " is-selected"
+                                                                                    : ""
+                                                                            }${
+                                                                                isPast
+                                                                                    ? " is-past"
+                                                                                    : ""
+                                                                            }`}
+                                                                            onClick={() =>
+                                                                                selectEditAppointmentDate(
+                                                                                    date,
+                                                                                )
+                                                                            }
+                                                                        >
+                                                                            <span>
+                                                                                {parsed
+                                                                                    .toLocaleDateString(
+                                                                                        "pt-BR",
+                                                                                        {
+                                                                                            weekday:
+                                                                                                "short",
+                                                                                        },
+                                                                                    )
+                                                                                    .replace(
+                                                                                        ".",
+                                                                                        "",
+                                                                                    )}
+                                                                            </span>
+                                                                            <strong>
+                                                                                {String(
+                                                                                    parsed.getDate(),
+                                                                                ).padStart(
+                                                                                    2,
+                                                                                    "0",
+                                                                                )}
+                                                                            </strong>
+                                                                        </button>
+                                                                    );
+                                                                })}
+                                                        </div>
+                                                    </div>
+
+                                                    {showEditMonthCalendar && (
+                                                        <div className="admin-manual-month-calendar">
+                                                            <div className="admin-manual-month-calendar__header">
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() =>
+                                                                        setEditCalendarMonth(
+                                                                            (current) =>
+                                                                                new Date(
+                                                                                    current.getFullYear(),
+                                                                                    current.getMonth() -
+                                                                                    1,
+                                                                                    1,
+                                                                                ),
+                                                                        )
+                                                                    }
+                                                                >
+                                                                    ‹
+                                                                </button>
+
+                                                                <strong>
+                                                                    {editCalendarMonth.toLocaleDateString(
+                                                                        "pt-BR",
+                                                                        {
+                                                                            month: "long",
+                                                                            year: "numeric",
+                                                                        },
+                                                                    )}
+                                                                </strong>
+
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() =>
+                                                                        setEditCalendarMonth(
+                                                                            (current) =>
+                                                                                new Date(
+                                                                                    current.getFullYear(),
+                                                                                    current.getMonth() +
+                                                                                    1,
+                                                                                    1,
+                                                                                ),
+                                                                        )
+                                                                    }
+                                                                >
+                                                                    ›
+                                                                </button>
+                                                            </div>
+
+                                                            <div className="admin-manual-month-calendar__weekdays">
+                                                                {[
+                                                                    "DOM",
+                                                                    "SEG",
+                                                                    "TER",
+                                                                    "QUA",
+                                                                    "QUI",
+                                                                    "SEX",
+                                                                    "SÁB",
+                                                                ].map((day) => (
+                                                                    <span key={day}>
+                                                                        {day}
+                                                                    </span>
+                                                                ))}
+                                                            </div>
+
+                                                            <div className="admin-manual-month-calendar__grid">
+                                                                {getEditAppointmentMonthCells().map(
+                                                                    (date, index) => {
+                                                                        if (!date) {
+                                                                            return (
+                                                                                <span
+                                                                                    className="is-empty"
+                                                                                    key={`edit-empty-${index}`}
+                                                                                />
+                                                                            );
+                                                                        }
+
+                                                                        const isPast =
+                                                                            date <
+                                                                            formatDateForInput(
+                                                                                new Date(),
+                                                                            );
+
+                                                                        return (
+                                                                            <button
+                                                                                type="button"
+                                                                                key={date}
+                                                                                disabled={isPast && !editCanAnticipatePastDate}
+                                                                                className={`${
+                                                                                    editAppointmentDate ===
+                                                                                    date
+                                                                                        ? "is-selected"
+                                                                                        : ""
+                                                                                }${
+                                                                                    isPast
+                                                                                        ? " is-past"
+                                                                                        : ""
+                                                                                }`}
+                                                                                onClick={() =>
+                                                                                    selectEditAppointmentDate(
+                                                                                        date,
+                                                                                    )
+                                                                                }
+                                                                            >
+                                                                                {new Date(
+                                                                                    `${date}T12:00:00`,
+                                                                                ).getDate()}
+                                                                            </button>
+                                                                        );
+                                                                    },
+                                                                )}
+                                                            </div>
+                                                        </div>
+                                                    )}
+                                                </div>
+
+                                                <div className={`admin-edit-date-time__times${editAppointmentDate < formatDateForInput(new Date()) ? " is-anticipated" : ""}`}>
+                                                    <div className="admin-edit-date-time__times-heading">
+                                                        <strong>{editAppointmentDate < formatDateForInput(new Date()) ? "Manutenção antecipada" : "Horários disponíveis"}</strong>
+                                                        <span>
+                                                            {editSelectedService
+                                                                ? `${editSelectedService.duration_minutes} min`
+                                                                : ""}
+                                                        </span>
+                                                    </div>
+
+                                                    {editAppointmentDate < formatDateForInput(new Date()) ? <div className="admin-manual-times__empty">Para registrar manutenção antecipada, não é necessário escolher horário.</div> : <div className="admin-manual-times">
+                                                        {editAppointmentAvailableTimes.map(
+                                                            (time) => (
+                                                                <button
+                                                                    key={time}
+                                                                    type="button"
+                                                                    className={
+                                                                        editAppointmentTime ===
+                                                                        time
+                                                                            ? "is-selected"
+                                                                            : ""
+                                                                    }
+                                                                    onClick={() => {
+                                                                        setEditAppointmentTime(
+                                                                            time,
+                                                                        );
+                                                                        setAppointmentEditError(
+                                                                            "",
+                                                                        );
+                                                                    }}
+                                                                >
+                                                                    {time}
+                                                                </button>
+                                                            ),
+                                                        )}
+                                                    </div>}
+
+                                                    {editAppointmentDate >= formatDateForInput(new Date()) && !editAppointmentAvailableTimes.length && (
+                                                        <div className="admin-manual-times__empty">
+                                                            Nenhum horário disponível
+                                                            para este serviço neste dia.
+                                                        </div>
+                                                    )}
+                                                </div>
+                                            </div>
+                                        )}
+                                    </div>
+                                    {appointmentEditError && <p className="admin-reschedule__message admin-edit-form__full">{appointmentEditError}</p>}
+                                    <div className="admin-edit-actions">
+                                        <button className="save" type="button" disabled={isSavingAppointment} onClick={() => void saveAppointmentChanges()}>{isSavingAppointment ? "Salvando..." : editAppointmentDate < formatDateForInput(new Date()) ? "Confirmar manutenção antecipada" : "Salvar alterações"}</button>
+                                        <button className="cancel" type="button" onClick={() => void cancelAppointment(selectedAdminAppointment)}>Cancelar agendamento</button>
+                                        {(selectedAdminAppointment.status === "confirmed" ||
+                                            selectedAdminAppointment.status === "pending") && (
+                                            <button
+                                                className="cancel"
+                                                type="button"
+                                                disabled={deletingConfirmedAppointmentId === selectedAdminAppointment.id}
+                                                onClick={() => void deleteConfirmedAppointmentFromHistory(selectedAdminAppointment)}
+                                            >
+                                                {deletingConfirmedAppointmentId === selectedAdminAppointment.id ? "Excluindo..." : "Excluir agendamento"}
+                                            </button>
+                                        )}
+                                        <button className="close" type="button" onClick={() => setSelectedAdminAppointment(null)}>Fechar</button>
+                                    </div>
+                                    {appointmentConfirmation?.appointment.id === selectedAdminAppointment.id && <div className="admin-appointment-confirmation" role="alertdialog" aria-label="Confirmar ação do agendamento">
+                                        <p>{appointmentConfirmation.kind === "cancel" ? `Cancelar o agendamento de ${selectedAdminAppointment.client_name}? Ele permanecerá no histórico como cancelado.` : appointmentConfirmation.kind === "delete" ? `Excluir definitivamente o agendamento de ${selectedAdminAppointment.client_name} em ${formatAdminDate(selectedAdminAppointment.appointment_date)} às ${String(selectedAdminAppointment.start_time).slice(0, 5)}? Ele não ficará no histórico como cancelado.` : appointmentConfirmation.kind === "reopen" ? "Este atendimento está encerrado. Deseja reabri-lo como agendado na nova data? O estado anterior será preservado no histórico de auditoria." : "Confirmar ação?"}</p>
+                                        <div><button type="button" disabled={isSavingAppointment || isCancellingAdminAppointment || deletingConfirmedAppointmentId === selectedAdminAppointment.id} onClick={() => setAppointmentConfirmation(null)}>Voltar</button><button type="button" disabled={isSavingAppointment || isCancellingAdminAppointment || deletingConfirmedAppointmentId === selectedAdminAppointment.id} onClick={() => {
+                                            const confirmation = appointmentConfirmation;
+                                            if (!confirmation) return;
+                                            if (confirmation.kind === "cancel") void confirmCancelAppointment(selectedAdminAppointment);
+                                            else if (confirmation.kind === "delete") void confirmDeleteAppointment(selectedAdminAppointment);
+                                            else if (confirmation.kind === "reopen") {setAppointmentConfirmation(null); void saveAppointmentChanges(true);}
+                                        }}>{appointmentConfirmation.kind === "cancel" ? (isCancellingAdminAppointment ? "Cancelando..." : "Confirmar cancelamento") : appointmentConfirmation.kind === "delete" ? (deletingConfirmedAppointmentId === selectedAdminAppointment.id ? "Excluindo..." : "Excluir agendamento") : "Reabrir e salvar"}</button></div>
+                                    </div>}
+                                </div>
+                            </div>
+                        </section>
+                    </div>
+    ) : null;
+
+    const renderAdminAgendaClientRow = (appointment: AdminAppointment) => {
+        const isExpanded = expandedAppointmentCardId === appointment.id;
+        const profile = adminClientProfiles.find((item) => item.id === appointment.client_id);
+        const dueTypes = getDueNotificationTypes(appointment).filter(() => !appointment.confirmation_sent_at);
+
+        return (
+            <article className={`admin-agenda-client-row${isExpanded ? " is-expanded" : ""}`} key={appointment.id}>
+                <div className="admin-agenda-client-row__main">
+                    <time>{appointment.completion_recorded_without_time ? "—" : String(appointment.start_time).slice(0, 5)}</time>
+                    {profile
+                        ? <ProfilePhoto profileId={profile.id} name={appointment.client_name} path={profile.profile_photo_path} size={38} />
+                        : <ProfilePhoto profileId="unavailable" name={appointment.client_name} size={38} />}
+                    <div className="admin-agenda-client-row__identity">
+                        <strong>{appointment.client_name}</strong>
+                        <span>{appointment.service_name}</span>
+                    </div>
+                </div>
+                <div className="admin-agenda-client-row__status-line">
+                    <span className={getAdminAppointmentStatusClassName(appointment)}>{getAdminAppointmentDisplayStatusLabel(appointment)}</span>
+                    <div className="admin-agenda-client-row__quick-actions">
+                        <button
+                            className={`admin-agenda-client-row__payment-button${appointment.is_paid ? " is-paid" : " is-unpaid"}`}
+                            type="button"
+                            aria-pressed={Boolean(appointment.is_paid)}
+                            disabled={updatingPaymentAppointmentIds.includes(appointment.id)}
+                            onClick={() => void toggleAppointmentPayment(appointment)}
+                        >
+                            {appointment.is_paid ? "Pago" : "Não pago"}
+                        </button>
+                        <button
+                            className="admin-agenda-client-row__details-button"
+                            type="button"
+                            aria-expanded={isExpanded}
+                            onClick={() => setExpandedAppointmentCardId((current) => current === appointment.id ? null : appointment.id)}
+                        >
+                            {isExpanded ? "Fechar" : "Detalhes"}
+                        </button>
+                    </div>
+                </div>
+        {isExpanded && (
+                    <div className="admin-agenda-client-row__details">
+                        <div><span>Data</span><strong>{formatAdminDate(appointment.appointment_date)}</strong></div>
+                        <div><span>Duração</span><strong>{appointment.duration_minutes} min</strong></div>
+                        <div><span>Valor</span><strong>{appointment.price_cents !== null ? formatCurrency(appointment.price_cents) : "Não informado"}</strong></div>
+                        <div><span>Telefone</span><strong>{appointment.client_phone}</strong></div>
+                        <div className="admin-agenda-client-row__actions">
+                            <button type="button" onClick={() => openAppointmentDetails(appointment)}>Editar agendamento</button>
+                            <button type="button" onClick={() => goToClientFromAppointment(appointment)}>Ir para cliente</button>
+                            {canRestoreCancelledAppointment(appointment) && <button type="button" className="admin-restore-completed-button" onClick={() => setAppointmentToRestore(appointment)}>Restaurar como realizado</button>}
+                            {dueTypes.map((type) => <a key={type} href={getWhatsAppUrl(appointment, type)} onClick={(event) => void openWhatsAppNotification(event, appointment, type)}>{getWhatsAppNotificationLabel(type)}</a>)}
+                        </div>
+                        {selectedAdminAppointment?.id === appointment.id && <div className="admin-agenda-client-row__inline-editor">{renderSelectedAppointmentEditor()}</div>}
+                    </div>
+                )}
+            </article>
+        );
+    };
 
     const renderAppointmentCard = (appointment: AdminAppointment) => {
         const dueTypes = getDueNotificationTypes(appointment).filter(() =>
@@ -14380,7 +14794,7 @@ function AdminPanel() {
                         {appointmentProfile ? <ProfilePhoto profileId={appointmentProfile.id} name={appointment.client_name} path={appointmentProfile.profile_photo_path} size={38} /> : <ProfilePhoto profileId="unavailable" name={appointment.client_name} size={38} />}
                         <div>
                         <span className="admin-booking-card__time">
-                            {String(appointment.start_time).slice(0, 5)}
+                            {appointment.completion_recorded_without_time ? "Sem horário" : String(appointment.start_time).slice(0, 5)}
                         </span>
                         <h3>{appointment.client_name}</h3>
                         </div>
@@ -14517,6 +14931,7 @@ function AdminPanel() {
         <main className="admin-page">
             <style>{adminStyles + adminEnhancementStyles + adminServiceManagerStyles + adminSevenDaysOnlyStyles + adminAgendaMonthSameSizeStyles + adminMatchedCalendarAndWeekStyles + adminEditDateTimeStyles + adminClientScheduledMetricStyles}</style><style>{`.admin-manual-week-days, .admin-agenda-date-picker__week-days { display:none !important; } .admin-manual-month-calendar { display:block !important; } .admin-manual-week-picker__month button, .admin-manual-week-picker__top > .admin-manual-week-picker__navs { display:none !important; }`}</style>
             <section className="admin-panel">
+                <section className="admin-dashboard-shell" aria-label="Painel e navegação administrativa">
                 <header className="admin-header">
                     <div><h1>Painel da Mirian</h1><p>Gerencie os agendamentos recebidos pelo site.</p></div>
                     <div className="admin-header__actions">
@@ -14539,6 +14954,17 @@ function AdminPanel() {
                     </div>
                 </header>
 
+                <nav className="admin-dashboard-cards admin-dashboard-nav" aria-label="Navegação do painel administrativo">
+                    <button className={`admin-dashboard-card${adminView === "agenda" ? " is-active" : ""}`} type="button" onClick={() => openAdminDashboardView("agenda")}><span aria-hidden="true">▣</span><strong>Agendamentos</strong></button>
+                    <button className={`admin-dashboard-card${adminView === "schedule" ? " is-active" : ""}`} type="button" onClick={() => openAdminDashboardView("schedule")}><span aria-hidden="true">◷</span><strong>Configuração de horários</strong></button>
+                    <button className={`admin-dashboard-card${adminView === "new" ? " is-active" : ""}`} type="button" onClick={() => openAdminDashboardView("new")}><span aria-hidden="true">＋</span><strong>Novo agendamento</strong></button>
+                    <button className={`admin-dashboard-card${adminView === "blocks" ? " is-active" : ""}`} type="button" onClick={() => openAdminDashboardView("blocks")}><span aria-hidden="true">▧</span><strong>Bloquear horários</strong></button>
+                    <button className={`admin-dashboard-card${adminView === "clients" ? " is-active" : ""}`} type="button" onClick={() => openAdminDashboardView("clients")}><span aria-hidden="true">♙</span><strong>Clientes</strong></button>
+                    <button className={`admin-dashboard-card${adminView === "finance" ? " is-active" : ""}`} type="button" onClick={() => openAdminDashboardView("finance")}><span aria-hidden="true">R$</span><strong>Financeiro</strong></button>
+                    <button className={`admin-dashboard-card${adminView === "waiting" ? " is-active" : ""}`} type="button" onClick={() => openAdminDashboardView("waiting")}><span aria-hidden="true">≋</span><strong>Lista de espera</strong></button>
+                    <button className={`admin-dashboard-card${adminView === "settings" ? " is-active" : ""}`} type="button" onClick={() => openAdminDashboardView("settings")}><span aria-hidden="true">⚙</span><strong>Configuração de serviços</strong></button>
+                </nav>
+                </section>
 
                 {showAdminNotifications && <div className="client-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) closeAdminNotifications(); }}>
                     <section className="client-modal client-notifications-modal admin-notifications-modal" role="dialog" aria-modal="true" aria-labelledby="admin-notifications-title">
@@ -14559,57 +14985,6 @@ function AdminPanel() {
                         <div className="client-notifications-list"><p className="client-account__empty">Nenhuma notificação por enquanto.</p></div>
                     </section>
                 </div>}
-
-                <div className="admin-dashboard-cards">
-                    <button className={`admin-dashboard-card${adminView === "agenda" ? " is-active" : ""}`} type="button" onClick={() => openAdminDashboardView("agenda")}><strong>Agendamentos</strong><span>Veja os atendimentos e horários disponíveis.</span></button>
-                    <button
-                        className={`admin-dashboard-card${adminView === "new" ? " is-active" : ""}`}
-                        type="button"
-                        onClick={() => openAdminDashboardView("new")}
-                    >
-                        <strong>Novo agendamento</strong>
-                        <span>Cadastre um novo atendimento para uma cliente.</span>
-                    </button>
-                    <button className={`admin-dashboard-card${adminView === "waiting" ? " is-active" : ""}`} type="button" onClick={() => openAdminDashboardView("waiting")}><strong>Lista de espera</strong><span>Clientes aguardando uma vaga.</span></button>
-                    <button className={`admin-dashboard-card${adminView === "clients" ? " is-active" : ""}`} type="button" onClick={() => openAdminDashboardView("clients")}><strong>Clientes</strong><span>Cadastros, histórico e indicadores.</span></button>
-                    <button className={`admin-dashboard-card${adminView === "finance" ? " is-active" : ""}`} type="button" onClick={() => openAdminDashboardView("finance")}><strong>Financeiro</strong><span>Faturamento e previsão mensal.</span></button>
-                    <button className={`admin-dashboard-card${adminView === "schedule" ? " is-active" : ""}`} type="button" onClick={() => openAdminDashboardView("schedule")}><strong>Configuração de horários</strong><span>Adicione, altere ou remova horários de uma data específica.</span></button>
-                    <button className={`admin-dashboard-card${adminView === "settings" ? " is-active" : ""}`} type="button" onClick={() => openAdminDashboardView("settings")}><strong>Configuração de serviços</strong><span>Cadastre, edite e exclua serviços.</span></button>
-                    <button className={`admin-dashboard-card${adminView === "blocks" ? " is-active" : ""}`} type="button" onClick={() => openAdminDashboardView("blocks")}><strong>Bloquear horários</strong><span>Bloqueie horários livres em uma data específica.</span></button>
-                </div>
-
-                <section className="admin-message-center">
-                    <div className="admin-message-center__header">
-                        <div>
-                            <h2>Mensagens pendentes</h2>
-                            <p>Abra o WhatsApp com a mensagem pronta e toque em enviar.</p>
-                        </div>
-                        <span className="admin-message-center__count">{pendingWhatsAppNotifications.length}</span>
-                    </div>
-
-                    {pendingWhatsAppNotifications.length ? (
-                        <div className="admin-message-center__list">
-                            {pendingWhatsAppNotifications.slice(0, 10).map(({appointment, type, key}) => (
-                                <article className="admin-message-item" key={key}>
-                                    <div>
-                                        <strong>{getWhatsAppNotificationLabel(type)} — {appointment.client_name}</strong>
-                                        <span>{formatAdminDate(appointment.appointment_date)} às {String(appointment.start_time).slice(0, 5)} · {appointment.service_name}</span>
-                                    </div>
-                                    <a
-                                        href={getWhatsAppUrl(appointment, type)}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        onClick={(event) => void openWhatsAppNotification(event, appointment, type)}
-                                    >
-                                        Abrir WhatsApp
-                                    </a>
-                                </article>
-                            ))}
-                        </div>
-                    ) : (
-                        <p className="admin-message-center__empty">Nenhuma mensagem pendente neste momento.</p>
-                    )}
-                </section>
 
                 <div
                     id="admin-active-content"
@@ -14723,6 +15098,7 @@ function AdminPanel() {
 
                                                 {showAgendaMonthCalendar && (
                                                     <div className="admin-manual-month-calendar admin-month-calendar--same-size">
+                                                        <h2 className="admin-agenda-calendar-title">Calendário do mês</h2>
                                                         <div className="admin-manual-month-calendar__header">
                                                             <button
                                                                 type="button"
@@ -14789,7 +15165,8 @@ function AdminPanel() {
                                                                         className={`${agendaDate === date ? "is-selected" : ""}${isPast ? " is-history" : ""}`}
                                                                         onClick={() => selectAgendaPickerDate(date)}
                                                                     >
-                                                                        {new Date(`${date}T12:00:00`).getDate()}
+                                                                        <span>{new Date(`${date}T12:00:00`).getDate()}</span>
+                                                                        {agendaDate === date && <small>{agendaDateAppointmentCount} {agendaDateAppointmentCount === 1 ? "horário" : "horários"}</small>}
                                                                     </button>
                                                                 );
                                                             })}
@@ -14813,7 +15190,6 @@ function AdminPanel() {
                                                     );
                                                 })}
                                             </div>
-
 
                                             </div>
                                         </div>
@@ -14856,10 +15232,14 @@ function AdminPanel() {
                         </div>
 
                         {adminView === "agenda" && (
-                            <div className="admin-top-agenda__header">
+                            <button type="button" className="admin-pending-messages-link" onClick={() => document.getElementById("admin-pending-messages")?.scrollIntoView({behavior: "smooth", block: "start"})}><span>Mensagens pendentes</span><strong>{pendingWhatsAppNotifications.length}</strong></button>
+                        )}
+
+                        {adminView === "agenda" && (
+                            <div className="admin-top-agenda__header admin-available-times-panel">
                                 <div style={{width: "100%"}}>
                                     <span>Horários disponíveis</span>
-                                    <strong>{formatAdminDate(agendaDate)}</strong>
+                                    <strong>{agendaAvailableTimes.length} {agendaAvailableTimes.length === 1 ? "horário" : "horários"}</strong>
 
                                     {agendaAvailableTimes.length ? (
                                         <div className="admin-manual-times">
@@ -14886,89 +15266,13 @@ function AdminPanel() {
                             </div>
                         )}
 
-                        {adminView === "agenda" && (
-                            <div className="admin-clients__search admin-appointments__search">
-                                <label>
-                                    Buscar cliente
-                                    <input
-                                        value={appointmentSearch}
-                                        onChange={(event) =>
-                                            setAppointmentSearch(event.target.value)
-                                        }
-                                        placeholder="Nome ou telefone"
-                                    />
-                                </label>
-
-                                {appointmentSearch.trim() &&
-                                    filteredAppointmentSearchClients
-                                        .filter(
-                                            (client) =>
-                                                !client.appointments.some(
-                                                    shouldShowAppointmentInAdminAgenda,
-                                                ),
-                                        )
-                                        .map((client) => {
-                                            const today = formatDateForInput(new Date());
-                                            const canScheduleOnSelectedDate =
-                                                agendaDate >= today &&
-                                                agendaAvailableTimes.length > 0;
-
-                                            return (
-                                                <div
-                                                    className="admin-selected-client admin-appointment-search-client"
-                                                    key={`appointment-search-${client.key}`}
-                                                >
-                                                    <div>
-                                                        <span>Cliente cadastrada</span>
-                                                        <strong>{client.name}</strong>
-                                                        <small>
-                                                            {client.phone}
-                                                            {client.email
-                                                                ? ` • ${client.email}`
-                                                                : ""}
-                                                            {" • Sem agendamento ativo"}
-                                                        </small>
-                                                    </div>
-                                                    <button
-                                                        type="button"
-                                                        disabled={!canScheduleOnSelectedDate}
-                                                        onClick={() =>
-                                                            openNewAppointmentForClient(client)
-                                                        }
-                                                    >
-                                                        {agendaDate < today
-                                                            ? "Data passada"
-                                                            : agendaAvailableTimes.length
-                                                                ? "Agendar"
-                                                                : "Sem horário"}
-                                                    </button>
-                                                </div>
-                                            );
-                                        })}
-                            </div>
-                        )}
-
-                        {isLoading ? (
+                                                {isLoading ? (
                             <div className="admin-loading">Carregando...</div>
                         ) : adminView === "agenda" ? (
-                            <div className="admin-card-list">
-                                {appointmentSearch.trim()
-                                    ? filteredAgendaAppointments.length
-                                        ? filteredAgendaAppointments.map(renderAppointmentCard)
-                                        : filteredAppointmentSearchClients.length === 0
-                                            ? (
-                                                <div className="admin-empty admin-empty--top">
-                                                    Nenhuma cliente cadastrada encontrada.
-                                                </div>
-                                            )
-                                            : null
-                                    : dailyAgendaEntries.length
-                                        ? dailyAgendaEntries.map(renderAdminAgendaEntry)
-                                        : (
-                                            <div className="admin-empty admin-empty--top">
-                                                Nenhum agendamento ou bloqueio nesta data.
-                                            </div>
-                                        )}
+                            <div className="admin-card-list admin-agenda-day-list">
+                                {dailyAgendaEntries.length
+                                    ? dailyAgendaEntries.map((entry) => entry.kind === "block" ? renderBlockCard(entry.block) : renderAdminAgendaClientRow(entry.appointment))
+                                    : <div className="admin-empty admin-empty--top">Nenhum agendamento ou bloqueio nesta data.</div>}
                             </div>
                         ) : (
                             <div className="admin-card-list">
@@ -14976,6 +15280,35 @@ function AdminPanel() {
                                     ? weeklyAgendaEntries.map(renderAdminAgendaEntry)
                                     : <div className="admin-empty admin-empty--top">Nenhum agendamento ou compromisso bloqueado nesta semana.</div>}
                             </div>
+                        )}
+                    </section>
+                )}
+
+                {adminView === "agenda" && (
+                    <section className="admin-message-center" id="admin-pending-messages">
+                        <div className="admin-message-center__header">
+                            <div>
+                                <h2>Mensagens pendentes</h2>
+                                <p>Abra o WhatsApp com a mensagem pronta e toque em enviar.</p>
+                            </div>
+                            <span className="admin-message-center__count">{pendingWhatsAppNotifications.length} {pendingWhatsAppNotifications.length === 1 ? "mensagem" : "mensagens"}</span>
+                        </div>
+                        {pendingWhatsAppNotifications.length ? (
+                            <div className="admin-message-center__list">
+                                {pendingWhatsAppNotifications.slice(0, 10).map(({appointment, type, key}) => (
+                                    <article className="admin-message-item" key={key}>
+                                        <div>
+                                            <strong>{getWhatsAppNotificationLabel(type)} · {appointment.client_name}</strong>
+                                            <span>{formatAdminDate(appointment.appointment_date)} às {String(appointment.start_time).slice(0, 5)} · {appointment.service_name}</span>
+                                        </div>
+                                        <a href={getWhatsAppUrl(appointment, type)} target="_blank" rel="noopener noreferrer" onClick={(event) => void openWhatsAppNotification(event, appointment, type)}>
+                                            Abrir WhatsApp
+                                        </a>
+                                    </article>
+                                ))}
+                            </div>
+                        ) : (
+                            <p className="admin-message-center__empty">Nenhuma mensagem pendente neste momento.</p>
                         )}
                     </section>
                 )}
@@ -15056,673 +15389,142 @@ function AdminPanel() {
                         )}
                     </section>
                 ) : adminView === "finance" ? (
-                    <section className="admin-finance">
-                        <div className="admin-finance__header">
-                            <div>
-                                <span className="admin-finance__eyebrow">Controle financeiro</span>
-                                <h2>Financeiro mensal</h2>
-                                <p>Valores calculados automaticamente a partir dos agendamentos do mês.</p>
-                            </div>
-
-                            <div className="admin-finance-month-picker">
-                                <div className="admin-finance-month-picker__quick">
-                                    <button
-                                        type="button"
-                                        aria-label="Mês anterior"
-                                        onClick={() =>
-                                            setFinanceMonth((current) =>
-                                                addMonthsToFinanceMonth(current, -1)
-                                            )
-                                        }
-                                    >
-                                        ←
-                                    </button>
-
-                                    <button
-                                        type="button"
-                                        className={`admin-finance-month-picker__selected${
-                                            showFinanceMonthPicker ? " is-open" : ""
-                                        }`}
-                                        onClick={openFinanceMonthPicker}
-                                    >
-                                        <span className="admin-finance-month-picker__icon">📅</span>
-
-                                        <span className="admin-finance-month-picker__selected-text">
-                                            <small>Mês selecionado</small>
-                                            <strong>{financeMonthLabel}</strong>
-                                        </span>
-
-                                        <span className="admin-finance-month-picker__chevron">
-                                            {showFinanceMonthPicker ? "⌃" : "⌄"}
-                                        </span>
-                                    </button>
-
-                                    <button
-                                        type="button"
-                                        aria-label="Próximo mês"
-                                        onClick={() =>
-                                            setFinanceMonth((current) =>
-                                                addMonthsToFinanceMonth(current, 1)
-                                            )
-                                        }
-                                    >
-                                        →
-                                    </button>
-                                </div>
-
-                                {showFinanceMonthPicker && (
-                                    <div className="admin-finance-month-panel">
-                                        <div className="admin-finance-month-panel__header">
-                                            <button
-                                                type="button"
-                                                aria-label="Ano anterior"
-                                                onClick={() =>
-                                                    setFinancePickerYear((current) => current - 1)
-                                                }
-                                            >
-                                                ‹
-                                            </button>
-
-                                            <strong>{financePickerYear}</strong>
-
-                                            <button
-                                                type="button"
-                                                aria-label="Próximo ano"
-                                                onClick={() =>
-                                                    setFinancePickerYear((current) => current + 1)
-                                                }
-                                            >
-                                                ›
-                                            </button>
-                                        </div>
-
-                                        <div className="admin-finance-month-panel__grid">
-                                            {financeMonthOptions.map((monthName, index) => {
-                                                const monthValue =
-                                                    `${financePickerYear}-${String(index + 1).padStart(2, "0")}`;
-
-                                                const selected =
-                                                    financeMonth === monthValue;
-
-                                                return (
-                                                    <button
-                                                        key={monthName}
-                                                        type="button"
-                                                        className={selected ? "is-selected" : ""}
-                                                        onClick={() => selectFinanceMonth(index)}
-                                                    >
-                                                        <span>{monthName.slice(0, 3)}</span>
-                                                        <strong>{monthName}</strong>
-                                                    </button>
-                                                );
-                                            })}
-                                        </div>
-
-                                        <button
-                                            type="button"
-                                            className="admin-finance-month-panel__current"
-                                            onClick={selectCurrentFinanceMonth}
-                                        >
-                                            Ir para o mês atual
-                                        </button>
-                                    </div>
-                                )}
+                    <section className="admin-finance admin-finance-redesign">
+                        <div className="admin-finance-toolbar admin-finance-toolbar--centered">
+                            <div className="admin-finance-month-select">
+                                <button type="button" className={financeMonthPickerOpen ? "is-open" : ""} aria-expanded={financeMonthPickerOpen} onClick={() => setFinanceMonthPickerOpen((open) => !open)}>{financeMonthLabel}<span aria-hidden="true">⌄</span></button>
+                                {financeMonthPickerOpen && <div className="admin-finance-month-options" role="listbox" aria-label="Escolher mês">
+                                    {financeMonthOptions.map((option) => <button type="button" key={option.value} role="option" aria-selected={financeMonth === option.value} className={financeMonth === option.value ? "is-selected" : ""} onClick={() => { setFinanceMonth(option.value); setFinanceMonthPickerOpen(false); }}>{option.label}</button>)}
+                                </div>}
                             </div>
                         </div>
-
-                        <div className="admin-finance__period">
-                            <span>Resumo de</span>
-                            <strong>{financeMonthLabel}</strong>
-                        </div>
-
-                        <section className="admin-finance__services">
-                            <div className="admin-finance__services-header">
-                                <div>
-                                    <h3>Resumo por serviço</h3>
-                                    <p>Quantidade e valores de cada serviço no mês selecionado.</p>
-                                </div>
-                            </div>
-
-                            {financeServiceSummary.length ? (
-                                <div className="admin-finance-service-cards">
-                                    {financeServiceSummary.map((service) => (
-                                        <article
-                                            className="admin-finance-service-card"
-                                            key={service.serviceName}
-                                        >
-                                            <div className="admin-finance-service-card__row admin-finance-service-card__row--service">
-                                                <span>Serviço</span>
-                                                <strong>{service.serviceName}</strong>
-                                            </div>
-
-                                            <div className="admin-finance-service-card__row">
-                                                <span>Atendimentos realizados</span>
-                                                <strong>{service.completedCount}</strong>
-                                            </div>
-
-                                            <div className="admin-finance-service-card__row">
-                                                <span>Valor realizado</span>
-                                                <strong>
-                                                    {formatCurrency(service.completedCents)}
-                                                </strong>
-                                            </div>
-
-                                            <div className="admin-finance-service-card__row">
-                                                <span>Atendimentos agendados</span>
-                                                <strong>{service.scheduledCount}</strong>
-                                            </div>
-
-                                            <div className="admin-finance-service-card__row">
-                                                <span>Valor agendado</span>
-                                                <strong>
-                                                    {formatCurrency(service.scheduledCents)}
-                                                </strong>
-                                            </div>
-
-                                            <div className="admin-finance-service-card__row admin-finance-service-card__row--total">
-                                                <span>Total previsto</span>
-                                                <strong>
-                                                    {formatCurrency(
-                                                        service.completedCents +
-                                                        service.scheduledCents,
-                                                    )}
-                                                </strong>
-                                            </div>
-                                        </article>
-                                    ))}
-                                </div>
-                            ) : (
-                                <div className="admin-finance__empty">
-                                    <strong>Nenhum valor para este mês.</strong>
-                                    <span>Os agendamentos confirmados e concluídos aparecerão aqui automaticamente.</span>
-                                </div>
-                            )}
+                        <section className="admin-finance-metrics" aria-label={"Resumo financeiro de " + financeMonthLabel}>
+                            <article className="admin-finance-metric"><div><span>Valor recebido</span><i>R$</i></div><strong>{formatCurrency(financeReceivedCents)}</strong><small>Atendimentos realizados</small></article>
+                            <article className="admin-finance-metric"><div><span>Valor a receber</span><i>◷</i></div><strong>{formatCurrency(financeReceivableCents)}</strong><small>Atendimentos agendados</small></article>
+                            <article className="admin-finance-metric"><div><span>Agendamentos do mês</span><i>✿</i></div><strong>{financeAppointmentCount}</strong><small>Realizados e agendados</small></article>
                         </section>
-
-                        <p className="admin-finance__note">
-                            Ao chegar o horário, o agendamento é considerado realizado automaticamente. Cancelados e não comparecimentos não entram nos valores financeiros.
-                        </p>
-                    </section>
-                ) : adminView === "schedule" ? (
-                    <section className="admin-settings admin-service-manager">
-                        <div className="admin-settings__intro">
-                            <div>
-                                <span className="admin-settings__eyebrow">Configurações do site</span>
-                                <h2>Configuração de horários</h2>
-                                <p>Adicione, altere ou exclua horários somente na data escolhida.</p>
-                            </div>
-                        </div>
-
-                        <section className="admin-service-form-card admin-schedule-config-card">
-                            <div className="admin-service-form-card__heading">
-                                <div>
-                                    <span>CONFIGURAÇÃO DE HORÁRIOS</span>
-                                    <h3>Horários de uma data específica</h3>
-                                    <p>
-                                        Selecione o dia abaixo. Depois adicione um novo horário ou toque em um horário disponível para alterar ou excluir somente nessa data.
-                                    </p>
-                                </div>
-                            </div>
-
-                            <div className="admin-manual-week-picker admin-schedule-config-panel">
-                                <div className="admin-manual-week-picker__top">
-                                    <div className="admin-manual-week-picker__month">
-                                        <strong>
-                                            {new Date(`${scheduleConfigDate}T12:00:00`).toLocaleDateString("pt-BR", {
-                                                month: "long",
-                                                year: "numeric",
-                                            })}
-                                        </strong>
-                                    </div>
-
-                                    <div className="admin-manual-week-picker__navs">
-                                        <button
-                                            type="button"
-                                            aria-label="Semana anterior"
-                                            onClick={() => moveScheduleConfigWeek(-1)}
-                                        >
-                                            ‹
-                                        </button>
-                                        <button
-                                            type="button"
-                                            aria-label="Próxima semana"
-                                            onClick={() => moveScheduleConfigWeek(1)}
-                                        >
-                                            ›
-                                        </button>
-                                    </div>
-                                </div>
-
-                                <div className="admin-manual-month-calendar">
-                                    <div className="admin-manual-month-calendar__header">
-                                        <button type="button" onClick={() => setScheduleConfigCalendarMonth((current) => new Date(current.getFullYear(), current.getMonth() - 1, 1))}>‹</button>
-                                        <strong>{scheduleConfigCalendarMonth.toLocaleDateString("pt-BR", {month: "long", year: "numeric"})}</strong>
-                                        <button type="button" onClick={() => setScheduleConfigCalendarMonth((current) => new Date(current.getFullYear(), current.getMonth() + 1, 1))}>›</button>
-                                    </div>
-                                    <div className="admin-manual-month-calendar__weekdays">{["DOM","SEG","TER","QUA","QUI","SEX","SÁB"].map((day) => <span key={day}>{day}</span>)}</div>
-                                    <div className="admin-manual-month-calendar__grid">
-                                        {getMonthCellsForDate(formatDateForInput(scheduleConfigCalendarMonth)).map((date, index) => date ? (() => { const isPast = date < formatDateForInput(new Date()); return <button key={date} type="button" disabled={isPast} className={`${scheduleConfigDate === date ? "is-selected" : ""}${isPast ? " is-past" : ""}`} onClick={() => selectScheduleConfigDate(date)}>{new Date(`${date}T12:00:00`).getDate()}</button>; })() : <span className="is-empty" key={`schedule-empty-${index}`} />)}
-                                    </div>
-                                </div>
-
-                                <div className="admin-manual-week-days">
-                                    <div className="admin-manual-week-days__row admin-manual-week-days__row--four">
-                                        {scheduleConfigVisibleWeekDates.slice(0, 4).map((date) => {
-                                            const parsed = new Date(`${date}T12:00:00`);
-                                            const isPast = date < formatDateForInput(new Date());
-
-                                            return (
-                                                <button
-                                                    key={date}
-                                                    type="button"
-                                                    disabled={isPast}
-                                                    className={`admin-manual-week-day${date === scheduleConfigDate ? " is-selected" : ""}${isPast ? " is-past" : ""}`}
-                                                    onClick={() => selectScheduleConfigDate(date)}
-                                                >
-                                                    <span>{parsed.toLocaleDateString("pt-BR", {weekday: "short"}).replace(".", "")}</span>
-                                                    <strong>{parsed.toLocaleDateString("pt-BR", {day: "2-digit", month: "2-digit"})}</strong>
-                                                </button>
-                                            );
-                                        })}
-                                    </div>
-
-                                    <div className="admin-manual-week-days__row admin-manual-week-days__row--three">
-                                        {scheduleConfigVisibleWeekDates.slice(4).map((date) => {
-                                            const parsed = new Date(`${date}T12:00:00`);
-                                            const isPast = date < formatDateForInput(new Date());
-
-                                            return (
-                                                <button
-                                                    key={date}
-                                                    type="button"
-                                                    disabled={isPast}
-                                                    className={`admin-manual-week-day${date === scheduleConfigDate ? " is-selected" : ""}${isPast ? " is-past" : ""}`}
-                                                    onClick={() => selectScheduleConfigDate(date)}
-                                                >
-                                                    <span>{parsed.toLocaleDateString("pt-BR", {weekday: "short"}).replace(".", "")}</span>
-                                                    <strong>{parsed.toLocaleDateString("pt-BR", {day: "2-digit", month: "2-digit"})}</strong>
-                                                </button>
-                                            );
-                                        })}
-                                    </div>
-                                </div>
-                            </div>
-
-                            <section className="admin-manual-booking__section admin-schedule-config-manual-section">
-                                <span className="admin-manual-booking__step">4</span>
-
-                                <div className="admin-manual-booking__content">
-                                    <h3>Horário disponível</h3>
-                                    <p>
-                                        Adicione um novo horário abaixo. Depois ele entra automaticamente na lista de horários disponíveis dessa data.
-                                    </p>
-
-                                    <div className="admin-schedule-config-add-inline">
-                                        <label>
-                                            <span>ADD NOVO HORÁRIO</span>
-                                            <FriendlyTimePicker
-                                                value={scheduleConfigNewTime}
-                                                onChange={setScheduleConfigNewTime}
-                                                disabled={isSavingScheduleConfig}
-                                            />
-                                        </label>
-
-                                        <button
-                                            type="button"
-                                            disabled={isSavingScheduleConfig || !scheduleConfigNewTime}
-                                            onClick={() => void addScheduleConfigTime()}
-                                        >
-                                            {isSavingScheduleConfig ? "Salvando..." : "Salvar horário"}
-                                        </button>
-                                    </div>
-
-                                    {scheduleConfigError && (
-                                        <p className="admin-settings__message admin-settings__message--error">
-                                            {scheduleConfigError}
-                                        </p>
-                                    )}
-
-                                    {scheduleConfigSuccess && (
-                                        <p className="admin-settings__message admin-settings__message--success">
-                                            {scheduleConfigSuccess}
-                                        </p>
-                                    )}
-
-                                    <div className="admin-schedule-config-current-date">
-                                        <span>DATA SELECIONADA</span>
-                                        <strong>
-                                            {new Date(`${scheduleConfigDate}T12:00:00`).toLocaleDateString("pt-BR", {
-                                                weekday: "short",
-                                                day: "2-digit",
-                                                month: "2-digit",
-                                                year: "numeric",
-                                            })}
-                                        </strong>
-                                    </div>
-
-                                    {scheduleConfigTimes.length ? (
-                                        <div className="admin-manual-times admin-schedule-config-times-grid">
-                                            {scheduleConfigTimes.map((time) => (
-                                                <button
-                                                    key={time}
-                                                    type="button"
-                                                    className={scheduleConfigEditingTime === time ? "is-selected" : ""}
-                                                    onClick={() => beginEditScheduleConfigTime(time)}
-                                                >
-                                                    {time}
-                                                </button>
-                                            ))}
-                                        </div>
-                                    ) : (
-                                        <div className="admin-manual-times__empty">
-                                            Nenhum horário disponível nessa data.
-                                        </div>
-                                    )}
-
-                                    {scheduleConfigEditingTime && (
-                                        <div className="admin-schedule-config-editor">
-                                            <div className="admin-schedule-config-editor__header">
-                                                <span>HORÁRIO SELECIONADO</span>
-                                                <strong>{scheduleConfigEditingTime}</strong>
+                        <section className="admin-finance-services-card">
+                            <div className="admin-finance-services-card__heading"><h2>Resumo por serviço</h2><span>{financeMonthLabel}</span></div>
+                            {financeServiceSummary.length ? financeServiceSummary.map((service) => (
+                                <article className="admin-finance-service-row" key={service.serviceName}>
+                                    <div><strong>{service.serviceName}</strong><span>{service.completedCount} realizado(s) · {service.scheduledCount} agendado(s)</span></div>
+                                    <strong>{formatCurrency(service.completedCents + service.scheduledCents)}</strong>
+                                </article>
+                            )) : <p className="admin-finance-empty">Nenhum agendamento neste mês.</p>}
+                        </section>
+                    </section>                ) : adminView === "schedule" ? (
+                    <section className="admin-settings admin-schedule-page">
+                        {isCreatingScheduleEntry ? (
+                            <section className="admin-schedule-entry-page">
+                                <button type="button" className="admin-schedule-entry-page__back" onClick={() => { setIsCreatingScheduleEntry(false); setScheduleConfigError(""); }}>‹ Voltar</button>
+                                <span className="admin-settings__eyebrow">CONFIGURAÇÃO DE HORÁRIOS</span>
+                                <h2>Criar horário</h2>
+                                {scheduleConfigSuccess && <p className="admin-settings__message admin-settings__message--success" role="status">{scheduleConfigSuccess}</p>}
+                                <section className="admin-schedule-entry-card">
+                                    <div className="admin-schedule-entry-field">
+                                        <span>Data</span>
+                                        <div className="admin-manual-month-calendar admin-month-calendar--same-size">
+                                            <div className="admin-manual-month-calendar__header">
+                                                <button type="button" aria-label="Mês anterior" onClick={() => setScheduleConfigCalendarMonth((current) => new Date(current.getFullYear(), current.getMonth() - 1, 1))}>‹</button>
+                                                <strong>{scheduleConfigCalendarMonth.toLocaleDateString("pt-BR", {month: "long", year: "numeric"})}</strong>
+                                                <button type="button" aria-label="Próximo mês" onClick={() => setScheduleConfigCalendarMonth((current) => new Date(current.getFullYear(), current.getMonth() + 1, 1))}>›</button>
                                             </div>
-
-                                            <div className="admin-schedule-config-editor__actions">
-                                                <label>
-                                                    <span>NOVO HORÁRIO</span>
-                                                    <FriendlyTimePicker
-                                                        value={scheduleConfigEditedTime}
-                                                        onChange={setScheduleConfigEditedTime}
-                                                        disabled={isSavingScheduleConfig}
-                                                    />
-                                                </label>
-
-                                                <button
-                                                    type="button"
-                                                    disabled={isSavingScheduleConfig}
-                                                    onClick={() => void saveEditedScheduleConfigTime()}
-                                                >
-                                                    Salvar alteração
-                                                </button>
-
-                                                <button
-                                                    type="button"
-                                                    className="is-danger"
-                                                    disabled={isSavingScheduleConfig}
-                                                    onClick={() => void removeScheduleConfigTime(scheduleConfigEditingTime)}
-                                                >
-                                                    Excluir horário
-                                                </button>
-
-                                                <button
-                                                    type="button"
-                                                    className="is-secondary"
-                                                    disabled={isSavingScheduleConfig}
-                                                    onClick={() => {
-                                                        setScheduleConfigEditingTime(null);
-                                                        setScheduleConfigEditedTime("");
-                                                        setScheduleConfigError("");
-                                                    }}
-                                                >
-                                                    Cancelar
-                                                </button>
+                                            <div className="admin-manual-month-calendar__weekdays">{["DOM", "SEG", "TER", "QUA", "QUI", "SEX", "SÁB"].map((day) => <span key={day}>{day}</span>)}</div>
+                                            <div className="admin-manual-month-calendar__grid">
+                                                {getMonthCellsForDate(formatDateForInput(scheduleConfigCalendarMonth)).map((date, index) => date ? (() => {
+                                                    const past = date < formatDateForInput(new Date());
+                                                    return <button key={date} type="button" disabled={past} aria-pressed={scheduleConfigDate === date} className={scheduleConfigDate === date ? "is-selected" : past ? "is-past" : ""} onClick={() => selectScheduleConfigDate(date)}>{new Date(date + "T12:00:00").getDate()}</button>;
+                                                })() : <span className="is-empty" key={"schedule-entry-empty-" + index} />)}
                                             </div>
                                         </div>
-                                    )}
-                                </div>
+                                        <strong className="admin-schedule-entry-selected-date">{new Date(scheduleConfigDate + "T12:00:00").toLocaleDateString("pt-BR", {weekday: "long", day: "numeric", month: "long", year: "numeric"})}</strong>
+                                    </div>
+                                    <div className="admin-schedule-entry-field"><span>Horário</span><PersonalBlockTimePicker label="Horário" value={scheduleEntryTime} onChange={setScheduleEntryTime} disabled={isSavingScheduleConfig} /></div>
+                                    <div className="admin-schedule-entry-field">
+                                        <label htmlFor="schedule-entry-client-search">Cliente <small>(opcional)</small></label>
+                                        {scheduleEntryClient ? <div className="admin-schedule-entry-selected-client"><div><strong>{scheduleEntryClient.name}</strong><small>{scheduleEntryClient.phone}</small></div><button type="button" onClick={() => { setScheduleEntryClient(null); setScheduleEntryServiceId(""); }}>Trocar</button></div> : <>
+                                            <input id="schedule-entry-client-search" value={scheduleEntryClientSearch} onChange={(event) => setScheduleEntryClientSearch(event.target.value)} placeholder="Horário aberto · buscar cliente pelo nome ou telefone" autoComplete="off" />
+                                            {filteredScheduleEntryClients.length > 0 && <div className="admin-schedule-entry-client-results">{filteredScheduleEntryClients.map((client) => <button type="button" key={client.key} onClick={() => { setScheduleEntryClient(client); setScheduleEntryClientSearch(""); }}>{client.name}<small>{client.phone}</small></button>)}</div>}
+                                        </>}
+                                    </div>
+                                    {scheduleEntryClient && <div className="admin-schedule-entry-field"><label htmlFor="schedule-entry-service">Serviço <small>(obrigatório quando houver cliente)</small></label><select id="schedule-entry-service" value={scheduleEntryServiceId} onChange={(event) => setScheduleEntryServiceId(event.target.value)}><option value="">Selecione o serviço</option>{adminServices.map((service) => <option key={service.id} value={String(service.id)}>{service.name}</option>)}</select></div>}
+                                    <p className="admin-schedule-entry-note">{scheduleEntryClient ? "O horário será criado como agendamento vinculado à cliente selecionada." : "Sem cliente selecionada, será criado um horário aberto."}</p>
+                                    {scheduleConfigError && <p className="admin-settings__message admin-settings__message--error" role="alert">{scheduleConfigError}</p>}
+                                    <div className="admin-schedule-entry-actions"><button type="button" className="admin-schedule-entry-actions__secondary" onClick={() => { setIsCreatingScheduleEntry(false); setScheduleConfigError(""); }}>Cancelar</button><button type="button" disabled={isSavingScheduleConfig || !scheduleEntryTime || (Boolean(scheduleEntryClient) && !scheduleEntryServiceId)} onClick={() => void createScheduleEntry()}>{isSavingScheduleConfig ? "Criando..." : scheduleEntryClient ? "Criar agendamento" : "Criar horário"}</button></div>
+                                </section>
                             </section>
-                        </section>
+                        ) : <>
+                            {scheduleConfigSuccess && <p className="admin-settings__message admin-settings__message--success" role="status">{scheduleConfigSuccess}</p>}
+                            <section className="admin-schedule-overview-card">
+                                <div className="admin-schedule-overview-card__top"><div><h3>Disponibilidade regular</h3><p>Segunda a sexta e sábado</p></div><button type="button" onClick={() => { setIsCreatingScheduleEntry(true); setScheduleConfigError(""); setScheduleConfigSuccess(""); }}>{"＋ Novo horário"}</button></div>
+                                <div className="admin-schedule-overview-day"><strong>Segunda a sexta</strong><div className="admin-schedule-overview-times">{ADMIN_WEEKDAY_START_MINUTES_FROM_OCTOBER_14_2026.filter((_, index) => index % 4 === 0 || index === 13 || index === ADMIN_WEEKDAY_START_MINUTES_FROM_OCTOBER_14_2026.length - 1).map((minute) => <span key={minute}>{minutesToTime(minute)}</span>)}</div></div>
+                                <div className="admin-schedule-overview-day"><strong>Sábado</strong><div className="admin-schedule-overview-times">{ADMIN_WEEKEND_START_MINUTES_FROM_OCTOBER_14_2026.filter((_, index) => index % 4 === 0 || index === ADMIN_WEEKEND_START_MINUTES_FROM_OCTOBER_14_2026.length - 1).map((minute) => <span key={minute}>{minutesToTime(minute)}</span>)}</div></div>
+                                <p className="admin-schedule-overview-footnote">Os horários criados por data aparecem no calendário e ficam disponíveis para agendamento.</p>
+                            </section>
+                        </>}
                     </section>
                 ) : adminView === "settings" ? (
-                    <section className="admin-settings admin-service-manager">
-                        <div className="admin-settings__intro">
-                            <div>
-                                <span className="admin-settings__eyebrow">Configurações do site</span>
-                                <h2>Configuração de serviços</h2>
-                                <p>Cadastre, edite ou exclua os serviços. A lista é organizada do maior para o menor valor.</p>
-                            </div>
+                    <section className="admin-settings admin-service-manager admin-service-manager--redesigned">
+                        <div className="admin-service-page-heading">
+                            <h2>Configuração de serviços</h2>
+                            {!showServiceForm && <button type="button" onClick={() => { resetServiceForm(); setSettingsError(""); setSettingsSuccess(""); setShowServiceForm(true); }}>＋ Novo serviço</button>}
                         </div>
-
-                        {settingsError && (
-                            <p className="admin-settings__message admin-settings__message--error">
-                                {settingsError}
-                            </p>
-                        )}
-
-                        {settingsSuccess && (
-                            <p className="admin-settings__message admin-settings__message--success">
-                                {settingsSuccess}
-                            </p>
-                        )}
-
-
-                        <section
-                            id="admin-service-form"
-                            className="admin-service-form-card"
-                        >
-                            <div className="admin-service-form-card__heading">
-                                <div>
-                                    <span>
-                                        {editingServiceId !== null
-                                            ? "EDITAR SERVIÇO"
-                                            : "NOVO SERVIÇO"}
-                                    </span>
-                                    <h3>
-                                        {editingServiceId !== null
-                                            ? "Atualize as informações"
-                                            : "Adicionar serviço"}
-                                    </h3>
-                                </div>
-
-                                {editingServiceId !== null && (
-                                    <button
-                                        type="button"
-                                        className="admin-service-form-card__cancel"
-                                        onClick={resetServiceForm}
-                                    >
-                                        Cancelar edição
-                                    </button>
-                                )}
+                        {settingsError && <p className="admin-settings__message admin-settings__message--error" role="alert">{settingsError}</p>}
+                        {settingsSuccess && <p className="admin-settings__message admin-settings__message--success" role="status">{settingsSuccess}</p>}
+                        {showServiceForm && <section id="admin-service-form" className="admin-service-entry">
+                            <div className="admin-service-entry__heading"><div><span>{editingServiceId !== null ? "EDITAR SERVIÇO" : "NOVO SERVIÇO"}</span><h3>{editingServiceId !== null ? "Editar serviço" : "Novo serviço"}</h3></div><button type="button" className="admin-service-entry__close" disabled={savingServiceId !== null} onClick={resetServiceForm} aria-label="Fechar cadastro">×</button></div>
+                            <div className="admin-service-entry__fields">
+                                <label><span>Nome do serviço</span><input type="text" value={serviceFormName} onChange={(event) => setServiceFormName(event.target.value)} placeholder="Ex.: Esmaltação em Gel" /></label>
+                                <label><span>Valor (R$)</span><div className="admin-service-entry__price"><span>R$</span><input type="text" inputMode="decimal" value={serviceFormPrice} onChange={(event) => setServiceFormPrice(event.target.value.replace(/[^0-9,.]/g, ""))} placeholder="0,00" /></div></label>
+                                <label><span>Duração (minutos)</span><div className="admin-service-entry__duration"><input type="number" min="1" step="1" value={serviceFormDuration} onChange={(event) => setServiceFormDuration(event.target.value)} placeholder="90" /><span>minutos</span></div></label>
                             </div>
-
-                            <div className="admin-service-form-fields">
-                                <label>
-                                    <span>NOME DO SERVIÇO</span>
-                                    <input
-                                        type="text"
-                                        value={serviceFormName}
-                                        onChange={(event) =>
-                                            setServiceFormName(event.target.value)
-                                        }
-                                        placeholder="Ex.: Esmaltação em Gel"
-                                    />
-                                </label>
-
-                                <label>
-                                    <span>VALOR DO SERVIÇO</span>
-                                    <div className="admin-service-price-field">
-                                        <span>R$</span>
-                                        <input
-                                            type="text"
-                                            inputMode="decimal"
-                                            value={serviceFormPrice}
-                                            onChange={(event) =>
-                                                setServiceFormPrice(
-                                                    event.target.value.replace(
-                                                        /[^0-9,.]/g,
-                                                        "",
-                                                    ),
-                                                )
-                                            }
-                                            placeholder="0,00"
-                                        />
-                                    </div>
-                                </label>
-
-                                <label>
-                                    <span>DURAÇÃO DO SERVIÇO</span>
-                                    <div className="admin-service-duration-field">
-                                        <input
-                                            type="number"
-                                            min="1"
-                                            step="1"
-                                            value={serviceFormDuration}
-                                            onChange={(event) =>
-                                                setServiceFormDuration(event.target.value)
-                                            }
-                                            placeholder="90"
-                                        />
-                                        <span>minutos</span>
-                                    </div>
-                                </label>
-                            </div>
-
-                            <button
-                                type="button"
-                                className="admin-service-form-card__save"
-                                disabled={savingServiceId !== null}
-                                onClick={() => void saveServiceFromForm()}
-                            >
-                                {savingServiceId !== null
-                                    ? "Salvando..."
-                                    : editingServiceId !== null
-                                        ? "Salvar alterações"
-                                        : "Salvar serviço"}
-                            </button>
-                        </section>
-
+                            <div className="admin-service-entry__actions"><button type="button" className="is-secondary" disabled={savingServiceId !== null} onClick={resetServiceForm}>Cancelar</button><button type="button" className="admin-service-entry__save" disabled={savingServiceId !== null} onClick={() => void saveServiceFromForm()}>{savingServiceId !== null ? "Salvando..." : editingServiceId !== null ? "Salvar alterações" : "Adicionar serviço"}</button></div>
+                        </section>}
                         <section className="admin-service-list-section">
-                            <div className="admin-service-list-section__heading">
-                                <div>
-                                    <span>SERVIÇOS CADASTRADOS</span>
-                                    <h3>Serviços disponíveis</h3>
-                                </div>
-                                <strong>{adminServices.length}</strong>
-                            </div>
-
+                            <div className="admin-service-list-section__heading"><div><span>SERVIÇOS CADASTRADOS</span><h3>Serviços disponíveis</h3></div><strong>{adminServices.length}</strong></div>
                             <div className="admin-service-cards">
                                 {adminServices.map((service) => {
-                                    const isExpanded =
-                                        expandedServiceId === service.id;
-
-                                    return (
-                                        <article
-                                            className={`admin-service-summary-card${
-                                                isExpanded ? " is-expanded" : ""
-                                            }`}
-                                            key={service.id}
-                                            role="button"
-                                            tabIndex={0}
-                                            onClick={() =>
-                                                setExpandedServiceId((current) =>
-                                                    current === service.id
-                                                        ? null
-                                                        : service.id,
-                                                )
-                                            }
-                                            onKeyDown={(event) => {
-                                                if (
-                                                    event.key === "Enter" ||
-                                                    event.key === " "
-                                                ) {
-                                                    event.preventDefault();
-                                                    setExpandedServiceId((current) =>
-                                                        current === service.id
-                                                            ? null
-                                                            : service.id,
-                                                    );
-                                                }
-                                            }}
-                                        >
-                                            <div className="admin-service-summary-card__main">
-                                                <div className="admin-service-summary-card__icon">
-                                                    ✦
-                                                </div>
-
-                                                <div className="admin-service-summary-card__content">
-                                                    <strong>{service.name}</strong>
-
-                                                    <div className="admin-service-summary-card__details">
-                                                        <span>
-                                                            <small>Valor</small>
-                                                            <b>
-                                                                {formatCurrency(
-                                                                    service.price_cents,
-                                                                )}
-                                                            </b>
-                                                        </span>
-
-                                                        <span>
-                                                            <small>Duração</small>
-                                                            <b>
-                                                                {formatDuration(
-                                                                    service.duration_minutes,
-                                                                )}
-                                                            </b>
-                                                        </span>
-                                                    </div>
-                                                </div>
-
-                                                <span className="admin-service-summary-card__chevron">
-                                                    {isExpanded ? "⌃" : "⌄"}
-                                                </span>
-                                            </div>
-
-                                            {isExpanded && (
-                                                <div
-                                                    className="admin-service-summary-card__actions"
-                                                    onClick={(event) =>
-                                                        event.stopPropagation()
-                                                    }
-                                                >
-                                                    <button
-                                                        type="button"
-                                                        className="edit"
-                                                        onClick={() =>
-                                                            openServiceEditor(service)
-                                                        }
-                                                    >
-                                                        Editar serviço
-                                                    </button>
-
-                                                    <button
-                                                        type="button"
-                                                        className="delete"
-                                                        disabled={
-                                                            deletingServiceId === service.id
-                                                        }
-                                                        onClick={() =>
-                                                            void deleteAdminService(service)
-                                                        }
-                                                    >
-                                                        {deletingServiceId === service.id
-                                                            ? "Excluindo..."
-                                                            : "Excluir serviço"}
-                                                    </button>
-                                                </div>
-                                            )}
-                                        </article>
-                                    );
+                                    const category = /reparo/i.test(service.name) ? "REPARO" : "ESMALTAÇÃO";
+                                    return <article className="admin-service-card" key={service.id}>
+                                        <span className="admin-service-card__category">{category}</span>
+                                        <h3>{service.name}</h3>
+                                        <p>Duração · {formatDuration(service.duration_minutes)}</p>
+                                        <div className="admin-service-card__footer"><strong>{formatCurrency(service.price_cents)}</strong><span className={`admin-service-card__status${service.is_active ? " is-active" : ""}`}>{service.is_active ? "Disponível" : "Indisponível"}</span></div>
+                                        <div className="admin-service-card__actions"><button type="button" onClick={() => openServiceEditor(service)}>Editar</button><button type="button" disabled={serviceAvailabilitySavingId === service.id} aria-label={`${service.is_active ? "Desativar" : "Ativar"} ${service.name}`} onClick={() => void toggleServiceAvailability(service)}>{serviceAvailabilitySavingId === service.id ? "Salvando..." : "Disponibilidade"}</button><button type="button" className="is-delete" disabled={deletingServiceId === service.id} onClick={() => setServicePendingDeleteId((current) => current === service.id ? null : service.id)}>{deletingServiceId === service.id ? "Excluindo..." : "Excluir"}</button></div>
+                                        {servicePendingDeleteId === service.id && <div className="admin-service-delete-confirm"><span>Excluir este serviço? Ele deixará de aparecer para as clientes.</span><button type="button" onClick={() => setServicePendingDeleteId(null)} disabled={deletingServiceId === service.id}>Cancelar</button><button type="button" onClick={() => void deleteAdminService(service)} disabled={deletingServiceId === service.id}>{deletingServiceId === service.id ? "Excluindo..." : "Confirmar exclusão"}</button></div>}
+                                    </article>;
                                 })}
                             </div>
                         </section>
                     </section>
                 ) : adminView === "clients" ? (
-                    <section className="admin-clients">
-                        <div className="admin-clients__header"><div><span className="admin-clients__eyebrow">Clientes</span><h2>Cadastros das clientes</h2><p>Consulte histórico, edite ou exclua um cadastro.</p></div><div className="admin-clients__count"><strong>{clientCategoryCount}</strong><span>{clientAppointmentFilter === "with" ? "clientes com agendamento" : clientAppointmentFilter === "without" ? "clientes sem agendamento" : "clientes cadastradas"}</span></div></div>
-                        <div className="admin-client-filters" aria-label="Filtrar clientes por agendamento">
-                            {([ ["with", "Clientes com agendamento"], ["without", "Clientes sem agendamento"] ] as const).map(([value, label]) =>
-                                <button key={value} type="button" className={`admin-dashboard-card${clientAppointmentFilter === value ? " is-active" : ""}`} aria-pressed={clientAppointmentFilter === value} onClick={() => setClientAppointmentFilter((current) => current === value ? "all" : value)}>{label}</button>,
-                            )}
+                    <section className="admin-clients admin-clients--redesigned">
+                        <div className="admin-clients__toolbar">
+                            <div className="admin-clients__header"><div><span className="admin-clients__eyebrow">Painel administrativo</span><h2>Clientes</h2></div></div>
+                            <button className="admin-clients__new-button" type="button" aria-expanded={showClientCreateForm} onClick={() => { setShowClientCreateForm((current) => !current); setNewClientError(""); setNewClientSuccess(""); }}>
+                                {showClientCreateForm ? "× Cancelar" : "+ Nova cliente"}
+                            </button>
                         </div>
-                        {swapFirstAppointment && swapFirstClient && (
-                            <div className="admin-panel-success admin-swap-active-card" role="status">
-                                Trocando: {swapFirstClient.name} — {formatAdminDate(swapFirstAppointment.appointment_date)} às {String(swapFirstAppointment.start_time).slice(0, 5)}
-                                <button type="button" className="is-secondary" onClick={closeAppointmentSwap}>Cancelar troca</button>
-                            </div>
-                        )}
-                        <div className="admin-clients__search"><label>Buscar cliente<input value={clientSearch} onChange={(event) => setClientSearch(event.target.value)} placeholder="Nome ou telefone"/></label></div>
+                        {newClientSuccess && <p className="admin-clients__create-success" role="status">{newClientSuccess}</p>}
+                        {showClientCreateForm && <form className="admin-client-create-form" onSubmit={(event) => void createAdminClient(event)}>
+                            <div className="admin-client-create-form__heading"><div><h3>Nova cliente</h3><p>Cadastre os dados básicos. Ela poderá criar o acesso depois com o mesmo telefone.</p></div></div>
+                            <label>Nome completo<input autoFocus value={newClientName} onChange={(event) => setNewClientName(event.target.value)} autoComplete="name" placeholder="Nome da cliente" required /></label>
+                            <label>Telefone / WhatsApp<input value={newClientPhone} onChange={(event) => setNewClientPhone(formatBrazilianPhone(event.target.value))} autoComplete="tel" inputMode="numeric" maxLength={15} placeholder="(00) 00000-0000" required /></label>
+                            <label>E-mail <span>(opcional)</span><input type="email" value={newClientEmail} onChange={(event) => setNewClientEmail(event.target.value)} autoComplete="email" placeholder="cliente@email.com" /></label>
+                            {newClientError && <p className="admin-client-create-form__error" role="alert">{newClientError}</p>}
+                            <div className="admin-client-create-form__actions"><button type="button" onClick={() => setShowClientCreateForm(false)} disabled={isCreatingClient}>Cancelar</button><button type="submit" disabled={isCreatingClient}>{isCreatingClient ? "Salvando..." : "Cadastrar cliente"}</button></div>
+                        </form>}
+                        <div className="admin-clients__metrics" aria-label="Resumo de clientes">
+                            <button type="button" className={`admin-clients__metric${clientAppointmentFilter === "all" ? " is-active" : ""}`} aria-pressed={clientAppointmentFilter === "all"} onClick={() => setClientAppointmentFilter("all")}><span>Clientes cadastradas</span><strong>{clients.length}</strong><small>Total de perfis cadastrados</small></button>
+                            <button type="button" className={`admin-clients__metric${clientAppointmentFilter === "with" ? " is-active" : ""}`} aria-pressed={clientAppointmentFilter === "with"} onClick={() => setClientAppointmentFilter("with")}><span>Com agendamento</span><strong>{clients.filter((client) => Boolean(client.nextAppointment)).length}</strong><small>Presentes na agenda</small></button>
+                            <button type="button" className={`admin-clients__metric${clientAppointmentFilter === "without" ? " is-active" : ""}`} aria-pressed={clientAppointmentFilter === "without"} onClick={() => setClientAppointmentFilter("without")}><span>Sem agendamento</span><strong>{clients.filter((client) => !client.nextAppointment).length}</strong><small>Sem horário futuro</small></button>
+                        </div>
+                        <div className="admin-clients__list-panel">
+                        <div className="admin-clients__list-toolbar"><span>{clientCategoryCount} {clientCategoryCount === 1 ? "cliente cadastrada" : "clientes cadastradas"}</span><label className="admin-clients__search"><span aria-hidden="true">⌕</span><input id="admin-clients-search" value={clientSearch} onChange={(event) => setClientSearch(event.target.value)} placeholder="Buscar nome ou telefone" aria-label="Buscar nome ou telefone"/></label></div>
+                        <div className="admin-clients__table-head"><span>Cliente</span><span>Telefone</span></div>
                         <div className="admin-clients__grid">
                             {filteredClients.map((client) => {
+                                const reactivationWhatsAppUrl = getClientReactivationWhatsAppUrl(client, adminNow);
                                 const realized = client.appointments.filter(
                                     (item) =>
                                         item.status !== "cancelled" &&
@@ -15749,15 +15551,6 @@ function AdminPanel() {
 
                                 const isExpandedClient =
                                     expandedClientCardKey === client.key;
-                                const isWithoutAppointmentFilter =
-                                    clientAppointmentFilter === "without";
-                                const isInactiveClient =
-                                    isWithoutAppointmentFilter && isClientInactive(client, adminNow);
-                                const compactAppointment =
-                                    isWithoutAppointmentFilter
-                                        ? null
-                                        : client.nextAppointment ?? client.lastAppointment;
-
                                 return (
                                     <article
                                         className={`admin-client-card admin-client-card--collapsible${isExpandedClient ? " is-expanded" : ""}`}
@@ -15782,54 +15575,24 @@ function AdminPanel() {
                                     >
                                         {!isExpandedClient ? (
                                             <div className="admin-client-card__compact-summary">
+                                                <ProfilePhoto profileId={adminClientProfiles.find((item) => normalizeClientPhone(item.phone ?? "") === normalizeClientPhone(client.phone))?.id ?? "unavailable"} name={client.name} path={adminClientProfiles.find((item) => normalizeClientPhone(item.phone ?? "") === normalizeClientPhone(client.phone))?.profile_photo_path} size={42} />
                                                 <div className="admin-client-card__compact-main">
-                                                    {compactAppointment && (
-                                                        <span className="admin-client-card__compact-time">
-                                                            {String(compactAppointment.start_time).slice(0, 5)}
-                                                        </span>
-                                                    )}
                                                     <h3>{client.name}</h3>
+                                                    {reactivationWhatsAppUrl && <a
+                                                        className="admin-client-card__compact-whatsapp"
+                                                        href={reactivationWhatsAppUrl}
+                                                        target="_blank"
+                                                        rel="noopener noreferrer"
+                                                        aria-label={`Abrir WhatsApp de ${client.name} com mensagem de manutenção`}
+                                                        onClick={(event) => event.stopPropagation()}
+                                                    >WhatsApp</a>}
                                                 </div>
-
-                                                {compactAppointment ? (
-                                                    <>
-                                                        <span
-                                                            className={getAdminAppointmentStatusClassName(
-                                                                compactAppointment,
-                                                            )}
-                                                        >
-                                                            {getAdminAppointmentDisplayStatusLabel(
-                                                                compactAppointment,
-                                                            )}
-                                                        </span>
-
-                                                        <div className="admin-client-card__compact-date">
-                                                            <span>Data</span>
-                                                            <strong>
-                                                                {formatAdminDate(
-                                                                    compactAppointment.appointment_date,
-                                                                )}
-                                                            </strong>
-                                                        </div>
-                                                    </>
-                                                ) : (
-                                                    <>
-                                                        <div className="admin-client-card__compact-date">
-                                                            <span>Agenda</span>
-                                                            <strong>Sem agendamento registrado</strong>
-                                                        </div>
-                                                        {isInactiveClient && (
-                                                            <span className="admin-client-card__inactive-status">
-                                                                Cliente inativa
-                                                            </span>
-                                                        )}
-                                                    </>
-                                                )}
+                                                <span className="admin-client-card__compact-phone">{client.phone || "Telefone não informado"}</span>
                                             </div>
                                         ) : (
                                             <>
                                                 <div className="admin-client-card__top">
-                                                    {(() => {const profile = adminClientProfiles.find((item) => normalizeClientPhone(item.phone ?? "") === normalizeClientPhone(client.phone)); return profile ? <ProfilePhoto profileId={profile.id} name={client.name} path={profile.profile_photo_path} editable onSaved={(path) => setAdminClientProfiles((current) => current.map((item) => item.id === profile.id ? {...item, profile_photo_path: path} : item))} size={46} /> : <ProfilePhoto profileId="unavailable" name={client.name} size={46} />;})()}
+                                                    <div className="admin-client-card__photo-column">{(() => {const profile = adminClientProfiles.find((item) => normalizeClientPhone(item.phone ?? "") === normalizeClientPhone(client.phone)); return profile ? <ProfilePhoto profileId={profile.id} name={client.name} path={profile.profile_photo_path} editable viewable onSaved={(path) => setAdminClientProfiles((current) => current.map((item) => item.id === profile.id ? {...item, profile_photo_path: path} : item))} size={56} /> : <ProfilePhoto profileId="unavailable" name={client.name} size={56} />;})()}</div>
 
                                                     <div>
                                                         <h3>{client.name}</h3>
@@ -15895,6 +15658,7 @@ function AdminPanel() {
                                                                 client.nextAppointment.start_time,
                                                             ).slice(0, 5)}
                                                         </strong>
+                                                        <small>{client.nextAppointment.service_name}</small>
                                                     </div>
                                                 )}
 
@@ -15906,7 +15670,7 @@ function AdminPanel() {
                                                         type="button"
                                                         onClick={() => openClientHistory(client)}
                                                     >
-                                                        Ver histórico
+                                                        <span className="admin-client-card__action-icon" aria-hidden="true">◷</span><span className="admin-client-card__action-copy"><strong>Ver histórico</strong></span>
                                                     </button>
                                                     <button
                                                         type="button"
@@ -15915,23 +15679,23 @@ function AdminPanel() {
                                                             openNailRecordForClient(client)
                                                         }
                                                     >
-                                                        📷 Registrar estado da unha
+                                                        <span className="admin-client-card__action-icon" aria-hidden="true">✧</span><span className="admin-client-card__action-copy"><strong>Registrar estado da unha</strong></span>
                                                     </button>
                                                     <button
                                                         type="button"
                                                         className="is-secondary"
                                                         onClick={() => openClientEditor(client)}
                                                     >
-                                                        Editar cadastro
+                                                        <span className="admin-client-card__action-icon" aria-hidden="true">✎</span><span className="admin-client-card__action-copy"><strong>Editar cadastro</strong></span>
                                                     </button>
-                                                    <button type="button" onClick={() => openPasswordReset(client)}>Redefinir senha</button>
+                                                    <button type="button" onClick={() => openPasswordReset(client)}><span className="admin-client-card__action-icon" aria-hidden="true">↻</span><span className="admin-client-card__action-copy"><strong>Redefinir senha</strong></span></button>
                                                     <button
                                                         type="button"
                                                         className="is-secondary"
-                                                        disabled={swapFirstClient?.key === client.key}
-                                                        onClick={() => swapFirstAppointment ? openSwapClientAppointments(client) : beginAppointmentSwap(client)}
+                                                        disabled={isSwapping}
+                                                        onClick={() => swapFirstClient?.key === client.key && swapStep ? closeAppointmentSwap() : beginAppointmentSwap(client)}
                                                     >
-                                                        {swapFirstAppointment ? (swapFirstClient?.key === client.key ? "Selecionada" : "Trocar") : "Trocar com"}
+                                                        <span className="admin-client-card__action-icon" aria-hidden="true">⇄</span><span className="admin-client-card__action-copy"><strong>{swapFirstClient?.key === client.key && swapStep ? "Cancelar troca" : "Trocar com"}</strong></span>
                                                     </button>
                                                     <button
                                                         type="button"
@@ -15939,12 +15703,26 @@ function AdminPanel() {
                                                         disabled={
                                                             deletingClientKey === client.key
                                                         }
-                                                        onClick={() => void deleteClient(client)}
+                                                        onClick={() => setClientPendingRemoval(client)}
                                                     >
                                                         {deletingClientKey === client.key
                                                             ? "Excluindo..."
-                                                            : "Remover da lista"}
+                                                            : <><span className="admin-client-card__action-icon" aria-hidden="true">−</span><span className="admin-client-card__action-copy"><strong>Remover da lista</strong></span></>}
                                                     </button>
+                                                    {clientPendingRemoval?.key === client.key && <div className="admin-client-remove-confirm" role="alertdialog" aria-label={`Confirmar remoção de ${client.name}`}><p>Remover <strong>{client.name}</strong> da lista? O histórico financeiro e os agendamentos serão preservados.</p><div><button type="button" onClick={() => setClientPendingRemoval(null)}>Cancelar</button><button type="button" disabled={deletingClientKey === client.key} onClick={() => void deleteClient(client)}>{deletingClientKey === client.key ? "Removendo..." : "Confirmar remoção"}</button></div></div>}
+                                                </div>
+                                                <div className="admin-client-flow-anchor" id={`admin-client-flow-${encodeURIComponent(client.key)}`}>
+                                                    {swapStep && swapFirstClient?.key === client.key && <section className="admin-client-swap-flow" aria-labelledby="swap-appointments-title" onClick={(event) => event.stopPropagation()}>
+                                                        <div className="admin-client-swap-flow__header"><div><h3 id="swap-appointments-title">Trocar horário</h3><p>{swapStep === "first" ? `Escolha qual agendamento de ${swapFirstClient.name} será alterado.` : swapStep === "client" ? `Agora escolha a cliente que receberá o horário de ${swapFirstClient.name}.` : swapStep === "second" ? `Escolha qual agendamento de ${swapSecondClient?.name ?? "outra cliente"} será trocado com o horário de ${swapFirstClient.name}.` : swapStep === "cede-confirm" ? `${swapSecondClient?.name ?? "A cliente selecionada"} não tem agendamento futuro. O horário será cedido a ela.` : "Confira os dois horários antes de confirmar a troca."}</p></div><button className="admin-modal__close" type="button" disabled={isSwapping} aria-label="Fechar troca" onClick={() => closeAppointmentSwap()}>×</button></div>
+                                                        <div className="admin-client-swap-flow__body">
+                                                            {swapStep === "first" && <div className="admin-client-swap-flow__choices">{getSwappableAppointments(swapFirstClient).map((appointment) => <button key={appointment.id} type="button" className="admin-swap-card" onClick={() => chooseFirstSwapAppointment(appointment)}><strong>{formatAdminDate(appointment.appointment_date)} às {String(appointment.start_time).slice(0, 5)}</strong><span>{appointment.service_name} · {getAppointmentStatusLabel(appointment.status)}</span></button>)}{getSwappableAppointments(swapFirstClient).length === 0 && <p>Essa cliente não possui agendamento futuro elegível para trocar.</p>}</div>}
+                                                            {swapStep === "client" && <><label className="admin-client-swap-search"><span aria-hidden="true">⌕</span><input value={swapClientSearch} onChange={(event) => setSwapClientSearch(event.target.value)} placeholder="Buscar cliente por nome ou telefone" aria-label="Buscar cliente por nome ou telefone" autoComplete="off" /></label><div className="admin-client-picker__results">{swapClientCandidates.map((other) => <button key={other.key} type="button" onClick={() => openSwapClientAppointments(other)}><strong>{other.name}</strong><small>{other.phone}{getSwappableAppointments(other).length === 0 ? " · Sem agendamento futuro" : ` · ${getSwappableAppointments(other).length} horário(s) para trocar`}</small></button>)}{swapClientCandidates.length === 0 && <p className="admin-client-swap-search__empty">Nenhuma cliente encontrada.</p>}</div></>}
+                                                            {swapStep === "second" && swapSecondClient && <div className="admin-client-swap-flow__choices">{getSwappableAppointments(swapSecondClient).map((appointment) => <button key={appointment.id} type="button" className="admin-swap-card" onClick={() => chooseSecondSwapAppointment(appointment, swapSecondClient)}><strong>{formatAdminDate(appointment.appointment_date)} às {String(appointment.start_time).slice(0, 5)}</strong><span>{appointment.service_name} · {getAppointmentStatusLabel(appointment.status)}</span></button>)}</div>}
+                                                            {swapStep === "confirm" && swapSecondClient && swapFirstAppointment && swapSecondAppointment && <><div className="admin-swap-confirm-card"><strong>Horários selecionados</strong><p>{swapFirstClient.name}: {formatAdminDate(swapFirstAppointment.appointment_date)} às {String(swapFirstAppointment.start_time).slice(0, 5)} · {swapFirstAppointment.service_name}</p><p>{swapSecondClient.name}: {formatAdminDate(swapSecondAppointment.appointment_date)} às {String(swapSecondAppointment.start_time).slice(0, 5)} · {swapSecondAppointment.service_name}</p></div><div className="admin-swap-confirm-card"><strong>Depois da troca</strong><p>{swapFirstClient.name} ficará com {formatAdminDate(swapSecondAppointment.appointment_date)} às {String(swapSecondAppointment.start_time).slice(0, 5)}.</p><p>{swapSecondClient.name} ficará com {formatAdminDate(swapFirstAppointment.appointment_date)} às {String(swapFirstAppointment.start_time).slice(0, 5)}.</p></div><div className="admin-client-swap-flow__actions"><button type="button" className="is-secondary" onClick={() => closeAppointmentSwap()}>Cancelar</button><button type="button" className="admin-primary-button" disabled={isSwapping} onClick={() => void confirmAppointmentSwap()}>{isSwapping ? "Trocando..." : "Confirmar troca"}</button></div></>}
+                                                            {swapStep === "cede-confirm" && swapSecondClient && swapFirstAppointment && <><div className="admin-swap-confirm-card"><strong>Cessão de horário</strong><p>{swapFirstClient.name} cederá {formatAdminDate(swapFirstAppointment.appointment_date)} às {String(swapFirstAppointment.start_time).slice(0, 5)} · {swapFirstAppointment.service_name} para {swapSecondClient.name}.</p><p>{swapFirstClient.name} ficará sem esse agendamento e {swapSecondClient.name} passará a ocupar o horário.</p></div><div className="admin-client-swap-flow__actions"><button type="button" className="is-secondary" onClick={() => closeAppointmentSwap()}>Cancelar</button><button type="button" className="admin-primary-button" disabled={isSwapping} onClick={() => void confirmAppointmentCession()}>{isSwapping ? "Transferindo..." : "Confirmar cessão"}</button></div></>}
+                                                            {swapError && <p className="admin-form-error" role="alert">{swapError}</p>}
+                                                        </div>
+                                                    </section>}
                                                 </div>
                                             </>
                                         )}
@@ -15952,45 +15730,16 @@ function AdminPanel() {
                                 );
                             })}
                         </div>
+                        </div>
                     </section>
                 ) : adminView === "new" || adminView === "waiting" ? (
                     <section className="admin-content-section">
                         <section className={`admin-new-appointment${adminView === "new" ? " admin-new-appointment--new" : ""}`}>
-                            <div className="admin-new-appointment__header">
-                                <div>
-                                    <h2>{adminView === "waiting" ? "Lista de espera" : "Novo agendamento"}</h2>
-                                    <p>{adminView === "waiting" ? "Clientes aguardando uma vaga, da mais antiga à mais recente." : "Busque a cliente cadastrada e escolha serviço, dia e horário pela agenda exclusiva do painel ADM."}</p>
-                                </div>
-                                <button
-                                    className="admin-new-appointment__toggle"
-                                    type="button"
-                                    hidden={adminView === "waiting"}
-                                    disabled={isSavingManualAppointment}
-                                    onClick={() => {
-                                        setShowManualForm((current) => !current);
-                                        setManualError("");
-                                        setManualSuccess("");
-                                    }}
-                                >
-                                    {showManualForm ? "Fechar" : "+ Adicionar"}
-                                </button>
-                            </div>
-
                             {adminView === "waiting" && <>
-                                <SharedWaitlist profiles={adminClientProfiles} services={adminServices} onBook={(profile, serviceName, date) => {
-                                    setSelectedManualClient({key: `profile:${profile.id}`, profileId: profile.id, name: profile.full_name, phone: profile.phone, email: profile.email ?? "", userId: profile.user_id});
-                                    setManualClientSearch(profile.full_name);
-                                    setManualServiceName(serviceName);
-                                    setManualDate(date);
-                                    setManualWeekReferenceDate(date);
-                                    setManualTime("");
-                                    setShowManualForm(true);
-                                    setManualError("");
-                                    window.setTimeout(() => document.getElementById("admin-shared-booking")?.scrollIntoView({behavior: "smooth", block: "start"}), 40);
-                                }}/>
+                                <SharedWaitlist profiles={adminClientProfiles} services={adminServices} onBook={inviteWaitlistClient} onGetAvailableTimes={getWaitlistAvailableTimes}/>
                             </>}
 
-                            {showManualForm && (adminView === "new" || (adminView === "waiting" && selectedManualClient)) && (
+                            {(adminView === "new" || (showManualForm && adminView === "waiting" && selectedManualClient)) && (
                                 <form id="admin-shared-booking" className="admin-manual-booking" onSubmit={createManualAppointment}>
                                     <section className="admin-manual-booking__section">
                                         <span className="admin-manual-booking__step">1</span>
@@ -16054,7 +15803,7 @@ function AdminPanel() {
                                         <div className="admin-manual-booking__content">
                                             <h3>Serviço</h3>
                                             <ServicePicker
-                                                label="Serviço"
+                                                variant="minimal"
                                                 services={adminServices.map((service) => ({id: Number(service.id), name: service.name}))}
                                                 value={String(adminServices.find((service) => service.name === manualServiceName)?.id ?? "")}
                                                 onChange={(serviceId) => {
@@ -16088,8 +15837,6 @@ function AdminPanel() {
                                     <section className="admin-manual-booking__section">
                                         <span className="admin-manual-booking__step">3</span>
                                         <div className="admin-manual-booking__content">
-                                            <h3>Dia</h3>
-
                                             <div className="admin-manual-week-picker">
                                                 <div className="admin-manual-week-picker__top">
                                                     <div className="admin-manual-week-picker__month">
@@ -16155,7 +15902,6 @@ function AdminPanel() {
                                                 })}
                                             </div>
 
-
                                             </div>
                                         </div>
                                     </section>
@@ -16208,10 +15954,14 @@ function AdminPanel() {
                                             type="button"
                                             disabled={isSavingManualAppointment}
                                             onClick={() => {
-                                                setShowManualForm(false);
+                                                if (adminView === "new") {
+                                                    openAdminDashboardView("agenda");
+                                                } else {
+                                                    setShowManualForm(false);
+                                                }
                                             }}
                                         >
-                                            Cancelar
+                                            {adminView === "new" ? "Voltar à agenda" : "Cancelar"}
                                         </button>
                                     </div>
 
@@ -16221,192 +15971,98 @@ function AdminPanel() {
                             )}
                         </section>
 
-
                     </section>
                 ) : adminView === "blocks" ? (
                     <section className="admin-content-section">
-                        <section className="admin-block-manager admin-block-manager--bottom">
-                            <div className="admin-block-manager__header">
-                                <div>
-                                    <h2>Bloquear horários</h2>
-                                    <p>Escolha um dia da semana e marque vários horários livres de uma só vez.</p>
-                                </div>
-                            </div>
-
-                            <div className="admin-manual-week-picker">
-                                <div className="admin-manual-week-picker__top">
-                                    <div className="admin-manual-week-picker__month">
-                                        <strong style={{textTransform: "capitalize"}}>{blockWeekMonthLabel}</strong>
-                                    </div>
-
-                                    <div className="admin-manual-week-picker__navs">
-                                        <button
-                                            type="button"
-                                            aria-label="Semana anterior"
-                                            onClick={() => moveBlockWeek(-1)}
-                                        >
-                                            ‹
-                                        </button>
-                                        <button
-                                            type="button"
-                                            aria-label="Próxima semana"
-                                            onClick={() => moveBlockWeek(1)}
-                                        >
-                                            ›
-                                        </button>
-                                    </div>
-                                </div>
-
-                                <div className="admin-manual-month-calendar">
-                                    <div className="admin-manual-month-calendar__header">
-                                        <button type="button" onClick={() => setBlockCalendarMonth((current) => new Date(current.getFullYear(), current.getMonth() - 1, 1))}>‹</button>
-                                        <strong>{blockCalendarMonth.toLocaleDateString("pt-BR", {month: "long", year: "numeric"})}</strong>
-                                        <button type="button" onClick={() => setBlockCalendarMonth((current) => new Date(current.getFullYear(), current.getMonth() + 1, 1))}>›</button>
-                                    </div>
-                                    <div className="admin-manual-month-calendar__weekdays">{["DOM","SEG","TER","QUA","QUI","SEX","SÁB"].map((day) => <span key={day}>{day}</span>)}</div>
-                                    <div className="admin-manual-month-calendar__grid">
-                                        {getMonthCellsForDate(formatDateForInput(blockCalendarMonth)).map((date, index) => date ? (() => { const isPast = date < formatEstablishmentDate(new Date()); return <button key={date} type="button" disabled={isPast} className={`${blockDate === date ? "is-selected" : ""}${isPast ? " is-past" : ""}`} onClick={() => selectBlockDate(date)}>{new Date(`${date}T12:00:00`).getDate()}</button>; })() : <span className="is-empty" key={`block-empty-${index}`} />)}
-                                    </div>
-                                </div>
-
-                                <div className="admin-manual-week-days">
-                                    <div className="admin-manual-week-days__row admin-manual-week-days__row--four">
-                                        {blockVisibleWeekDates.slice(0, 4).map((date) => {
-                                            const parsed = new Date(`${date}T12:00:00`);
-                                            const isPast = date < formatEstablishmentDate(new Date());
-
-                                            return (
-                                                <button
-                                                    key={date}
-                                                    type="button"
-                                                    disabled={isPast}
-                                                    className={`admin-manual-week-day${date === blockDate ? " is-selected" : ""}${isPast ? " is-past" : ""}`}
-                                                    onClick={() => selectBlockDate(date)}
-                                                >
-                                                    <span>{parsed.toLocaleDateString("pt-BR", {weekday: "short"}).replace(".", "")}</span>
-                                                    <strong>{parsed.toLocaleDateString("pt-BR", {day: "2-digit", month: "2-digit"})}</strong>
-                                                </button>
-                                            );
-                                        })}
-                                    </div>
-
-                                    <div className="admin-manual-week-days__row admin-manual-week-days__row--three">
-                                        {blockVisibleWeekDates.slice(4).map((date) => {
-                                            const parsed = new Date(`${date}T12:00:00`);
-                                            const isPast = date < formatEstablishmentDate(new Date());
-
-                                            return (
-                                                <button
-                                                    key={date}
-                                                    type="button"
-                                                    disabled={isPast}
-                                                    className={`admin-manual-week-day${date === blockDate ? " is-selected" : ""}${isPast ? " is-past" : ""}`}
-                                                    onClick={() => selectBlockDate(date)}
-                                                >
-                                                    <span>{parsed.toLocaleDateString("pt-BR", {weekday: "short"}).replace(".", "")}</span>
-                                                    <strong>{parsed.toLocaleDateString("pt-BR", {day: "2-digit", month: "2-digit"})}</strong>
-                                                </button>
-                                            );
-                                        })}
-                                    </div>
-                                </div>
-                            </div>
-
-                            <form
-                                id="admin-personal-block-form"
-                                className="admin-block-personal-form"
-                                onSubmit={(event) => void savePersonalScheduleBlock(event)}
-                            >
-                                <h3>Bloqueio personalizado</h3>
-                                <p className="admin-block-personal-form__date">{formatAdminDate(blockDate)}</p>
-                                <div className="admin-block-personal-form__times">
-                                    <PersonalBlockTimePicker label="Início" value={personalBlockStart} onChange={setPersonalBlockStart} disabled={isSavingPersonalBlock} />
-                                    <PersonalBlockTimePicker label="Fim" value={personalBlockEnd} onChange={setPersonalBlockEnd} disabled={isSavingPersonalBlock} />
-                                </div>
-                                <label className="admin-block-personal-form__reason">
-                                    <span>Justificativa</span>
-                                    <textarea required minLength={1} maxLength={500} value={personalBlockReason} onChange={(event) => setPersonalBlockReason(event.target.value)} rows={3} disabled={isSavingPersonalBlock} />
-                                </label>
-                                <div className="admin-block-personal-form__actions">
-                                    <button className="admin-block-personal-form__submit" type="submit" disabled={isSavingPersonalBlock}>{isSavingPersonalBlock ? "Salvando..." : editingPersonalBlockId ? "Salvar alterações" : "Confirmar bloqueio"}</button>
-                                    {editingPersonalBlockId && <button className="admin-block-personal-form__cancel" type="button" disabled={isSavingPersonalBlock} onClick={cancelPersonalBlockEdit}>Cancelar edição</button>}
-                                </div>
-                            </form>
-
-                            <div className="admin-block-date-row">
-                                <div>
-                                    <strong>
-                                        Horários livres em {new Date(`${blockDate}T12:00:00`).toLocaleDateString("pt-BR")}
-                                    </strong>
-                                    <p>Toque nos horários que deseja bloquear. Cada card representa 30 minutos.</p>
-                                </div>
-                                <div>
-                                    <strong>{selectedBlockTimes.length} horário(s) selecionado(s)</strong>
-                                </div>
-                            </div>
-
-                            <div className="admin-block-times">
-                                {blockAvailableTimes.map((time) => (
-                                    <button
-                                        key={time}
-                                        className={`admin-block-time${selectedBlockTimes.includes(time) ? " is-selected" : ""}`}
-                                        type="button"
-                                        onClick={() =>
-                                            setSelectedBlockTimes((current) =>
-                                                current.includes(time)
-                                                    ? current.filter((item) => item !== time)
-                                                    : [...current, time],
-                                            )
-                                        }
-                                    >
-                                        {time}
-                                    </button>
-                                ))}
-                            </div>
-
-                            {!blockAvailableTimes.length && (
-                                <div className="admin-empty">Não há horários livres nesta data.</div>
-                            )}
-
-                            <div className="admin-block-submit-row">
-                                <input
-                                    value={blockReason}
-                                    onChange={(event) => setBlockReason(event.target.value)}
-                                    placeholder="Motivo opcional"
-                                />
-                                <button
-                                    type="button"
-                                    disabled={isSavingBlock || !selectedBlockTimes.length}
-                                    onClick={() => void saveSelectedBlocks()}
-                                >
-                                    {isSavingBlock ? "Bloqueando..." : "Bloquear selecionados"}
-                                </button>
-                            </div>
-
-                            {blockError && <p className="admin-block-error">{blockError}</p>}
-
-                            <div className="admin-block-list">
-                                {adminBlocks
-                                    .filter((item) => item.block_date === blockDate)
-                                    .sort((a, b) => String(a.start_time).localeCompare(String(b.start_time)))
-                                    .map((block) => (
-                                        <div className="admin-block-item" key={block.id}>
-                                            <div>
-                                                <strong>
-                                                    {String(block.start_time).slice(0, 5)}–{String(block.end_time).slice(0, 5)}
-                                                </strong>
-                                                <span>{block.reason || "Horário bloqueado"}{block.is_personal_commitment ? " • Compromisso pessoal" : ""}</span>
+                        <section className="admin-block-manager admin-block-manager--bottom admin-block-manager--calendar">
+                            {isCreatingPersonalBlock ? (
+                                <section className="admin-personal-block-page">
+                                    <h2>{editingPersonalBlockId ? "Editar bloqueio" : "Novo bloqueio personalizado"}</h2>
+                                    <p>Bloqueie um intervalo e informe a justificativa.</p>
+                                    <form className="admin-personal-block-form" onSubmit={(event) => void savePersonalScheduleBlock(event)}>
+                                        <div className="admin-personal-block-field">
+                                            <span>Data</span>
+                                            <div className="admin-manual-month-calendar">
+                                                <div className="admin-manual-month-calendar__header">
+                                                    <button type="button" aria-label="Mês anterior" onClick={() => setBlockCalendarMonth((current) => new Date(current.getFullYear(), current.getMonth() - 1, 1))}>‹</button>
+                                                    <strong>{blockCalendarMonth.toLocaleDateString("pt-BR", {month: "long", year: "numeric"})}</strong>
+                                                    <button type="button" aria-label="Próximo mês" onClick={() => setBlockCalendarMonth((current) => new Date(current.getFullYear(), current.getMonth() + 1, 1))}>›</button>
+                                                </div>
+                                                <div className="admin-manual-month-calendar__weekdays">{["DOM", "SEG", "TER", "QUA", "QUI", "SEX", "SÁB"].map((day) => <span key={day}>{day}</span>)}</div>
+                                                <div className="admin-manual-month-calendar__grid">
+                                                    {getMonthCellsForDate(formatDateForInput(blockCalendarMonth)).map((date, index) => date ? (() => {
+                                                        const past = date < formatEstablishmentDate(new Date());
+                                                        const active = blockDate === date;
+                                                        return <button key={date} type="button" disabled={past} aria-pressed={active} className={active ? "is-selected" : past ? "is-past" : ""} onClick={() => selectBlockDate(date)}>{new Date(date + "T12:00:00").getDate()}</button>;
+                                                    })() : <span className="is-empty" key={"block-form-empty-" + index} />)}
+                                                </div>
                                             </div>
-                                            <div style={{display: "flex", gap: 8, flexWrap: "wrap"}}>
-                                                {block.is_personal_commitment && <button type="button" onClick={() => openPersonalBlockEditor(block)}>Editar</button>}
-                                                <button type="button" onClick={() => void confirmAndDeleteScheduleBlock(block)}>Remover</button>
+                                            <strong className="admin-personal-block-selected-date">{formatAdminDate(blockDate)}</strong>
+                                        </div>
+                                        <div className="admin-personal-block-field"><PersonalBlockTimePicker label="Horário inicial" value={personalBlockStart} onChange={setPersonalBlockStart} disabled={isSavingPersonalBlock} /></div>
+                                        <div className="admin-personal-block-field"><PersonalBlockTimePicker label="Horário final" value={personalBlockEnd} onChange={setPersonalBlockEnd} disabled={isSavingPersonalBlock} /></div>
+                                        <label className="admin-personal-block-field"><span>Justificativa</span><textarea required minLength={1} maxLength={500} value={personalBlockReason} onChange={(event) => setPersonalBlockReason(event.target.value)} rows={4} placeholder="Ex.: compromisso pessoal" disabled={isSavingPersonalBlock} /></label>
+                                        {blockError && <p className="admin-block-error" role="alert">{blockError}</p>}
+                                        <div className="admin-personal-block-actions">
+                                            <button type="button" className="is-secondary" disabled={isSavingPersonalBlock} onClick={() => {
+                                                if (editingPersonalBlockId) cancelPersonalBlockEdit();
+                                                else {
+                                                    setIsCreatingPersonalBlock(false);
+                                                    setPersonalBlockStart("");
+                                                    setPersonalBlockEnd("");
+                                                    setPersonalBlockReason("");
+                                                    setBlockError("");
+                                                }
+                                            }}>Cancelar</button>
+                                            <button type="submit" disabled={isSavingPersonalBlock}>{isSavingPersonalBlock ? "Salvando..." : editingPersonalBlockId ? "Salvar alterações" : "Criar bloqueio"}</button>
+                                        </div>
+                                    </form>
+                                </section>
+                            ) : (
+                                <>
+                                    <section className="admin-block-calendar-card">
+                                        <div className="admin-manual-month-calendar">
+                                            <div className="admin-manual-month-calendar__header">
+                                                <button type="button" aria-label="Mês anterior" onClick={() => setBlockCalendarMonth((current) => new Date(current.getFullYear(), current.getMonth() - 1, 1))}>‹</button>
+                                                <strong>{blockCalendarMonth.toLocaleDateString("pt-BR", {month: "long", year: "numeric"})}</strong>
+                                                <button type="button" aria-label="Próximo mês" onClick={() => setBlockCalendarMonth((current) => new Date(current.getFullYear(), current.getMonth() + 1, 1))}>›</button>
+                                            </div>
+                                            <div className="admin-manual-month-calendar__weekdays">{["DOM", "SEG", "TER", "QUA", "QUI", "SEX", "SÁB"].map((day) => <span key={day}>{day}</span>)}</div>
+                                            <div className="admin-manual-month-calendar__grid">
+                                                {getMonthCellsForDate(formatDateForInput(blockCalendarMonth)).map((date, index) => date ? (() => {
+                                                    const past = date < formatEstablishmentDate(new Date());
+                                                    const active = blockDate === date;
+                                                    return <button key={date} type="button" disabled={past} aria-pressed={active} className={active ? "is-selected" : past ? "is-past" : ""} onClick={() => selectBlockDate(date)}>{new Date(date + "T12:00:00").getDate()}</button>;
+                                                })() : <span className="is-empty" key={"block-calendar-empty-" + index} />)}
                                             </div>
                                         </div>
-                                    ))}
-                            </div>
+                                        <strong className="admin-block-selected-date">{formatAdminDate(blockDate)}</strong>
+                                    </section>
+                                    <div className="admin-block-new-action"><button type="button" onClick={() => {
+                                        setEditingPersonalBlockId(null);
+                                        setPersonalBlockStart("");
+                                        setPersonalBlockEnd("");
+                                        setPersonalBlockReason("");
+                                        setBlockError("");
+                                        setIsCreatingPersonalBlock(true);
+                                    }}>＋ Novo bloqueio</button></div>
+                                    <section className="admin-block-day-list" aria-label={"Bloqueios em " + formatAdminDate(blockDate)}>
+                                        <h2>Bloqueios do dia</h2>
+                                        {blockError && <p className="admin-block-error" role="alert">{blockError}</p>}
+                                        {adminBlocks.filter((item) => item.block_date === blockDate).sort((a, b) => String(a.start_time).localeCompare(String(b.start_time))).length ? adminBlocks.filter((item) => item.block_date === blockDate).sort((a, b) => String(a.start_time).localeCompare(String(b.start_time))).map((block) => (
+                                            <article className="admin-block-day-card" key={block.id}>
+                                                <div className="admin-block-day-card__details"><strong>{String(block.start_time).slice(0, 5)}–{String(block.end_time).slice(0, 5)}</strong><span>{block.reason || "Horário bloqueado"}</span></div>
+                                                <div className="admin-block-day-card__actions">
+                                                    {block.is_personal_commitment && <button type="button" onClick={() => openPersonalBlockEditor(block)}>Editar</button>}
+                                                    {scheduleBlockPendingDelete?.id === block.id ? <div className="admin-block-inline-confirm" role="group" aria-label="Confirmar cancelamento do bloqueio"><span>Cancelar bloqueio?</span><button type="button" disabled={isDeletingScheduleBlock} onClick={() => setScheduleBlockPendingDelete(null)}>Voltar</button><button type="button" disabled={isDeletingScheduleBlock} onClick={() => void removePendingScheduleBlock()}>{isDeletingScheduleBlock ? "Cancelando..." : "Confirmar"}</button></div> : <button type="button" onClick={() => void confirmAndDeleteScheduleBlock(block)}>Cancelar bloqueio</button>}
+                                                </div>
+                                            </article>
+                                        )) : <p className="admin-block-day-empty">Nenhum bloqueio nesta data.</p>}
+                                    </section>
+                                </>
+                            )}
                         </section>
-                    </section>
-                ) : null}
+                    </section>                ) : null}
 
                 {showAdminBackToTop && (
                     <button
@@ -16420,467 +16076,11 @@ function AdminPanel() {
                     </button>
                 )}
 
-                {selectedAdminAppointment && (
-                    <div className="admin-modal-backdrop" onMouseDown={(event) => {if (event.target === event.currentTarget) setSelectedAdminAppointment(null);}}>
-                        <section className="admin-modal admin-appointment-edit-modal">
-                            <div className="admin-modal__header"><div><h2>Editar agendamento</h2><p>Altere os dados ou cancele o agendamento.</p></div><button className="admin-modal__close" type="button" onClick={() => setSelectedAdminAppointment(null)}>×</button></div>
-                            <div className="admin-modal__body">
-                                <div className="admin-edit-form">
-                                    <label>Nome da cliente<input value={editAppointmentName} onChange={(event) => setEditAppointmentName(event.target.value)}/></label>
-                                    <label>Telefone<input value={editAppointmentPhone} onChange={(event) => setEditAppointmentPhone(event.target.value)}/></label>
-
-                                    <label className="admin-edit-form__full">
-                                        Gosto musical
-                                        <textarea
-                                            value={editAppointmentMusicTaste}
-                                            onChange={(event) => setEditAppointmentMusicTaste(event.target.value)}
-                                            placeholder="Ex.: pagode, sertanejo, pop, anos 80..."
-                                            rows={3}
-                                            maxLength={500}
-                                        />
-                                    </label>
-
-                                    <label className="admin-edit-form__full">E-mail<input type="email" value={editAppointmentEmail} onChange={(event) => setEditAppointmentEmail(event.target.value)}/></label>
-
-                                    <div className="admin-edit-form__full admin-edit-service-picker">
-                                        <span className="admin-edit-service-picker__label">Serviço</span>
-                                        <button
-                                            type="button"
-                                            className={`admin-edit-service-picker__trigger${showEditServicePicker ? " is-open" : ""}`}
-                                            aria-haspopup="listbox"
-                                            aria-expanded={showEditServicePicker}
-                                            onClick={() => setShowEditServicePicker((current) => !current)}
-                                        >
-                                            <span>{editAppointmentService}</span>
-                                            <span aria-hidden="true">{showEditServicePicker ? "⌃" : "⌄"}</span>
-                                        </button>
-                                        {showEditServicePicker && (
-                                            <div className="admin-edit-service-picker__options" role="listbox">
-                                                {adminServices.map((service) => (
-                                                    <button
-                                                        key={service.id}
-                                                        type="button"
-                                                        role="option"
-                                                        aria-selected={editAppointmentService === service.name}
-                                                        className={editAppointmentService === service.name ? "is-selected" : ""}
-                                                        onClick={() => {
-                                                            setEditAppointmentService(service.name);
-                                                            setEditAppointmentTime("");
-                                                            setAppointmentEditError("");
-                                                            setShowEditServicePicker(false);
-                                                        }}
-                                                    >
-                                                        {service.name}
-                                                    </button>
-                                                ))}
-                                            </div>
-                                        )}
-                                    </div>
-
-                                    <div className="admin-edit-date-time admin-edit-form__full">
-                                        <span className="admin-edit-date-time__label">Data e hora</span>
-
-                                        <button
-                                            type="button"
-                                            className={`admin-edit-date-time__toggle${
-                                                showEditDateTimePicker ? " is-open" : ""
-                                            }`}
-                                            onClick={() => {
-                                                setShowEditDateTimePicker((current) => !current);
-                                                setAppointmentEditError("");
-                                            }}
-                                        >
-                                            <span className="admin-edit-date-time__icon" aria-hidden="true">
-                                                📅
-                                            </span>
-
-                                            <div className="admin-edit-date-time__selected">
-                                                <small>Data selecionada</small>
-                                                <strong>
-                                                    {editAppointmentDate
-                                                        ? formatAdminDate(editAppointmentDate)
-                                                        : "Escolha uma data"}
-                                                </strong>
-
-                                                <span className="admin-edit-date-time__time">
-                                                    {editAppointmentTime
-                                                        ? editAppointmentTime
-                                                        : "Escolha o horário"}
-                                                </span>
-                                            </div>
-
-                                            <span
-                                                className="admin-edit-date-time__chevron"
-                                                aria-hidden="true"
-                                            >
-                                                {showEditDateTimePicker ? "⌃" : "⌄"}
-                                            </span>
-                                        </button>
-
-                                        {showEditDateTimePicker && (
-                                            <div className="admin-edit-date-time__picker">
-                                                <div className="admin-manual-week-picker">
-                                                    <div className="admin-manual-week-picker__top">
-                                                        <div className="admin-manual-week-picker__month">
-                                                            <button
-                                                                type="button"
-                                                                onClick={openEditAppointmentMonthCalendar}
-                                                                aria-label="Abrir calendário mensal"
-                                                            >
-                                                                📅
-                                                            </button>
-
-                                                            <strong>
-                                                                {new Date(
-                                                                    `${editWeekReferenceDate}T12:00:00`,
-                                                                ).toLocaleDateString(
-                                                                    "pt-BR",
-                                                                    {
-                                                                        month: "long",
-                                                                        year: "numeric",
-                                                                    },
-                                                                )}
-                                                            </strong>
-                                                        </div>
-
-                                                        <div className="admin-manual-week-picker__navs">
-                                                            <button
-                                                                type="button"
-                                                                onClick={() =>
-                                                                    moveEditAppointmentWeek(-1)
-                                                                }
-                                                                aria-label="Semana anterior"
-                                                            >
-                                                                ‹
-                                                            </button>
-
-                                                            <button
-                                                                type="button"
-                                                                onClick={() =>
-                                                                    moveEditAppointmentWeek(1)
-                                                                }
-                                                                aria-label="Próxima semana"
-                                                            >
-                                                                ›
-                                                            </button>
-                                                        </div>
-                                                    </div>
-
-                                                    <div className="admin-manual-week-days">
-                                                        <div className="admin-manual-week-days__row admin-manual-week-days__row--four">
-                                                            {editVisibleWeekDates
-                                                                .slice(0, 4)
-                                                                .map((date) => {
-                                                                    const parsed =
-                                                                        new Date(
-                                                                            `${date}T12:00:00`,
-                                                                        );
-                                                                    const isPast =
-                                                                        date <
-                                                                        formatDateForInput(
-                                                                            new Date(),
-                                                                        );
-
-                                                                    return (
-                                                                        <button
-                                                                            key={date}
-                                                                            type="button"
-                                                                            disabled={isPast}
-                                                                            className={`admin-manual-week-day${
-                                                                                editAppointmentDate ===
-                                                                                date
-                                                                                    ? " is-selected"
-                                                                                    : ""
-                                                                            }${
-                                                                                isPast
-                                                                                    ? " is-past"
-                                                                                    : ""
-                                                                            }`}
-                                                                            onClick={() =>
-                                                                                selectEditAppointmentDate(
-                                                                                    date,
-                                                                                )
-                                                                            }
-                                                                        >
-                                                                            <span>
-                                                                                {parsed
-                                                                                    .toLocaleDateString(
-                                                                                        "pt-BR",
-                                                                                        {
-                                                                                            weekday:
-                                                                                                "short",
-                                                                                        },
-                                                                                    )
-                                                                                    .replace(
-                                                                                        ".",
-                                                                                        "",
-                                                                                    )}
-                                                                            </span>
-                                                                            <strong>
-                                                                                {String(
-                                                                                    parsed.getDate(),
-                                                                                ).padStart(
-                                                                                    2,
-                                                                                    "0",
-                                                                                )}
-                                                                            </strong>
-                                                                        </button>
-                                                                    );
-                                                                })}
-                                                        </div>
-
-                                                        <div className="admin-manual-week-days__row admin-manual-week-days__row--three">
-                                                            {editVisibleWeekDates
-                                                                .slice(4)
-                                                                .map((date) => {
-                                                                    const parsed =
-                                                                        new Date(
-                                                                            `${date}T12:00:00`,
-                                                                        );
-                                                                    const isPast =
-                                                                        date <
-                                                                        formatDateForInput(
-                                                                            new Date(),
-                                                                        );
-
-                                                                    return (
-                                                                        <button
-                                                                            key={date}
-                                                                            type="button"
-                                                                            disabled={isPast}
-                                                                            className={`admin-manual-week-day${
-                                                                                editAppointmentDate ===
-                                                                                date
-                                                                                    ? " is-selected"
-                                                                                    : ""
-                                                                            }${
-                                                                                isPast
-                                                                                    ? " is-past"
-                                                                                    : ""
-                                                                            }`}
-                                                                            onClick={() =>
-                                                                                selectEditAppointmentDate(
-                                                                                    date,
-                                                                                )
-                                                                            }
-                                                                        >
-                                                                            <span>
-                                                                                {parsed
-                                                                                    .toLocaleDateString(
-                                                                                        "pt-BR",
-                                                                                        {
-                                                                                            weekday:
-                                                                                                "short",
-                                                                                        },
-                                                                                    )
-                                                                                    .replace(
-                                                                                        ".",
-                                                                                        "",
-                                                                                    )}
-                                                                            </span>
-                                                                            <strong>
-                                                                                {String(
-                                                                                    parsed.getDate(),
-                                                                                ).padStart(
-                                                                                    2,
-                                                                                    "0",
-                                                                                )}
-                                                                            </strong>
-                                                                        </button>
-                                                                    );
-                                                                })}
-                                                        </div>
-                                                    </div>
-
-                                                    {showEditMonthCalendar && (
-                                                        <div className="admin-manual-month-calendar">
-                                                            <div className="admin-manual-month-calendar__header">
-                                                                <button
-                                                                    type="button"
-                                                                    onClick={() =>
-                                                                        setEditCalendarMonth(
-                                                                            (current) =>
-                                                                                new Date(
-                                                                                    current.getFullYear(),
-                                                                                    current.getMonth() -
-                                                                                    1,
-                                                                                    1,
-                                                                                ),
-                                                                        )
-                                                                    }
-                                                                >
-                                                                    ‹
-                                                                </button>
-
-                                                                <strong>
-                                                                    {editCalendarMonth.toLocaleDateString(
-                                                                        "pt-BR",
-                                                                        {
-                                                                            month: "long",
-                                                                            year: "numeric",
-                                                                        },
-                                                                    )}
-                                                                </strong>
-
-                                                                <button
-                                                                    type="button"
-                                                                    onClick={() =>
-                                                                        setEditCalendarMonth(
-                                                                            (current) =>
-                                                                                new Date(
-                                                                                    current.getFullYear(),
-                                                                                    current.getMonth() +
-                                                                                    1,
-                                                                                    1,
-                                                                                ),
-                                                                        )
-                                                                    }
-                                                                >
-                                                                    ›
-                                                                </button>
-                                                            </div>
-
-                                                            <div className="admin-manual-month-calendar__weekdays">
-                                                                {[
-                                                                    "DOM",
-                                                                    "SEG",
-                                                                    "TER",
-                                                                    "QUA",
-                                                                    "QUI",
-                                                                    "SEX",
-                                                                    "SÁB",
-                                                                ].map((day) => (
-                                                                    <span key={day}>
-                                                                        {day}
-                                                                    </span>
-                                                                ))}
-                                                            </div>
-
-                                                            <div className="admin-manual-month-calendar__grid">
-                                                                {getEditAppointmentMonthCells().map(
-                                                                    (date, index) => {
-                                                                        if (!date) {
-                                                                            return (
-                                                                                <span
-                                                                                    className="is-empty"
-                                                                                    key={`edit-empty-${index}`}
-                                                                                />
-                                                                            );
-                                                                        }
-
-                                                                        const isPast =
-                                                                            date <
-                                                                            formatDateForInput(
-                                                                                new Date(),
-                                                                            );
-
-                                                                        return (
-                                                                            <button
-                                                                                type="button"
-                                                                                key={date}
-                                                                                disabled={isPast}
-                                                                                className={`${
-                                                                                    editAppointmentDate ===
-                                                                                    date
-                                                                                        ? "is-selected"
-                                                                                        : ""
-                                                                                }${
-                                                                                    isPast
-                                                                                        ? " is-past"
-                                                                                        : ""
-                                                                                }`}
-                                                                                onClick={() =>
-                                                                                    selectEditAppointmentDate(
-                                                                                        date,
-                                                                                    )
-                                                                                }
-                                                                            >
-                                                                                {new Date(
-                                                                                    `${date}T12:00:00`,
-                                                                                ).getDate()}
-                                                                            </button>
-                                                                        );
-                                                                    },
-                                                                )}
-                                                            </div>
-                                                        </div>
-                                                    )}
-                                                </div>
-
-                                                <div className="admin-edit-date-time__times">
-                                                    <div className="admin-edit-date-time__times-heading">
-                                                        <strong>Horários disponíveis</strong>
-                                                        <span>
-                                                            {editSelectedService
-                                                                ? `${editSelectedService.duration_minutes} min`
-                                                                : ""}
-                                                        </span>
-                                                    </div>
-
-                                                    <div className="admin-manual-times">
-                                                        {editAppointmentAvailableTimes.map(
-                                                            (time) => (
-                                                                <button
-                                                                    key={time}
-                                                                    type="button"
-                                                                    className={
-                                                                        editAppointmentTime ===
-                                                                        time
-                                                                            ? "is-selected"
-                                                                            : ""
-                                                                    }
-                                                                    onClick={() => {
-                                                                        setEditAppointmentTime(
-                                                                            time,
-                                                                        );
-                                                                        setAppointmentEditError(
-                                                                            "",
-                                                                        );
-                                                                    }}
-                                                                >
-                                                                    {time}
-                                                                </button>
-                                                            ),
-                                                        )}
-                                                    </div>
-
-                                                    {!editAppointmentAvailableTimes.length && (
-                                                        <div className="admin-manual-times__empty">
-                                                            Nenhum horário disponível
-                                                            para este serviço neste dia.
-                                                        </div>
-                                                    )}
-                                                </div>
-                                            </div>
-                                        )}
-                                    </div>
-                                    {appointmentEditError && <p className="admin-reschedule__message admin-edit-form__full">{appointmentEditError}</p>}
-                                    <div className="admin-edit-actions">
-                                        <button className="save" type="button" disabled={isSavingAppointment} onClick={() => void saveAppointmentChanges()}>{isSavingAppointment ? "Salvando..." : "Salvar alterações"}</button>
-                                        <button className="cancel" type="button" onClick={() => void cancelAppointment(selectedAdminAppointment)}>Cancelar agendamento</button>
-                                        {(selectedAdminAppointment.status === "confirmed" ||
-                                            selectedAdminAppointment.status === "pending") && (
-                                            <button
-                                                className="cancel"
-                                                type="button"
-                                                disabled={deletingConfirmedAppointmentId === selectedAdminAppointment.id}
-                                                onClick={() => void deleteConfirmedAppointmentFromHistory(selectedAdminAppointment)}
-                                            >
-                                                {deletingConfirmedAppointmentId === selectedAdminAppointment.id ? "Excluindo..." : "Excluir agendamento"}
-                                            </button>
-                                        )}
-                                        <button className="close" type="button" onClick={() => setSelectedAdminAppointment(null)}>Fechar</button>
-                                    </div>
-                                </div>
-                            </div>
-                        </section>
-                    </div>
-                )}
-
+                {selectedAdminAppointment && !isSelectedAppointmentEditorInline && renderSelectedAppointmentEditor()}
                 {passwordResetSuccess && <div className="admin-password-reset__toast" role="status">{passwordResetSuccess}</div>}
                 {passwordResetError && !passwordResetClient && <div className="admin-password-reset__toast" role="alert">{passwordResetError}<button type="button" onClick={() => setPasswordResetError("")}>×</button></div>}
-                {passwordResetClient && (
-                    <div className="admin-modal-backdrop" onMouseDown={(event) => {if (event.target === event.currentTarget && !isSavingPasswordReset) setPasswordResetClient(null);}}>
+                {passwordResetClient && document.getElementById(`admin-client-flow-${encodeURIComponent(`profile:${passwordResetClient.id}`)}`) && createPortal(
+                    <div className="admin-modal-backdrop admin-client-flow-backdrop" onMouseDown={(event) => {if (event.target === event.currentTarget && !isSavingPasswordReset) setPasswordResetClient(null);}}>
                         <section className="admin-password-reset" role="dialog" aria-modal="true" aria-labelledby="admin-password-reset-title">
                             <div className="admin-modal__header"><div><h2 id="admin-password-reset-title">Redefinir senha</h2><p>Defina uma nova senha para a conta existente.</p></div><button className="admin-modal__close" type="button" disabled={isSavingPasswordReset} aria-label="Fechar" onClick={() => setPasswordResetClient(null)}>×</button></div>
                             <p><strong>Cliente:</strong> {passwordResetClient.full_name}</p>
@@ -16894,11 +16094,12 @@ function AdminPanel() {
                                 <div className="admin-password-reset__actions"><button type="submit" disabled={isSavingPasswordReset || !passwordResetAuthorized}>{isSavingPasswordReset ? "Salvando..." : "Salvar nova senha"}</button><button type="button" className="is-secondary" disabled={isSavingPasswordReset} onClick={() => setPasswordResetClient(null)}>Cancelar</button></div>
                             </form>
                         </section>
-                    </div>
+                    </div>,
+                    document.getElementById(`admin-client-flow-${encodeURIComponent(`profile:${passwordResetClient.id}`)}`)!,
                 )}
 
-                {selectedClient && (
-                    <div className="admin-modal-backdrop" onMouseDown={(event) => {if (event.target === event.currentTarget) closeClientHistory();}}>
+                {selectedClient && document.getElementById(`admin-client-flow-${encodeURIComponent(selectedClient.key)}`) && createPortal(
+                    <div className="admin-modal-backdrop admin-client-flow-backdrop" onMouseDown={(event) => {if (event.target === event.currentTarget) closeClientHistory();}}>
                         <section className="admin-client-history">
                             <button className="admin-modal__close" type="button" onClick={closeClientHistory}>×</button>
                             <h2>Histórico de {selectedClient.name}</h2>
@@ -17196,7 +16397,7 @@ function AdminPanel() {
                                                         {canRestoreCancelledAppointment(appointment) && (
                                                             <button
                                                                 type="button"
-                                                                className="admin-restore-completed-button"
+                                                                className="admin-restore-completed-button admin-client-history__compact-action admin-client-history__restore-button"
                                                                 disabled={isClearing}
                                                                 onClick={(event) => {
                                                                     event.stopPropagation();
@@ -17206,18 +16407,18 @@ function AdminPanel() {
                                                                 Restaurar como realizado
                                                             </button>
                                                         )}
-                                                        <small>
+                                                        <button type="button" className="admin-client-history__compact-action admin-client-history__clear-button" disabled={isClearing} onClick={(event) => { event.stopPropagation(); void clearCancelledAppointmentFromHistory(appointment); }}>
                                                             Toque para limpar
-                                                        </small>
+                                                        </button>
                                                     </div>
                                                 ) : canEditAppointment ? (
                                                     <div className="admin-client-history__confirmed-action">
                                                         <strong>
                                                             {getAdminAppointmentDisplayStatusLabel(appointment)}
                                                         </strong>
-                                                        <small>
+                                                        <button className="admin-client-history__compact-action admin-client-history__edit-button" type="button" onClick={(event) => { event.stopPropagation(); openAppointmentFromClientHistory(appointment); }}>
                                                             Editar agendamento
-                                                        </small>
+                                                        </button>
                                                     </div>
                                                 ) : (
                                                     <span>
@@ -17226,40 +16427,15 @@ function AdminPanel() {
                                                         )}
                                                     </span>
                                                 )}
+                                                {appointmentConfirmation?.appointment.id === appointment.id && appointmentConfirmation.kind === "clear-cancelled" && <div className="admin-appointment-confirmation" role="alertdialog" aria-label="Confirmar exclusão do agendamento cancelado" onClick={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()}><p>Remover do histórico o agendamento cancelado de {formatAdminDate(appointment.appointment_date)} às {String(appointment.start_time).slice(0, 5)}?</p><div><button type="button" disabled={isClearing} onClick={() => setAppointmentConfirmation(null)}>Voltar</button><button type="button" disabled={isClearing} onClick={() => void confirmClearCancelledAppointment(appointment)}>{isClearing ? "Excluindo..." : "Excluir do histórico"}</button></div></div>}
                                             </article>
                                         );
                                     })}
                                 </div>
                             </section>
                         </section>
-                    </div>
-                )}
-
-                {swapStep && swapFirstClient && isSwapModalOpen && (
-                    <div className="admin-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) dismissSwapModal(); }}>
-                        <section className="admin-modal" role="dialog" aria-modal="true" aria-labelledby="swap-appointments-title">
-                            <div className="admin-modal__header">
-                                <div><h2 id="swap-appointments-title">Trocar horário</h2><p>{swapStep === "first" ? `Selecione o agendamento de ${swapFirstClient.name}.` : swapStep === "second" ? "Agora escolha a cliente e o agendamento que participará da troca." : "Confira os horários antes de confirmar."}</p></div>
-                                <button className="admin-modal__close" type="button" disabled={isSwapping} onClick={dismissSwapModal}>×</button>
-                            </div>
-                            <div className="admin-modal__body">
-                                {swapStep === "first" && getSwappableAppointments(swapFirstClient).map((appointment) => (
-                                    <button key={appointment.id} type="button" className="admin-dashboard-card admin-swap-card" onClick={() => chooseFirstSwapAppointment(appointment)}>
-                                        <strong>{formatAdminDate(appointment.appointment_date)} às {String(appointment.start_time).slice(0, 5)}</strong><span>{appointment.service_name} · {getAppointmentStatusLabel(appointment.status)}</span>
-                                    </button>
-                                ))}
-                                {swapStep === "first" && getSwappableAppointments(swapFirstClient).length === 0 && <p>Essa cliente não possui agendamento futuro elegível para troca.</p>}
-                                {swapStep === "second" && !swapSecondClient && <div className="admin-client-picker__results">{filteredClients.filter((client) => client.key !== swapFirstClient.key).map((client) => <button key={client.key} type="button" onClick={() => openSwapClientAppointments(client)}><strong>{client.name}</strong><small>{client.phone}</small></button>)}</div>}
-                                {swapStep === "second" && swapSecondClient && <div className="admin-modal__body"><p>Agendamentos de {swapSecondClient.name}:</p>{getSwappableAppointments(swapSecondClient).map((appointment) => <button key={appointment.id} type="button" className="admin-dashboard-card admin-swap-card" onClick={() => chooseSecondSwapAppointment(appointment, swapSecondClient)}><strong>{formatAdminDate(appointment.appointment_date)} às {String(appointment.start_time).slice(0, 5)}</strong><span>{appointment.service_name}</span></button>)}</div>}
-                                {swapStep === "confirm" && swapSecondClient && swapFirstAppointment && swapSecondAppointment && <>
-                                    <div className="admin-swap-confirm-card"><strong>Antes</strong><p>{swapFirstClient.name}: {formatAdminDate(swapFirstAppointment.appointment_date)} às {String(swapFirstAppointment.start_time).slice(0, 5)} · {swapFirstAppointment.service_name}</p><p>{swapSecondClient.name}: {formatAdminDate(swapSecondAppointment.appointment_date)} às {String(swapSecondAppointment.start_time).slice(0, 5)} · {swapSecondAppointment.service_name}</p></div>
-                                    <div className="admin-swap-confirm-card"><strong>Depois</strong><p>{swapFirstClient.name}: {formatAdminDate(swapSecondAppointment.appointment_date)} às {String(swapSecondAppointment.start_time).slice(0, 5)} · {swapFirstAppointment.service_name}</p><p>{swapSecondClient.name}: {formatAdminDate(swapFirstAppointment.appointment_date)} às {String(swapFirstAppointment.start_time).slice(0, 5)} · {swapSecondAppointment.service_name}</p></div>
-                                    {swapError && <p className="admin-form-error">{swapError}</p>}
-                                    <div className="admin-modal__actions"><button className="close admin-swap-cancel-button" type="button" onClick={closeAppointmentSwap}>Cancelar troca</button><button className="admin-primary-button" type="button" disabled={isSwapping} onClick={() => void confirmAppointmentSwap()}>{isSwapping ? "Trocando..." : "Confirmar troca"}</button></div>
-                                </>}
-                            </div>
-                        </section>
-                    </div>
+                    </div>,
+                    document.getElementById(`admin-client-flow-${encodeURIComponent(selectedClient.key)}`)!,
                 )}
 
                 {appointmentToRestore && (
@@ -17271,8 +16447,8 @@ function AdminPanel() {
                     </div>
                 )}
 
-                {editingClient && (
-                    <div className="admin-modal-backdrop" onMouseDown={(event) => {if (event.target === event.currentTarget) setEditingClient(null);}}>
+                {editingClient && document.getElementById(`admin-client-flow-${encodeURIComponent(editingClient.key)}`) && createPortal(
+                    <div className="admin-modal-backdrop admin-client-flow-backdrop" onMouseDown={(event) => {if (event.target === event.currentTarget) setEditingClient(null);}}>
                         <section className="admin-client-editor">
                             <button className="admin-modal__close" type="button" onClick={() => setEditingClient(null)}>×</button>
                             <h2>Editar cadastro</h2>
@@ -17477,13 +16653,13 @@ function AdminPanel() {
                             {clientEditError && <p className="admin-reschedule__message">{clientEditError}</p>}
                             <button className="admin-primary-button" type="button" disabled={isSavingClient} onClick={() => void saveClientChanges()}>{isSavingClient ? "Salvando..." : "Salvar cadastro"}</button>
                         </section>
-                    </div>
+                    </div>,
+                    document.getElementById(`admin-client-flow-${encodeURIComponent(editingClient.key)}`)!,
                 )}
             </section>
         </main>
     );
 }
-
 
 function App() {
     const normalizedPath = window.location.pathname.replace(/\/+$/, "");
@@ -17496,7 +16672,4 @@ function App() {
 }
 
 export default App;
-
-
-
 
