@@ -10,12 +10,14 @@ $repo = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $migrationPath = Join-Path $repo 'frontend\supabase\migrations\20261210190000_mirian_ai_knowledge_privilege_hardening.sql'
 $privateTablesMigrationPath = Join-Path $repo 'frontend\supabase\migrations\20261212120000_mirian_ai_private_table_privilege_hardening.sql'
 $serviceBudgetMigrationPath = Join-Path $repo 'frontend\supabase\migrations\20261212130000_mirian_ai_service_only_budget_rpc.sql'
+$lifecycleMigrationPath = Join-Path $repo 'frontend\supabase\migrations\20261222160000_mirian_ai_pending_action_lifecycle.sql'
+$adminOnlyMigrationPath = Join-Path $repo 'frontend\supabase\migrations\20261222170000_mirian_ai_admin_only.sql'
 $inspectJson = (& docker --context $DockerContext inspect $dbName 2>$null)
 if ($LASTEXITCODE -ne 0) { throw 'Refusing to run unless the database container is the isolated homologation project.' }
 $label = (($inspectJson -join "`n") | ConvertFrom-Json)[0].Config.Labels.'com.docker.compose.project'
 if ($label -cne $projectId) { throw 'Refusing to run unless the database container is the isolated homologation project.' }
-if (-not $AssumeApplied -and (-not (Test-Path -LiteralPath $migrationPath -PathType Leaf) -or -not (Test-Path -LiteralPath $privateTablesMigrationPath -PathType Leaf) -or -not (Test-Path -LiteralPath $serviceBudgetMigrationPath -PathType Leaf))) { throw 'Versioned privilege-hardening migration is missing.' }
-$migration = if ($AssumeApplied) { '' } else { (Get-Content -LiteralPath $migrationPath -Raw) + "`n" + (Get-Content -LiteralPath $privateTablesMigrationPath -Raw) + "`n" + (Get-Content -LiteralPath $serviceBudgetMigrationPath -Raw) }
+if (-not $AssumeApplied -and (-not (Test-Path -LiteralPath $migrationPath -PathType Leaf) -or -not (Test-Path -LiteralPath $privateTablesMigrationPath -PathType Leaf) -or -not (Test-Path -LiteralPath $serviceBudgetMigrationPath -PathType Leaf) -or -not (Test-Path -LiteralPath $lifecycleMigrationPath -PathType Leaf) -or -not (Test-Path -LiteralPath $adminOnlyMigrationPath -PathType Leaf))) { throw 'Versioned privilege-hardening migration is missing.' }
+$migration = if ($AssumeApplied) { '' } else { (Get-Content -LiteralPath $migrationPath -Raw) + "`n" + (Get-Content -LiteralPath $privateTablesMigrationPath -Raw) + "`n" + (Get-Content -LiteralPath $serviceBudgetMigrationPath -Raw) + "`n" + (((Get-Content -LiteralPath $lifecycleMigrationPath -Raw) + "`n" + (Get-Content -LiteralPath $adminOnlyMigrationPath -Raw)) -replace '(?im)^\s*(begin|commit)\s*;', '') }
 if ($migration -match '(?im)^\s*(begin|commit)\s*;') { throw 'Migration must remain composable inside this rollback-only regression transaction.' }
 $clientId = [guid]::NewGuid().ToString()
 $adminId = [guid]::NewGuid().ToString()
@@ -32,12 +34,12 @@ DO $$ DECLARE t text; p text; BEGIN
  FOREACH t IN ARRAY ARRAY['public.mirian_ai_pending_actions','public.mirian_ai_operation_logs'] LOOP
   FOREACH p IN ARRAY ARRAY['SELECT','INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER','MAINTAIN'] LOOP
    IF has_table_privilege('anon',t,p) THEN RAISE EXCEPTION 'anon %.% remains',t,p; END IF;
-   IF p NOT IN ('SELECT','INSERT','DELETE') AND has_table_privilege('authenticated',t,p) THEN RAISE EXCEPTION 'authenticated bypass privilege %.% remains',t,p; END IF;
+   IF p NOT IN ('SELECT','INSERT') AND has_table_privilege('authenticated',t,p) THEN RAISE EXCEPTION 'authenticated bypass privilege %.% remains',t,p; END IF;
   END LOOP;
-  IF NOT (has_table_privilege('authenticated',t,'SELECT') AND has_table_privilege('authenticated',t,'INSERT')) THEN RAISE EXCEPTION 'authenticated read/insert missing on %',t; END IF;
+  IF NOT has_table_privilege('authenticated',t,'SELECT') THEN RAISE EXCEPTION 'authenticated read missing on %',t; END IF;
  END LOOP;
- IF has_table_privilege('authenticated','public.mirian_ai_operation_logs','DELETE') THEN RAISE EXCEPTION 'authenticated DELETE remains on operation logs'; END IF;
- IF NOT has_table_privilege('authenticated','public.mirian_ai_pending_actions','DELETE') THEN RAISE EXCEPTION 'authenticated DELETE missing on pending actions'; END IF;
+ IF NOT has_table_privilege('authenticated','public.mirian_ai_operation_logs','INSERT') THEN RAISE EXCEPTION 'authenticated INSERT missing on operation logs'; END IF;
+ IF has_table_privilege('authenticated','public.mirian_ai_pending_actions','INSERT') THEN RAISE EXCEPTION 'authenticated direct INSERT remains on pending actions'; END IF;
 END $$;
 DO $$ DECLARE p text; BEGIN
  FOREACH p IN ARRAY ARRAY['USAGE','SELECT','UPDATE'] LOOP
@@ -93,19 +95,21 @@ RESET ROLE;
 SET LOCAL ROLE authenticated;
 DO $$ BEGIN PERFORM set_config('request.jwt.claim.sub','{CLIENT_ID}',true); PERFORM set_config('request.jwt.claims','{"sub":"{CLIENT_ID}","role":"authenticated"}',true); END $$;
 DO $$ DECLARE n integer; changed integer; BEGIN
- SELECT count(*) INTO n FROM public.mirian_ai_knowledge_chunks WHERE source_key LIKE 'audit-rls-{RUN_ID}-%'; IF n<>2 THEN RAISE EXCEPTION 'ordinary authenticated audience rows %, expected 2',n; END IF;
+ SELECT count(*) INTO n FROM public.mirian_ai_knowledge_chunks WHERE source_key LIKE 'audit-rls-{RUN_ID}-%'; IF n<>0 THEN RAISE EXCEPTION 'ordinary authenticated audience rows %, expected 0',n; END IF;
  BEGIN INSERT INTO public.mirian_ai_knowledge_chunks(source_key,chunk_index,audience,title,content,content_hash,embedding_model,embedding) VALUES ('audit-rls-{RUN_ID}-denied',0,'public','denied','synthetic','hash','test',array_fill(0::real,ARRAY[1024])::extensions.vector); RAISE EXCEPTION 'ordinary authenticated INSERT unexpectedly succeeded'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
  UPDATE public.mirian_ai_knowledge_chunks SET title='unauthorized update' WHERE source_key='audit-rls-{RUN_ID}-public'; GET DIAGNOSTICS changed=ROW_COUNT; IF changed<>0 THEN RAISE EXCEPTION 'ordinary authenticated UPDATE changed % rows',changed; END IF;
  DELETE FROM public.mirian_ai_knowledge_chunks WHERE source_key='audit-rls-{RUN_ID}-public'; GET DIAGNOSTICS changed=ROW_COUNT; IF changed<>0 THEN RAISE EXCEPTION 'ordinary authenticated DELETE changed % rows',changed; END IF;
  BEGIN EXECUTE 'TRUNCATE public.mirian_ai_knowledge_chunks'; RAISE EXCEPTION 'ordinary authenticated TRUNCATE unexpectedly succeeded'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
  SELECT count(*) INTO n FROM public.mirian_ai_pending_actions WHERE id IN ('{RUN_ID_UUID}'::uuid,md5('{RUN_ID}-admin')::uuid); IF n<>1 THEN RAISE EXCEPTION 'pending-action owner isolation returned % rows',n; END IF;
  SELECT count(*) INTO n FROM public.mirian_ai_operation_logs WHERE request_id IN ('{RUN_ID_UUID}'::uuid,md5('{RUN_ID}-admin')::uuid); IF n<>1 THEN RAISE EXCEPTION 'operation-log actor isolation returned % rows',n; END IF;
- INSERT INTO public.mirian_ai_pending_actions(owner_user_id,payload) VALUES ('{CLIENT_ID}','{"synthetic":true}'::jsonb);
- INSERT INTO public.mirian_ai_operation_logs(request_id,actor_user_id,event_type,outcome) VALUES (gen_random_uuid(),'{CLIENT_ID}','chat','proposed');
+ BEGIN INSERT INTO public.mirian_ai_pending_actions(owner_user_id,payload) VALUES ('{CLIENT_ID}','{"synthetic":true}'::jsonb); RAISE EXCEPTION 'ordinary direct pending action insert unexpectedly succeeded'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ BEGIN INSERT INTO public.mirian_ai_operation_logs(request_id,actor_user_id,event_type,outcome) VALUES (gen_random_uuid(),'{CLIENT_ID}','chat','proposed'); RAISE EXCEPTION 'ordinary operation log insert unexpectedly succeeded'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ BEGIN PERFORM public.start_mirian_ai_command(gen_random_uuid()); RAISE EXCEPTION 'ordinary command start unexpectedly succeeded'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ BEGIN PERFORM public.create_mirian_ai_pending_action('{"name":"create_appointment","args":{}}'::jsonb,repeat('a',64)); RAISE EXCEPTION 'ordinary proposal unexpectedly succeeded'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ BEGIN PERFORM public.claim_mirian_ai_pending_action('{RUN_ID_UUID}'::uuid); RAISE EXCEPTION 'ordinary claim unexpectedly succeeded'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
  BEGIN INSERT INTO public.mirian_ai_pending_actions(owner_user_id,payload) VALUES ('{ADMIN_ID}','{}'::jsonb); RAISE EXCEPTION 'cross-owner pending action insert unexpectedly succeeded'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
  BEGIN INSERT INTO public.mirian_ai_operation_logs(request_id,actor_user_id,event_type,outcome) VALUES (gen_random_uuid(),'{ADMIN_ID}','chat','proposed'); RAISE EXCEPTION 'cross-actor operation log insert unexpectedly succeeded'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
- DELETE FROM public.mirian_ai_pending_actions WHERE id='{RUN_ID_UUID}'::uuid; GET DIAGNOSTICS changed=ROW_COUNT; IF changed<>1 THEN RAISE EXCEPTION 'owner could not delete own pending action'; END IF;
- DELETE FROM public.mirian_ai_pending_actions WHERE owner_user_id='{ADMIN_ID}'; GET DIAGNOSTICS changed=ROW_COUNT; IF changed<>0 THEN RAISE EXCEPTION 'owner deleted another users pending action'; END IF;
+ BEGIN DELETE FROM public.mirian_ai_pending_actions; RAISE EXCEPTION 'direct pending action DELETE unexpectedly succeeded'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
  BEGIN DELETE FROM public.mirian_ai_operation_logs; RAISE EXCEPTION 'authenticated operation-log DELETE unexpectedly succeeded'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
 END $$;
 RESET ROLE;
@@ -116,10 +120,12 @@ DO $$ DECLARE n integer; BEGIN
  INSERT INTO public.mirian_ai_knowledge_chunks(source_key,chunk_index,audience,title,content,content_hash,embedding_model,embedding) VALUES ('audit-rls-{RUN_ID}-admin-write',0,'admin','admin write','synthetic','hash','test',array_fill(0::real,ARRAY[1024])::extensions.vector);
  UPDATE public.mirian_ai_knowledge_chunks SET title='admin updated' WHERE source_key='audit-rls-{RUN_ID}-admin-write';
  DELETE FROM public.mirian_ai_knowledge_chunks WHERE source_key='audit-rls-{RUN_ID}-admin-write';
+ INSERT INTO public.mirian_ai_operation_logs(request_id,actor_user_id,event_type,outcome) VALUES (gen_random_uuid(),'{ADMIN_ID}','chat','proposed');
+ IF coalesce((public.create_mirian_ai_pending_action('{"name":"create_schedule_block","args":{}}'::jsonb,repeat('b',64))->>'id'),'')='' THEN RAISE EXCEPTION 'admin proposal failed'; END IF;
  BEGIN EXECUTE 'TRUNCATE public.mirian_ai_knowledge_chunks'; RAISE EXCEPTION 'admin TRUNCATE unexpectedly succeeded'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
 END $$;
 RESET ROLE;
-SELECT 'anon-denied; knowledge-read-scoped; pending-actions-owner-scoped; operation-logs-actor-scoped; private-ledger-grants-minimized; budget-rpc-service-only';
+SELECT 'anon-denied; knowledge-admin-only; pending-actions-owner-scoped; operation-logs-actor-scoped; private-ledger-grants-minimized; budget-rpc-service-only';
 ROLLBACK;
 DO $$ BEGIN IF EXISTS (SELECT 1 FROM auth.users WHERE id IN ('{CLIENT_ID}','{ADMIN_ID}')) OR EXISTS (SELECT 1 FROM public.mirian_ai_knowledge_chunks WHERE source_key LIKE 'audit-rls-{RUN_ID}-%') OR EXISTS (SELECT 1 FROM public.mirian_ai_pending_actions WHERE owner_user_id IN ('{CLIENT_ID}','{ADMIN_ID}')) OR EXISTS (SELECT 1 FROM public.mirian_ai_operation_logs WHERE actor_user_id IN ('{CLIENT_ID}','{ADMIN_ID}')) THEN RAISE EXCEPTION 'Rollback failed to clean synthetic fixtures.'; END IF; END $$;
 SELECT 'transaction-rolled-back-fixtures-absent';
