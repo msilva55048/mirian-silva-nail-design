@@ -11,6 +11,7 @@ export default function MirianAIAssistantEntry() {
 
 function AuthenticatedMirianAIAssistantEntry() {
   const [userId, setUserId] = useState<string | null>(null);
+  const [adminUserId, setAdminUserId] = useState<string | null>(null);
   const [assistantRequested, setAssistantRequested] = useState(false);
   const userIdRef = useRef<string | null>(null);
 
@@ -39,7 +40,25 @@ function AuthenticatedMirianAIAssistantEntry() {
     };
   }, [applySessionUser]);
 
-  if (!userId) return null;
+  // Só a administradora vê a assistente. Qualquer falha na consulta mantém o botão oculto;
+  // a autorização de verdade é repetida na Edge Function e no banco.
+  useEffect(() => {
+    if (!userId) return;
+    let active = true;
+    void (async () => {
+      try {
+        const {data, error} = await supabase.rpc("is_admin");
+        if (active) setAdminUserId(!error && data === true ? userId : null);
+      } catch {
+        if (active) setAdminUserId(null);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [userId]);
+
+  if (!userId || adminUserId !== userId) return null;
 
   return (
     <div className="mirian-ai-root">

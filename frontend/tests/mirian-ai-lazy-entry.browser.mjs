@@ -9,6 +9,7 @@ const token = `eyJhbGciOiJIUzI1NiJ9.${Buffer.from(JSON.stringify({sub: user.id, 
 const browser = await chromium.launch({channel: "chrome", headless: true, args: ["--no-sandbox", "--disable-crash-reporter", "--disable-breakpad", "--no-proxy-server"]});
 const origin = "http://localhost";
 
+let admin = true;
 try {
   const context = await browser.newContext();
   await context.addInitScript(({storageKey, token, user}) => {
@@ -25,6 +26,7 @@ try {
     if (url.origin === origin) return fulfillBrowserBundle(route, origin, bundle);
     if (url.origin !== apiOrigin) return route.abort();
     if (request.method() === "OPTIONS") return route.fulfill({status: 204, headers: {"Access-Control-Allow-Origin": origin, "Access-Control-Allow-Headers": "*", "Access-Control-Allow-Methods": "GET,POST,OPTIONS"}});
+    if (url.pathname.endsWith("/rpc/is_admin")) return route.fulfill({status: 200, contentType: "application/json", headers: {"Access-Control-Allow-Origin": origin}, body: JSON.stringify(admin)});
     if (url.pathname.endsWith("/auth/v1/user")) return route.fulfill({status: 200, contentType: "application/json", headers: {"Access-Control-Allow-Origin": origin}, body: JSON.stringify(user)});
     return route.fulfill({status: 200, contentType: "application/json", headers: {"Access-Control-Allow-Origin": origin}, body: JSON.stringify([])});
   });
@@ -36,6 +38,12 @@ try {
   await page.getByRole("textbox", {name: "Comando para Mirian AI"}).waitFor();
   assert.equal(appRequests.some((url) => /MirianAIAssistant-[^/]+\.js/.test(url)), true, "assistant chunk is requested after explicit open");
   assert.equal(await page.getByRole("button", {name: "Fechar Mirian AI"}).count(), 1);
+  admin = false;
+  const clientPage = await context.newPage();
+  await clientPage.goto(`${origin}${bundle.entryPath}`);
+  await clientPage.waitForResponse((response) => response.url().endsWith("/rpc/is_admin") && response.request().method() !== "OPTIONS").catch(() => null);
+  await clientPage.waitForTimeout(300);
+  assert.equal(await clientPage.getByRole("button", {name: /Mirian AI/}).count(), 0, "uma cliente autenticada não vê a assistente");
   await context.close();
 
   const anonymous = await browser.newPage();
@@ -51,7 +59,7 @@ try {
   await anonymous.waitForTimeout(150);
   assert.equal(await anonymous.getByRole("button", {name: /Mirian AI/}).count(), 0, "assistant remains unavailable without an authenticated user");
   await anonymous.close();
-  console.log(JSON.stringify({authenticatedLazyLoad: true, anonymousHidden: true, realAuth: false, liveLLM: false, productionWrites: false}));
+  console.log(JSON.stringify({authenticatedLazyLoad: true, anonymousHidden: true, clientHidden: true, realAuth: false, liveLLM: false, productionWrites: false}));
 } finally {
   await browser.close();
 }

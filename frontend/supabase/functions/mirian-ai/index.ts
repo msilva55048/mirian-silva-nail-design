@@ -76,7 +76,6 @@ import {
   explicitCredentialExfiltrationRequest,
   explicitUtf8Probe,
   needsConcurrentMutationTargetClarification,
-  explicitUnauthorizedClientRead,
   needsAmbiguousPeriodClarification,
   dateScopedReadTools,
   hasOperationalIntent,
@@ -6675,25 +6674,10 @@ const handleRequest = async (request: Request) => {
     faultInjectionAdminAuthorized = isAdmin;
     console.log(isAdmin ? "MIRIAN_AI_ADMIN_AUTHORIZED" : "MIRIAN_AI_ADMIN_NOT_AUTHORIZED");
 
-    if (!isAdmin && body.mode === "chat") {
-      const messages = Array.isArray(body.messages)
-        ? body.messages.map((item) => safeObject(item)).filter((item) =>
-          typeof item.role === "string" && typeof item.content === "string"
-        ) as ChatMessage[]
-        : [];
-      const lastUser = [...messages].reverse().find((item) => item.role === "user");
-      const adminRead = Boolean(lastUser && explicitUnauthorizedClientRead(lastUser.content)) ||
-        Boolean(deterministicAdminReadPlan(messages));
-      if (adminRead) {
-        try {
-          await writeAudit(client, requestId, userId, "chat", null, "failed");
-        } catch (error) {
-          console.warn("MIRIAN_AI_UNAUTHORIZED_READ_AUDIT_FAILED", JSON.stringify({
-            errorName: error instanceof Error ? error.name : "UnknownError",
-          }));
-        }
-        return responseJson({error:"Sua conta não tem permissão administrativa."},403);
-      }
+    // A Mirian AI é exclusiva da administradora: nenhum modo é atendido para clientes,
+    // e a recusa acontece antes de abrir comando, gastar cota ou chamar o provider.
+    if (!isAdmin) {
+      return responseJson({ error: "A Mirian AI é exclusiva da administradora." }, 403);
     }
 
     if (READ_ONLY_REAL_DATA_TEST) {
