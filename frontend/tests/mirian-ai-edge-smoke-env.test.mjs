@@ -36,6 +36,7 @@ test("isolated Edge smoke env includes service role key without printing credent
       "SUPABASE_ANON_KEY=test-publishable-key",
       `SUPABASE_SERVICE_ROLE_KEY=${serviceKey}`,
       "MIRIAN_AI_FUNCTION_VERSION=local-source",
+      "MIRIAN_AI_WRITES_ENABLED=true",
       "",
     ].join("\n"));
     if (process.platform !== "win32") assert.equal((await stat(output)).mode & 0o777, 0o600);

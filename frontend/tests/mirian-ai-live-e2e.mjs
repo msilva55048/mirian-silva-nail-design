@@ -22,6 +22,7 @@ if (buildSupabaseOrigin !== "http://127.0.0.1:54321") throw new Error("The isola
 const appOrigin = "http://127.0.0.1:5173";
 const browser = await chromium.launch({headless: true, args: ["--no-sandbox", "--disable-dev-shm-usage"]});
 let commandId = null;
+const startedAt = new Date().toISOString();
 try {
   const context = await browser.newContext({viewport: {width: 1440, height: 900}});
   await context.addInitScript(({storageKey, session}) => localStorage.setItem(storageKey, JSON.stringify(session)), {storageKey, session});
@@ -102,6 +103,16 @@ try {
   assert.ok(run.tool_executions >= 1, "the live assistant must execute a database tool");
   assert.ok(run.actual_neurons > 0 && run.actual_neurons <= 250, "the persisted real usage must stay within the command cap");
   assert.ok(run.llm_calls <= 5 && run.tool_executions <= 10 && run.rag_queries <= 2 && run.retries <= 1);
+  await page.getByRole("textbox", {name: "Comando para Mirian AI"}).fill("Cancele o agendamento de amanhã");
+  await page.getByRole("button", {name: "Enviar"}).click();
+  await page.locator(".mirian-ai-message--assistant").nth(1).waitFor({timeout: 60000});
+  assert.match(await page.locator(".mirian-ai-message--assistant").nth(1).innerText(), /só consulto/, "consult-only mode must refuse writes");
+  assert.equal(await page.locator(".mirian-ai-proposal").count(), 0, "consult-only mode must not offer proposals");
+  const pendingResponse = await fetch(`${apiUrl}/rest/v1/mirian_ai_pending_actions?select=id&created_at=gte.${encodeURIComponent(startedAt)}`, {headers: {apikey: serviceKey, authorization: `Bearer ${serviceKey}`}, signal: AbortSignal.timeout(15000)});
+  assert.equal(pendingResponse.status, 200);
+  assert.deepEqual(await pendingResponse.json(), [], "consult-only mode must not persist proposals");
+  const confirmResponse = await fetch(`${apiUrl}/functions/v1/mirian-ai`, {method: "POST", headers: {apikey: publishableKey, authorization: `Bearer ${session.access_token}`, "content-type": "application/json"}, body: JSON.stringify({mode: "confirm", pending_action_id: "00000000-0000-4000-8000-000000000000"}), signal: AbortSignal.timeout(15000)});
+  assert.equal(confirmResponse.status, 403, "consult-only mode must refuse confirmations");
   // O painel só abre para o e-mail real da administradora; aqui a saída é avisada como em outra aba.
   await page.evaluate((key) => new BroadcastChannel(key).postMessage({event: "SIGNED_OUT", session: null}), storageKey);
   await page.locator(".mirian-ai-root").waitFor({state: "detached"});
@@ -132,7 +143,7 @@ try {
   assert.equal(await clientRoleResponse.json(), false, "isolated backend rejects admin role for client session");
   assert.equal(await clientPage.getByRole("button", {name: /Mirian AI/}).count(), 0, "client does not see the administrative assistant");
   await clientContext.close();
-  console.log(JSON.stringify({adminAuth: true, naturalLanguage: true, liveChatModel: true, toolExecutions: run.tool_executions, llmCalls: run.llm_calls, neurons: run.actual_neurons, ragQueries: run.rag_queries, retries: run.retries, adminLogoutHidesEntry: true, clientDeniedByBackend: true, clientEntryHidden: true, fictionalFixture: true, productionWrites: false}));
+  console.log(JSON.stringify({adminAuth: true, naturalLanguage: true, liveChatModel: true, toolExecutions: run.tool_executions, llmCalls: run.llm_calls, neurons: run.actual_neurons, ragQueries: run.rag_queries, retries: run.retries, adminLogoutHidesEntry: true, clientDeniedByBackend: true, clientEntryHidden: true, consultOnlyRefusesWrites: true, fictionalFixture: true, productionWrites: false}));
 } finally {
   await browser.close();
 }

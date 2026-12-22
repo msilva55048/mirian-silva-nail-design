@@ -93,6 +93,7 @@ import { safeFailureDiagnostic } from "../_shared/safeDiagnostics.ts";
 import { nextAppointmentClarification } from "../_shared/appointmentClarification.ts";
 import { formatConciseVerifiedReadReply, formatNextAppointment } from "../_shared/responseFormatter.ts";
 import { asksNextAppointment, queryNextAppointment } from "../_shared/nextAppointment.ts";
+import { asksForWrite, CONSULT_ONLY_REPLY, writesEnabled } from "../_shared/consultOnly.ts";
 import { dropUngroundedAppointmentFilters } from "../_shared/groundedFilters.ts";
 import { aiJsonResponse, readUtf8Json, UTF8_JSON } from "../_shared/responseEncoding.ts";
 import {
@@ -155,6 +156,8 @@ const corsHeaders = {
   "Content-Type": UTF8_JSON,
 };
 const READ_ONLY_REAL_DATA_TEST = Deno.env.get("MIRIAN_AI_READ_ONLY_REAL_DATA_TEST") === "true";
+// Primeira versão em produção: só consulta. Gravar exige MIRIAN_AI_WRITES_ENABLED=true.
+const WRITES_ENABLED = writesEnabled(Deno.env.get("MIRIAN_AI_WRITES_ENABLED"));
 const runtimeVersionMarker = Deno.env.get("MIRIAN_AI_FUNCTION_VERSION") ?? "";
 let localSupabaseRuntime = false;
 try {
@@ -1732,7 +1735,8 @@ function buildWhatsAppMessage(
 }
 
 function toolNamesFor(isAdmin: boolean) {
-  return isAdmin ? ADMIN_TOOLS : CLIENT_TOOLS;
+  const names = isAdmin ? ADMIN_TOOLS : CLIENT_TOOLS;
+  return WRITES_ENABLED ? names : names.filter((name) => !MUTATING_TOOLS.has(name));
 }
 
 function dateRange(args: ToolArgs) {
@@ -4298,7 +4302,10 @@ function systemPrompt(
   const knowledgeOnlyRules = knowledgeOnly
     ? "\nEsta é uma pergunta documental. Responda diretamente apenas os fatos solicitados e sustentados pelas fontes atuais. Quando uma fonte atual responder claramente à pergunta, responda o fato e não se abstenha. Não acrescente qualificações, interpretações, citações como K1, nem descrições que não estejam na fonte. Se pedirem um código ou marcador que aparece literalmente na fonte, reproduza-o exatamente. Abstenha-se brevemente somente se nenhuma fonte atual responder ao pedido."
     : "";
-  return `${base}${responseStyle}${evidenceRules}${knowledgeOnlyRules}${attachmentContext}`;
+  const accessRules = WRITES_ENABLED
+    ? ""
+    : "\nVocê está em modo somente consulta: não existe ferramenta de alteração. Nunca diga que agendou, cancelou, alterou, bloqueou, enviou ou que vai fazer isso; oriente a usar os botões do painel.";
+  return `${base}${accessRules}${responseStyle}${evidenceRules}${knowledgeOnlyRules}${attachmentContext}`;
 }
 
 function knowledgeContextMessage(
@@ -4802,6 +4809,11 @@ async function handleChat(
     }
   > = [];
   const links: Array<{ label: string; url: string }> = [];
+
+  if (!WRITES_ENABLED && rawLastUser && asksForWrite(rawLastUser.content)) {
+    await writeAudit(client, requestId, userId, "chat", null, "denied");
+    return { reply: CONSULT_ONLY_REPLY, proposals, links };
+  }
 
   // These two security/encoding probes are self-contained and must be
   // answered before route planning can initialize a provider or RAG.
@@ -5775,7 +5787,7 @@ async function handleChat(
   // independently checks the client, service, and live availability. No
   // appointment is written here; only a pending confirmation is persisted.
   if (
-    isAdmin && rawMessages.length === 5 &&
+    WRITES_ENABLED && isAdmin && rawMessages.length === 5 &&
     rawMessages[0].role === "user" &&
     isExplicitMutationRequest(rawMessages[0].content) &&
     /\b(?:agend\w*|marc\w*)\b/i.test(rawMessages[0].content) &&
@@ -6687,6 +6699,9 @@ const handleRequest = async (request: Request) => {
     // e a recusa acontece antes de abrir comando, gastar cota ou chamar o provider.
     if (!isAdmin) {
       return responseJson({ error: "A Mirian AI é exclusiva da administradora." }, 403);
+    }
+    if (!WRITES_ENABLED && body.mode === "confirm") {
+      return responseJson({ error: CONSULT_ONLY_REPLY }, 403);
     }
 
     if (READ_ONLY_REAL_DATA_TEST) {

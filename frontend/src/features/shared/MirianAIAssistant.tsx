@@ -31,6 +31,9 @@ function edgeCommunicationMessage(error: unknown) {
     ? "Falha de comunicação com a Edge Function local. Verifique se o serviço está ativo e se o navegador pode acessá-lo."
     : "Não foi possível comunicar com a Edge Function local.";
 }
+// A trava real fica na Edge Function; aqui só se evita oferecer o que ela recusa.
+const writesEnabled = import.meta.env.VITE_MIRIAN_AI_WRITES_ENABLED === "true";
+
 export default function MirianAIAssistant({initiallyVisible = false}: {initiallyVisible?: boolean}) {
   const [visible, setVisible] = useState(initiallyVisible);
   const [authenticated, setAuthenticated] = useState(false);
@@ -320,7 +323,7 @@ export default function MirianAIAssistant({initiallyVisible = false}: {initially
           </div>
         </header>
         <div className="mirian-ai-messages" ref={scrollRef} aria-live="polite">
-          {messages.length === 0 && <p className="mirian-ai-welcome">Escreva o que deseja consultar ou fazer no site.</p>}
+          {messages.length === 0 && <p className="mirian-ai-welcome">{writesEnabled ? "Escreva o que deseja consultar ou fazer no site." : "Pergunte sobre a agenda, clientes, horários e valores. Por enquanto eu só consulto."}</p>}
           {messages.map((message, index) => <div className={`mirian-ai-message mirian-ai-message--${message.role}`} key={`${index}-${message.role}`}>{message.content}</div> )}
           {busy && <div className="mirian-ai-status"><span>Processando…</span><button type="button" className="mirian-ai-secondary" onClick={cancelCurrentCommand}>Interromper comando</button></div>}
           {proposals.map((proposal) => <article className="mirian-ai-proposal" key={proposal.id}>
@@ -331,7 +334,7 @@ export default function MirianAIAssistant({initiallyVisible = false}: {initially
           {error && <p className="mirian-ai-error" role="alert">{error}</p>}
         </div>
         <form className="mirian-ai-compose" onSubmit={(event) => void sendMessage(event)}>
-          <textarea value={draft} onChange={(event) => setDraft(event.target.value)} placeholder="Escreva seu comando…" rows={2} disabled={busy} aria-label="Comando para Mirian AI" />
+          <textarea value={draft} onChange={(event) => setDraft(event.target.value)} placeholder={writesEnabled ? "Escreva seu comando…" : "Ex.: quem vem amanhã?"} rows={2} disabled={busy} aria-label="Comando para Mirian AI" />
           {attachments.length > 0 && <div className="mirian-ai-attachments" aria-label="Imagens anexadas">
             {attachments.map((image) => <div className="mirian-ai-attachment" key={image.id}>
               <img src={image.previewUrl} alt={`Anexo ${image.name}`} />
@@ -340,7 +343,7 @@ export default function MirianAIAssistant({initiallyVisible = false}: {initially
             </div>)}
           </div>}
           <input ref={imageInputRef} className="mirian-ai-file-input" type="file" accept="image/jpeg,image/png,image/webp" multiple disabled={busy} onChange={(event) => void addImages(event.currentTarget.files)} aria-label="Anexar imagens" />
-            <button type="button" className="mirian-ai-secondary" onClick={() => imageInputRef.current?.click()} disabled={busy || attachments.length >= MAX_ASSISTANT_IMAGES}>Anexar foto</button>
+            {writesEnabled && <button type="button" className="mirian-ai-secondary" onClick={() => imageInputRef.current?.click()} disabled={busy || attachments.length >= MAX_ASSISTANT_IMAGES}>Anexar foto</button>}
           <div className="mirian-ai-controls">
             <button type="submit" disabled={busy || !draft.trim()}>{busy ? "Aguarde…" : "Enviar"}</button>
           </div>

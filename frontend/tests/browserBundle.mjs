@@ -33,6 +33,7 @@ export async function readBrowserBundleDirectory(outDir, entryPath = "/index.htm
 
 export async function buildBrowserBundle({entry, apiUrl = "http://mirian-ai-test.localhost:54321", publishableKey = "sb_publishable_synthetic_test_key"} = {}) {
     process.env.VITE_MIRIAN_AI_ENVIRONMENT = "isolated";
+    process.env.VITE_MIRIAN_AI_WRITES_ENABLED = "true";
     process.env.VITE_MIRIAN_AI_FRONTEND_VERSION = "browser-mock";
     process.env.VITE_SUPABASE_URL = apiUrl;
     process.env.VITE_SUPABASE_PUBLISHABLE_KEY = publishableKey;
