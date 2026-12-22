@@ -65,3 +65,16 @@ Deno.test("próxima cliente aceita o jeito falado", () => {
     "quem é a próxima cliente amanhã", "cancela a próxima", "quando é a próxima cliente da lista de espera", "quando é a próxima manutenção",
   ]) equal(asksNextAppointment(text), false, text);
 });
+
+Deno.test("pergunta curta de continuação troca só o dia", () => {
+  const follow = (first: string, reply: string, next: string) => deterministicAdminReadPlan([
+    { role: "user", content: first }, { role: "assistant", content: reply }, { role: "user", content: next },
+  ], now);
+  equal(follow("quem vem hoje", "Cliente A — Gel, 22/12/2026 às 15:00", "E amanhã?"),
+    { name: "list_appointments", args: { response_focus: "list", period: "tomorrow" } });
+  equal(follow("quantas clientes tenho hoje?", "Você tem 3 clientes hoje.", "e na sexta?"),
+    { name: "list_appointments", args: { response_focus: "client_count", ...custom("2026-12-25") } });
+  equal(follow("qual o telefone da Juliana", "Qual Juliana?", "e amanhã?"), null);
+  equal(follow("cancela a agenda de hoje", "Qual cliente?", "amanhã"), null);
+  equal(plan("amanhã"), null);
+});

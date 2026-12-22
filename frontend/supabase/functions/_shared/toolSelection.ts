@@ -1,4 +1,4 @@
-import { everydayAdminReadPlan } from "./everydayQuestions.ts";
+import { everydayAdminReadPlan, everydayFollowupPlan } from "./everydayQuestions.ts";
 import { hasNamedCalendarMonth, inferBusinessPeriod, inferNamedCalendarMonth, resolveBusinessPeriod } from "./timePeriod.ts";
 
 const NORMALIZE = (value: string) =>
@@ -206,7 +206,7 @@ export function contextualAppointmentCountArgs(
   const priorUser = priorUserIndex >= 0 ? normalize(messages[priorUserIndex].content) : "";
   const priorAssistant = assistantIndex >= 0 ? normalize(messages[assistantIndex].content) : "";
   if (!/^quantas clientes tenho hoje$/.test(priorUser)) return null;
-  if (!/^voce tem (?:n|\d+) clientes hoje conforme o fixture$/.test(priorAssistant)) return null;
+  if (!/^voce tem (?:n|\d+) clientes? hoje(?: conforme o fixture)?$/.test(priorAssistant)) return null;
   return { response_focus: "client_count", period: "tomorrow" };
 }
 
@@ -460,7 +460,7 @@ export function deterministicAdminReadPlan(
   if (contextualWaitlist) return contextualWaitlist;
   const contextualFinance = contextualFinancePeriodPlan(messages);
   if (contextualFinance) return contextualFinance;
-  const everyday = everydayAdminReadPlan(last.content, now);
+  const everyday = everydayAdminReadPlan(last.content, now) ?? everydayFollowupPlan(messages, now);
   if (everyday) return everyday;
   const text = NORMALIZE(last.content);
   // As regras abaixo só conhecem "amanhã" e responderiam o dia errado.

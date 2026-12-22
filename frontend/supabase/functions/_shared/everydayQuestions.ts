@@ -113,3 +113,19 @@ export function everydayAdminReadPlan(message: string, now = new Date()) {
   if (TOTAL_CLIENTS.test(text)) return { name: "count_clients", args: { response_focus: "count" } };
   return null;
 }
+
+/** "E amanhã?" / "e na sexta?": repete a pergunta anterior trocando só o dia. */
+export function everydayFollowupPlan(
+  messages: Array<{ role: string; content: string }>,
+  now = new Date(),
+) {
+  const users = messages.filter((message) => message.role === "user");
+  const last = messages.at(-1);
+  if (users.length < 2 || last?.role !== "user") return null;
+  const match = normalize(last.content).match(new RegExp(`^(?:(?:de|da|do|pra|para|na|no|em) )?${DAY}$`));
+  const period = match ? resolveSpokenPeriod(match[1], now) : null;
+  const previous = period ? everydayAdminReadPlan(users[users.length - 2].content, now) : null;
+  if (!period || !previous || !("period" in previous.args)) return null;
+  const { period: _period, date_from: _from, date_to: _to, ...rest } = previous.args as Record<string, unknown>;
+  return { name: previous.name, args: { ...rest, ...period } };
+}
