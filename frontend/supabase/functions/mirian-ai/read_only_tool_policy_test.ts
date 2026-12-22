@@ -10,6 +10,10 @@ Deno.test("read-only real-data mode permits only agenda and service reads", () =
   assertEquals(isReadOnlyToolAllowed("get_available_times", {response_focus:"availability", period:"custom", date_from:"2026-12-10", date_to:"2026-12-31"}), true);
   assertEquals(isReadOnlyToolAllowed("list_appointments", {response_focus:"list"}), false);
   assertEquals(isReadOnlyToolAllowed("get_available_times", {response_focus:"availability"}), false);
+  assertEquals(isReadOnlyToolAllowed("get_schedule", {response_focus:"blocks", period:"tomorrow"}), true);
+  assertEquals(isReadOnlyToolAllowed("get_waitlist", {response_focus:"list"}), true);
+  assertEquals(isReadOnlyToolAllowed("get_finance_summary", {response_focus:"scheduled_forecast", period:"today"}), true);
+  assertEquals(isReadOnlyToolAllowed("get_finance_summary", {response_focus:"scheduled_forecast"}), false);
   for (const name of [
     "query_clients", "create_appointment", "update_appointment", "cancel_appointment",
     "confirm_action", "send_whatsapp", "upload_photo", "update_settings", "unknown", "get_finance_summary",

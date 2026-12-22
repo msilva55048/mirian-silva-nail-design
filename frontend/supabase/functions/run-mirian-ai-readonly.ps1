@@ -59,9 +59,15 @@ if ($proxyUri) { Write-Host "Network is limited to loopback, the configured prox
 else { Write-Host "Network is limited to loopback and ${supabaseHost}:443; direct access is used." }
 Write-Host "Runtime version is derived from the current worktree fingerprint; credentials are not printed."
 
+# Sem Deno instalado, usa o pacote oficial do npm, que é gratuito.
+$denoCommand = @("deno")
+if (-not (Get-Command deno -ErrorAction SilentlyContinue)) { $denoCommand = @("npx.cmd", "--yes", "deno@2.9.10") }
+$denoExe = $denoCommand[0]
+$denoPrefix = @($denoCommand | Select-Object -Skip 1)
+
 Push-Location $PSScriptRoot
 try {
-    & deno run "--allow-net=$allowedNetwork" "--allow-env=$allowedEnvironment" `
+    & $denoExe @denoPrefix run "--allow-net=$allowedNetwork" "--allow-env=$allowedEnvironment" `
         --config=deno.json --node-modules-dir=manual mirian-ai/index.ts
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 } finally {

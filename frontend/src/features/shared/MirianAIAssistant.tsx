@@ -1,5 +1,5 @@
 import {useCallback, useEffect, useRef, useState, type FormEvent} from "react";
-import {mirianAiFrontendVersion, mirianAiFunctionUrl, mirianAiIsolatedMode, supabase} from "../../lib/supabase";
+import {mirianAiFrontendVersion, mirianAiFunctionUrl, mirianAiIsolatedMode, readOnlyDoor, supabase} from "../../lib/supabase";
 import {encodeAssistantImage, imageMetadata, MAX_ASSISTANT_IMAGES, prepareAssistantImage, releaseAssistantImages, type AssistantImage} from "./mirianAiAttachments";
 import "./mirian-ai.css";
 
@@ -316,7 +316,7 @@ export default function MirianAIAssistant({initiallyVisible = false}: {initially
     <div className="mirian-ai-root">
       {visible && <section className="mirian-ai-panel" aria-label="Assistente Mirian AI">
         <header className="mirian-ai-header">
-          <div><strong>Mirian AI</strong><span>{mirianAiIsolatedMode ? `Homologação · frontend ${mirianAiFrontendVersion} · Edge ${edgeVersion}` : "Assistente do site"}</span></div>
+          <div><strong>Mirian AI</strong><span>{mirianAiIsolatedMode ? `Homologação · frontend ${mirianAiFrontendVersion} · Edge ${edgeVersion}` : readOnlyDoor ? "Porta de teste · só consulta" : "Assistente do site"}</span></div>
           <div className="mirian-ai-header-actions">
             <button type="button" className="mirian-ai-new-chat" onClick={() => void startNewConversation()} disabled={busy}>Nova conversa</button>
             <button type="button" aria-label="Fechar assistente" onClick={() => setVisible(false)}>×</button>

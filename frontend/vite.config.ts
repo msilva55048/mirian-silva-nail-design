@@ -8,5 +8,7 @@ import {validatePublicEnvironment} from './build/publicEnvironment.ts'
 export default defineConfig(({command, mode}) => {
   if (command === 'build') validatePublicEnvironment(loadEnv(mode, process.cwd(), ''));
   const root = dirname(fileURLToPath(import.meta.url));
-  return {plugins: [react()], build: {rollupOptions: {input: {main: resolve(root, 'index.html'), readonly: resolve(root, 'mirian-ai-readonly.html')}}}};
+  // Porta de teste: aberta à rede de casa, com a função da IA atrás do mesmo endereço.
+  const door = command === 'serve' && mode === 'porta';
+  return {...(door ? {server: {host: true, port: 5173, strictPort: true, proxy: {'/mirian-ai-local': {target: 'http://127.0.0.1:8000', changeOrigin: true, rewrite: () => '/'}}}} : {}), plugins: [react()], build: {rollupOptions: {input: {main: resolve(root, 'index.html'), readonly: resolve(root, 'mirian-ai-readonly.html')}}}};
 })

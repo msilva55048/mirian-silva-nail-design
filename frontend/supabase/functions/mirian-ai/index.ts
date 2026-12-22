@@ -6718,10 +6718,14 @@ const handleRequest = async (request: Request) => {
       if (!isAdmin) {
         return responseJson({ error: "Sua conta não tem permissão administrativa." }, 403);
       }
+      const lastQuestion = [...messages].reverse().find((item) => item.role === "user");
+      if (body.mode === "chat" && lastQuestion && asksForWrite(lastQuestion.content)) {
+        return responseJson({ reply: CONSULT_ONLY_REPLY, proposals: [], links: [] });
+      }
       if (!plan || !isReadOnlyToolAllowed(plan.name, plan.args)) {
         const clarification = readOnlyQuestionClarification(messages);
         if (clarification) return responseJson({reply: clarification, proposals: [], links: []});
-        return responseJson({ error: "A consulta não está na lista de leitura real permitida para este teste." }, 400);
+        return responseJson({ error: "Essa pergunta depende do modelo de IA, que não está ligado nesta porta de teste. Tente de forma mais direta, como: quem vem amanhã?" }, 400);
       }
       diagnosticStage = "readonly_tool_execution";
       console.log("MIRIAN_AI_READ_ONLY_TOOL_START", JSON.stringify({tool: plan.name}));
@@ -6759,7 +6763,8 @@ const handleRequest = async (request: Request) => {
       if (typeof resultValue?.clarification_required === "string") {
         return responseJson({reply: resultValue.clarification_required, proposals: [], links: []});
       }
-      const reply = formatVerifiedReadReply(plan.name, plan.args, result.result);
+      const reply = formatConciseVerifiedReadReply(plan.name, plan.args, result.result) ??
+        formatVerifiedReadReply(plan.name, plan.args, result.result);
       if (!reply) return responseJson({ error: "Não foi possível formatar a resposta verificada." }, 502);
       return responseJson({reply, proposals: [], links: []});
     }

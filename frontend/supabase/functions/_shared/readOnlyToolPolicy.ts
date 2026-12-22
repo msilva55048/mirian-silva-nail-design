@@ -26,5 +26,18 @@ export function isReadOnlyToolAllowed(name: string, args: ReadOnlyArgs = {}) {
     const allTimeConfirmedCount = focus === "appointment_count" && args.status === "confirmed";
     return hasPeriod || hasFullRange || allTimeConfirmedCount;
   }
+  const scoped = (typeof args.period === "string" && args.period.length > 0 && args.period !== "custom") ||
+    (typeof args.date_from === "string" && typeof args.date_to === "string");
+  if (name === "get_schedule") {
+    return scoped && ["blocks", "has_blocks", "block_count", "hours"].includes(String(args.response_focus));
+  }
+  if (name === "get_finance_summary") {
+    return args.response_focus === "pending_all_time" || (scoped &&
+      ["paid_completed", "pending_completed", "scheduled_forecast", "completed_revenue"].includes(String(args.response_focus)));
+  }
+  if (name === "get_waitlist") return ["list", "count"].includes(String(args.response_focus));
+  if (name === "query_clients") {
+    return args.response_focus === "count" && ["all", "new", "without_future_appointments"].includes(String(args.segment));
+  }
   return false;
 }
