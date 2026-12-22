@@ -31,6 +31,16 @@ function edgeCommunicationMessage(error: unknown) {
     ? "Falha de comunicação com a Edge Function local. Verifique se o serviço está ativo e se o navegador pode acessá-lo."
     : "Não foi possível comunicar com a Edge Function local.";
 }
+// Pelo IP da rede local (http) o navegador não oferece randomUUID; getRandomValues sempre existe.
+function createCommandId() {
+  if (typeof crypto.randomUUID === "function") return crypto.randomUUID();
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
 // A trava real fica na Edge Function; aqui só se evita oferecer o que ela recusa.
 const writesEnabled = import.meta.env.VITE_MIRIAN_AI_WRITES_ENABLED === "true";
 
@@ -193,7 +203,7 @@ export default function MirianAIAssistant({initiallyVisible = false}: {initially
     setBusy(true);
     const requesterId = userIdRef.current;
     const controller = new AbortController();
-    const commandId = crypto.randomUUID();
+    const commandId = createCommandId();
     commandAbortRef.current = controller;
     commandIdRef.current = commandId;
     try {
