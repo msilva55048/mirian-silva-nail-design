@@ -126,6 +126,6 @@ export function everydayFollowupPlan(
   const period = match ? resolveSpokenPeriod(match[1], now) : null;
   const previous = period ? everydayAdminReadPlan(users[users.length - 2].content, now) : null;
   if (!period || !previous || !("period" in previous.args)) return null;
-  const { period: _period, date_from: _from, date_to: _to, ...rest } = previous.args as Record<string, unknown>;
+  const { period: _period, date_from: _from, date_to: _to, ...rest } = previous.args as { response_focus: string } & Partial<PeriodArgs>;
   return { name: previous.name, args: { ...rest, ...period } };
 }
