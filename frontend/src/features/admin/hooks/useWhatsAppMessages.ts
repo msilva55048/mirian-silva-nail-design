@@ -23,6 +23,11 @@ export function useWhatsAppMessages(admin: AdminSessionState) {
         return appointment.confirmation_sent_at ? "Confirmado" : "Agendado";
     }
 
+    /** Primeiro horário, ainda em aberto, de uma cliente que veio por indicação. */
+    function isActiveReferredFirstAppointment(appointment: AdminAppointment) {
+        return ["pending", "confirmed"].includes(appointment.status) && Boolean(appointment.is_referred_first_appointment);
+    }
+
     function isActiveReferralAppointment(appointment: AdminAppointment) {
         const isOpenAppointment =
             appointment.status === "pending" ||
@@ -37,10 +42,6 @@ export function useWhatsAppMessages(admin: AdminSessionState) {
     function getAdminAppointmentStatusClassName(
         appointment: AdminAppointment,
     ) {
-        if (appointment.is_referred_first_appointment) {
-            return "admin-status admin-status--referred-first";
-        }
-
         const displayStatus = getAdminAppointmentDisplayStatusLabel(appointment);
 
         if (displayStatus === "Agendado") {
@@ -128,7 +129,7 @@ export function useWhatsAppMessages(admin: AdminSessionState) {
 
     return {
         getAdminAppointmentDisplayStatusLabel, getAdminAppointmentStatusClassName, getAppointmentStatusLabel, isActiveReferralAppointment,
-        getDueNotificationTypes, getWhatsAppUrl, openWhatsAppNotification, pendingWhatsAppNotifications,
+        isActiveReferredFirstAppointment, getDueNotificationTypes, getWhatsAppUrl, openWhatsAppNotification, pendingWhatsAppNotifications,
     };
 }
 

@@ -66,17 +66,24 @@ export const adminAppointmentsStyles = `
 .admin-referral-discount {
     border-radius: 999px;
     padding: 6px 8px;
-    background: #1d7540;
-    color: #ffffff;
+    background: #e7f7ed;
+    color: #1d7540;
     font-size: 0.74rem;
     font-weight: 800;
     line-height: 1.2;
     white-space: nowrap;
 }
 
-.admin-status--referred-first {
+.admin-referral-discount--referred {
     background: #f1e7ff;
     color: #7445a2;
+}
+
+@media (max-width: 480px) {
+    .admin-status-group:has(.admin-referral-discount--referred) .admin-status {
+        min-width: 0;
+        padding-inline: 10px;
+    }
 }
 
 .admin-status--completed {
