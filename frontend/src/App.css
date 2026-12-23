@@ -3441,6 +3441,9 @@ a {
   background: #fcf0f2 !important;
 }
 .client-modal.client-modal--account.client-modal--waitlist .service-card { padding: 13px !important; }
+.client-modal.client-modal--account.client-modal--waitlist :is(.service-picker__trigger, .client-week-picker__nav) { color: #845e67 !important; }
+.client-modal.client-modal--account.client-modal--waitlist .service-picker__menu button { color: #4f363e; }
+.client-modal.client-modal--account.client-modal--waitlist .service-picker__menu button:is(:hover, :focus-visible, .is-selected) { background: #f4dce0 !important; color: #4f363e !important; }
 .client-modal.client-modal--account.client-modal--waitlist .client-waitlist-services { gap: 8px; margin: 10px 0 12px; }
 .client-modal.client-modal--account.client-modal--waitlist .client-waitlist-services .service-card.is-selected,
 .client-modal.client-modal--account.client-modal--waitlist .client-month-calendar__day.is-selected {

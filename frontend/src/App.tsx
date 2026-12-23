@@ -3218,7 +3218,12 @@ function PublicSite() {
         setBookingStep(2);
     }
 
+    // Quem estava trocando um horário volta para a lista de onde saiu.
     function closeBooking() {
+        if (editingClientAppointment) {
+            setClientAccountSection("appointments");
+            setShowClientAccount(true);
+        }
         setBookingStep(1);
         setClientName(clientProfile?.full_name ?? "");
         setClientPhone(clientProfile ? formatBrazilianPhone(clientProfile.phone) : "");
@@ -3230,6 +3235,10 @@ function PublicSite() {
         setEditingClientAppointment(null);
         setBookingError("");
     }
+
+    // Sem nenhuma seção aberta, mostra o início em vez de uma tela vazia.
+    const isClientHomeVisible = clientHomeActive ||
+        (clientAccountSection !== "profile" && !showClientAccount && bookingStep === 1);
 
     const publicOverlayKey =
         bookingStep !== 1 ||
@@ -3255,7 +3264,7 @@ function PublicSite() {
         }
 
         if (showClientAccount) {
-            setShowClientAccount(false);
+            closeClientAccountModal();
             return;
         }
 
@@ -3285,6 +3294,8 @@ function PublicSite() {
 
         if (bookingStep !== 1) {
             closeBooking();
+            // O "voltar" do celular já consumiu a entrada do histórico: vai para o início.
+            if (editingClientAppointment) closeClientAccountModal();
         }
     });
 
@@ -3651,7 +3662,7 @@ function PublicSite() {
             `}</style>
 
             {clientUserId && clientProfile ? (
-                <div className={`client-logged-page${!clientHomeActive && clientAccountSection !== "profile" ? " client-logged-page--account-section" : ""}`}>
+                <div className={`client-logged-page${!isClientHomeVisible && clientAccountSection !== "profile" ? " client-logged-page--account-section" : ""}`}>
 
                     <style>{`
                 .client-logged-page {
@@ -3868,7 +3879,7 @@ function PublicSite() {
                         </div>
                         <nav className="client-account-nav" aria-label="Área da cliente">
                             <button
-                                className={clientHomeActive ? "is-active" : ""}
+                                className={isClientHomeVisible ? "is-active" : ""}
                                 type="button"
                                 onClick={() => {
                                     closeClientAccountModal();
@@ -3879,7 +3890,7 @@ function PublicSite() {
                             {(["appointments", "profile", "waitlist", "referral"] as const).map((section) => (
                                 <button
                                     key={section}
-                                    className={!clientHomeActive && clientAccountSection === section ? "is-active" : ""}
+                                    className={!isClientHomeVisible && clientAccountSection === section ? "is-active" : ""}
                                     type="button"
                                     onClick={() => {
                                         setClientHomeActive(false);
@@ -3910,7 +3921,7 @@ function PublicSite() {
                         <p className="client-auth-message is-error">{clientOpportunityError}</p>
                     )}
 
-                    {clientHomeActive ? <>
+                    {isClientHomeVisible ? <>
                     {nextClientAppointment && <section className="client-next-appointment" aria-live="polite">
                         {nextClientAppointment ? (
                             <>
@@ -3977,11 +3988,7 @@ function PublicSite() {
                             <button
                                 className="booking-modal__close"
                                 type="button"
-                                onClick={() => {
-                                    setBookingError("");
-                                    setShowMonthCalendar(true);
-                                    setBookingStep(1);
-                                }}
+                                onClick={closeBooking}
                                 aria-label="Fechar agenda"
                             >
                                 ×
