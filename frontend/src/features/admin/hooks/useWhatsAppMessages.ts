@@ -41,10 +41,6 @@ export function useWhatsAppMessages(admin: AdminSessionState) {
             return "admin-status admin-status--referred-first";
         }
 
-        if (isActiveReferralAppointment(appointment)) {
-            return "admin-status admin-status--referral";
-        }
-
         const displayStatus = getAdminAppointmentDisplayStatusLabel(appointment);
 
         if (displayStatus === "Agendado") {
@@ -131,7 +127,7 @@ export function useWhatsAppMessages(admin: AdminSessionState) {
     }
 
     return {
-        getAdminAppointmentDisplayStatusLabel, getAdminAppointmentStatusClassName, getAppointmentStatusLabel,
+        getAdminAppointmentDisplayStatusLabel, getAdminAppointmentStatusClassName, getAppointmentStatusLabel, isActiveReferralAppointment,
         getDueNotificationTypes, getWhatsAppUrl, openWhatsAppNotification, pendingWhatsAppNotifications,
     };
 }

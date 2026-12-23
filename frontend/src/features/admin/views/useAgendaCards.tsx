@@ -14,12 +14,15 @@ import {type AdminAppointment, type AdminScheduleBlock} from "../types";
 import {formatAdminDate, getWhatsAppNotificationLabel} from "../utils";
 import {type AppointmentEditorView} from "./useAppointmentEditorView";
 
+/** Avisa que a cliente ganhou 30% de desconto por uma indicação. */
+const referralDiscountBadge = <span className="admin-referral-discount" title="30% de desconto de indicação">-30%</span>;
+
 /** Desenha os cards de agendamento e de bloqueio. */
 export function useAgendaCards(admin: AdminSessionState & AppointmentEditorState & AdminScheduleState & AppointmentEditor & ClientList & AdminFinance & WhatsAppMessages & ScheduleBlocks & AppointmentEditorView) {
     const {
         adminClientProfiles, blockError, canRestoreCancelledAppointment, confirmAndDeleteScheduleBlock,
         expandedAppointmentCardId, getAdminAppointmentDisplayStatusLabel, getAdminAppointmentStatusClassName,
-        getDueNotificationTypes, getWhatsAppUrl, goToClientFromAppointment, isDeletingScheduleBlock,
+        getDueNotificationTypes, getWhatsAppUrl, goToClientFromAppointment, isActiveReferralAppointment, isDeletingScheduleBlock,
         openAppointmentDetails, openPersonalBlockEditor, openWhatsAppNotification, removePendingScheduleBlock,
         renderSelectedAppointmentEditor, scheduleBlockPendingDelete, selectedAdminAppointment,
         setAppointmentToRestore, setBlockError, setExpandedAppointmentCardId, setScheduleBlockPendingDelete,
@@ -127,7 +130,10 @@ export function useAgendaCards(admin: AdminSessionState & AppointmentEditorState
                     </div>
                 </div>
                 <div className="admin-agenda-client-row__status-line">
-                    <span className={getAdminAppointmentStatusClassName(appointment)}>{getAdminAppointmentDisplayStatusLabel(appointment)}</span>
+                    <span className="admin-status-group">
+                        <span className={getAdminAppointmentStatusClassName(appointment)}>{getAdminAppointmentDisplayStatusLabel(appointment)}</span>
+                        {isActiveReferralAppointment(appointment) && referralDiscountBadge}
+                    </span>
                     <div className="admin-agenda-client-row__quick-actions">
                         <button
                             className={`admin-agenda-client-row__payment-button${appointment.is_paid ? " is-paid" : " is-unpaid"}`}
@@ -208,8 +214,11 @@ export function useAgendaCards(admin: AdminSessionState & AppointmentEditorState
                         </div>
                     </div>
 
-                    <span className={getAdminAppointmentStatusClassName(appointment)}>
-                        {getAdminAppointmentDisplayStatusLabel(appointment)}
+                    <span className="admin-status-group">
+                        <span className={getAdminAppointmentStatusClassName(appointment)}>
+                            {getAdminAppointmentDisplayStatusLabel(appointment)}
+                        </span>
+                        {isActiveReferralAppointment(appointment) && referralDiscountBadge}
                     </span>
                 </div>
 
