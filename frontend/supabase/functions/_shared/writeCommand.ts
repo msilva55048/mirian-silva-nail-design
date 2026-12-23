@@ -167,13 +167,13 @@ const BLOCK_RANGE = new RegExp(`(?:\\bdas|\\bentre(?: as| o)?|\\b(?:do|de)(?= \\
 const BLOCK_FROM = new RegExp(`\\b(?:a partir|depois) d(?:as|o|e) (${SPOKEN_TIME})(?![\\w/])`);
 const BLOCK_UNTIL = new RegExp(`\\bate (?:as |o )?(${SPOKEN_TIME})(?![\\w/]| ${MONTH})`);
 
-/** Partes do dia iguais às das consultas: manhã até 12h, tarde das 12h às 18h, noite depois disso. */
+/** Manhã até 12h; tarde até 19h, para cobrir o atendimento inteiro das 17h; noite a partir das 18h. */
 function partOfDay(text: string): { start: string; end: string } | null {
   const said = new Set([...text.matchAll(/(?<!\b(?:mais|boa) )\b(manha|tarde|noite)\b/g)].map((match) => match[1]));
   if (!said.size) return null;
   return {
     start: said.has("manha") ? "06:00" : said.has("tarde") ? "12:00" : "18:00",
-    end: said.has("noite") ? "23:59" : said.has("tarde") ? "18:00" : "12:00",
+    end: said.has("noite") ? "23:59" : said.has("tarde") ? "19:00" : "12:00",
   };
 }
 
