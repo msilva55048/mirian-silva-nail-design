@@ -16,3 +16,9 @@ export const supabase = createClient(supabaseUrl, supabaseKey, {
         detectSessionInUrl: true,
     },
 });
+
+// Mirian IA publicada somente para consulta.
+export const mirianAiFrontendVersion = "producao-consulta";
+export const mirianAiIsolatedMode = false as boolean;
+export const readOnlyDoor = false as boolean;
+export const mirianAiFunctionUrl = null as string | null;

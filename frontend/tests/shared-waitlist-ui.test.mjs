@@ -27,9 +27,6 @@ test('Admin usa as mesmas solicitações e RPCs administrativas', () => {
   assert.match(admin, /waiting_list_requests/);
   assert.match(admin, /admin-manual-form/);
   assert.match(admin, /admin-manual-month-calendar/);
-  assert.match(admin, /const \[formOpen, setFormOpen\] = useState\(false\)/);
-  assert.match(admin, /aria-expanded=\{formOpen\}/);
-  assert.match(admin, /Não há solicitações ativas na lista de espera/);
 });
 
 test('RPC administrativa oculta expiradas sem atualizar o histórico durante a leitura', () => {

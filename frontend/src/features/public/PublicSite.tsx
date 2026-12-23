@@ -1589,7 +1589,7 @@ export default function PublicSite() {
 
                     <header className="client-logged-header">
                         <div className="client-logged-header__brand">
-                            <img src="/logo-mirian.png" alt="Mirian Silva Nail Design" />
+                            <img src="/logo-mirian.png?v=3" alt="Mirian Silva Nail Design" />
                             <div>
                                 <strong>Mirian Silva Nail Design</strong>
                                 <span>Olá, {clientProfile?.full_name.split(/\s+/)[0]}</span>
@@ -1956,7 +1956,7 @@ export default function PublicSite() {
                             <a className="brand" href="#inicio">
                                 <span className="brand__symbol">
                                     <img
-                                        src="/logo-mirian.png"
+                                        src="/logo-mirian.png?v=3"
                                         alt="Logo Mirian Silva Nail Design"
                                         style={{
                                             width: "100%",

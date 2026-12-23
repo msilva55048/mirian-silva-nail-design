@@ -4,9 +4,9 @@
   "description": "Agendamentos online - Mirian Silva Nail Design",
   "start_url": "/",
   "scope": "/",
-  "display": "standalone",
+  "display": "fullscreen",
   "background_color": "#fff8fa",
-  "theme_color": "#bd4f86",
+  "theme_color": "#ffffff",
   "icons": [
     {
       "src": "/icon-192.png",

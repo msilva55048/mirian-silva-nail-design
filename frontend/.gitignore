@@ -25,3 +25,7 @@ dist-ssr
 .env
 # Arquivos locais do Supabase CLI
 supabase/.temp/
+.vercel
+.cert/
+.env*
+!supabase/.env.example

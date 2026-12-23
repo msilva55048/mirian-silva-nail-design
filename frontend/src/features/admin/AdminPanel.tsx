@@ -2935,7 +2935,7 @@ export default function AdminPanel() {
                 <style>{adminStyles + adminEnhancementStyles + adminServiceManagerStyles + adminEditDateTimeStyles + adminClientScheduledMetricStyles}</style>
                 <div className="admin-login">
                     <form className="admin-login__card" onSubmit={handleLogin}>
-                        <div className="admin-login__brand"><img className="admin-login__logo" src="/logo-mirian.png" alt="Logo Mirian Silva Nail Design"/><div><strong>Mirian Silva</strong><span>Painel administrativo</span></div></div>
+                        <div className="admin-login__brand"><img className="admin-login__logo" src="/logo-mirian.png?v=3" alt="Logo Mirian Silva Nail Design"/><div><strong>Mirian Silva</strong><span>Painel administrativo</span></div></div>
                         <h1>Acesso da Mirian</h1>
                         <p>Entre com o e-mail e a senha cadastrados no Supabase.</p>
                         {loginError && <p className="admin-login__error">{loginError}</p>}

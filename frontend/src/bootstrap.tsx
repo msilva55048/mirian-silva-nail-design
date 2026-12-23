@@ -8,3 +8,16 @@ createRoot(document.getElementById('root')!).render(
     <App />
   </StrictMode>,
 )
+
+if (window.location.pathname.replace(/\/+$/, '') === '/admin') {
+  const mount = document.createElement('div')
+  mount.id = 'mirian-ai-admin-mount'
+  document.body.appendChild(mount)
+  void import('./features/shared/MirianAIAssistantEntry').then(({ default: Entry }) => {
+    createRoot(mount).render(
+      <StrictMode>
+        <Entry />
+      </StrictMode>,
+    )
+  })
+}
