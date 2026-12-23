@@ -103,7 +103,7 @@ export function ClientAuthModal({site}: {site: PublicSiteModel}) {
                                     value={authPassword}
                                     onChange={(event) => setAuthPassword(event.target.value)}
                                     autoComplete={clientAuthMode === "login" ? "current-password" : "new-password"}
-                                    minLength={6}
+                                    minLength={clientAuthMode === "login" ? 6 : 8}
                                     required
                                 />
                                 <button

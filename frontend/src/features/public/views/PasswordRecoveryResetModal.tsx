@@ -18,7 +18,7 @@ export function PasswordRecoveryResetModal({site}: {site: PublicSiteModel}) {
                     </span>
                     <h2>Crie sua nova senha</h2>
                     <p>
-                        Escolha uma nova senha com pelo menos 6 caracteres.
+                        Escolha uma nova senha com pelo menos 8 caracteres.
                     </p>
 
                     <form
@@ -41,7 +41,7 @@ export function PasswordRecoveryResetModal({site}: {site: PublicSiteModel}) {
                                         )
                                     }
                                     autoComplete="new-password"
-                                    minLength={6}
+                                    minLength={8}
                                     required
                                 />
                                 <button
@@ -75,7 +75,7 @@ export function PasswordRecoveryResetModal({site}: {site: PublicSiteModel}) {
                                     )
                                 }
                                 autoComplete="new-password"
-                                minLength={6}
+                                minLength={8}
                                 required
                             />
                         </label>

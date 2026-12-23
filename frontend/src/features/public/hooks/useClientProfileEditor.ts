@@ -72,8 +72,8 @@ export function useClientProfileEditor(site: ClientSessionState & ClientFormsSta
             return;
         }
 
-        if (newPassword && newPassword.length < 6) {
-            setProfileEditError("A nova senha precisa ter pelo menos 6 caracteres.");
+        if (newPassword && newPassword.length < 8) {
+            setProfileEditError("A nova senha precisa ter pelo menos 8 caracteres.");
             return;
         }
 

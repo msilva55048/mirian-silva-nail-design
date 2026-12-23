@@ -149,8 +149,11 @@ export function useAdminSession(admin: AdminSessionState & ManualBookingState & 
         });
 
         let hasLoadedAdminData = false;
+        let latestLoad = 0;
+        let pendingReload: number | undefined;
 
         async function loadAdminData() {
+            const currentLoad = ++latestLoad;
             if (!hasLoadedAdminData) setIsLoading(true);
             setPanelError("");
             const [
@@ -183,6 +186,9 @@ export function useAdminSession(admin: AdminSessionState & ManualBookingState & 
                     .order("start_time", {ascending: true}).order("id").range(from, to)),
             ]);
 
+            // Uma leitura mais nova já está a caminho: ignora a resposta atrasada.
+            if (currentLoad !== latestLoad) return;
+
             if (timeOverrideLoadError) {
                 console.warn("Exceções de horário ainda não disponíveis no ADM:", timeOverrideLoadError);
             }
@@ -204,7 +210,8 @@ export function useAdminSession(admin: AdminSessionState & ManualBookingState & 
                     start_time: String(item.start_time).slice(0, 5),
                 })),
             );
-            if (serviceData?.length) setManualServiceName(serviceData[0].name);
+            // Só na primeira carga: nas atualizações, mantém o serviço que a Mirian escolheu.
+            if (!hasLoadedAdminData && serviceData?.length) setManualServiceName(serviceData[0].name);
             hasLoadedAdminData = true;
             setIsLoading(false);
         }
@@ -214,14 +221,19 @@ export function useAdminSession(admin: AdminSessionState & ManualBookingState & 
         }
 
         void initializeAdminData();
+        // Uma única ação pode mudar várias linhas; junta os avisos em uma leitura só.
+        const reloadSoon = () => {
+            window.clearTimeout(pendingReload);
+            pendingReload = window.setTimeout(() => void loadAdminData(), 400);
+        };
         const appointmentsChannel = supabase.channel("admin-appointments-updates")
-            .on("postgres_changes", {event: "*", schema: "public", table: "appointments"}, () => void loadAdminData())
+            .on("postgres_changes", {event: "*", schema: "public", table: "appointments"}, reloadSoon)
             .subscribe();
         const clientProfilesChannel = supabase.channel("admin-client-profiles-updates")
             .on(
                 "postgres_changes",
                 {event: "*", schema: "public", table: "client_profiles"},
-                () => void loadAdminData(),
+                reloadSoon,
             )
             .subscribe();
 
@@ -229,11 +241,15 @@ export function useAdminSession(admin: AdminSessionState & ManualBookingState & 
             .on(
                 "postgres_changes",
                 {event: "*", schema: "public", table: "schedule_time_overrides"},
-                () => void loadAdminData(),
+                reloadSoon,
             )
             .subscribe();
+        const blocksChannel = supabase.channel("admin-schedule-blocks-updates")
+            .on("postgres_changes", {event: "*", schema: "public", table: "schedule_blocks"}, reloadSoon)
+            .subscribe();
+        // As mudanças chegam na hora pelos canais acima; esta leitura é só uma garantia.
         const refresh = () => { if (document.visibilityState === "visible") void loadAdminData(); };
-        const refreshTimer = window.setInterval(refresh, 30000);
+        const refreshTimer = window.setInterval(refresh, 120000);
         window.addEventListener("focus", refresh);
 
         return () => {
@@ -241,6 +257,9 @@ export function useAdminSession(admin: AdminSessionState & ManualBookingState & 
             void supabase.removeChannel(appointmentsChannel);
             void supabase.removeChannel(clientProfilesChannel);
             void supabase.removeChannel(timeOverridesChannel);
+            void supabase.removeChannel(blocksChannel);
+            latestLoad += 1;
+            window.clearTimeout(pendingReload);
             window.clearInterval(refreshTimer);
             window.removeEventListener("focus", refresh);
         };

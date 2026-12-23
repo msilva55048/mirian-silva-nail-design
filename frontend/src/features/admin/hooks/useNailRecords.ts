@@ -1,4 +1,5 @@
 import {useEffect, useMemo, useRef} from "react";
+import {prepareNailPhoto} from "../nailPhotoFile";
 import {supabase} from "../../../lib/supabase";
 import {type AdminClientsState} from "../state/useAdminClientsState";
 import {type AdminSessionState} from "../state/useAdminSessionState";
@@ -187,7 +188,7 @@ export function useNailRecords(admin: AdminSessionState & AdminClientsState & Cl
             }> = [];
 
             for (let index = 0; index < nailRecordFiles.length; index += 1) {
-                const file = nailRecordFiles[index];
+                const file = await prepareNailPhoto(nailRecordFiles[index]);
                 const originalExtension = file.name.includes(".")
                     ? file.name.split(".").pop()?.toLowerCase()
                     : "";

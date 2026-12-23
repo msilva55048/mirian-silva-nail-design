@@ -104,7 +104,7 @@ export function ClientProfileEditorModal({site}: {site: PublicSiteModel}) {
                                         )
                                     }
                                     autoComplete="new-password"
-                                    minLength={6}
+                                    minLength={8}
                                     placeholder="Nova senha"
                                 />
 
@@ -139,7 +139,7 @@ export function ClientProfileEditorModal({site}: {site: PublicSiteModel}) {
                                     )
                                 }
                                 autoComplete="new-password"
-                                minLength={6}
+                                minLength={8}
                                 placeholder="Repita a nova senha"
                             />
                         </label>

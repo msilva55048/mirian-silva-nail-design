@@ -4,4 +4,5 @@ if (import.meta.env.VITE_MAINTENANCE_MODE === 'true') {
   void import('./maintenance.ts');
 } else {
   void import('./bootstrap.tsx');
+  void import('./preloadScreen.ts');
 }

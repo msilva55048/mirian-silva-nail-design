@@ -14,7 +14,7 @@ export function LandingHero({site}: {site: PublicSiteModel}) {
                 <a className="brand" href="#inicio">
                     <span className="brand__symbol">
                         <img
-                            src="/logo-mirian-topo.png"
+                            src="/logo-mirian-topo.webp"
                             alt="Logo Mirian Silva Nail Design"
                             style={{
                                 width: "100%",

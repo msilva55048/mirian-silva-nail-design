@@ -5,7 +5,6 @@ import type {ClientProfile} from "./types";
 import {ServicePicker} from "../shared/ServicePicker";
 import {SelectedClientCard} from "./SelectedClientCard";
 import {isClientBookingDateBlocked} from "../public/bookingDateRules";
-import "./waitingList.css";
 
 type Service = {id: number; name: string; duration_minutes: number; price_cents: number};
 type Request = {id: string; client_id: string; service_name_snapshot: string; selected_date: string; week_start?: string; week_end?: string; source: string; status: string};

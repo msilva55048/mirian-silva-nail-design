@@ -51,6 +51,8 @@ export function usePublicSchedule(site: ClientWaitlistState & BookingState) {
 
         async function loadAppointments() {
             if (!hasLoadedPublicSchedule) setIsLoadingAppointments(true);
+            // A cliente só agenda de hoje em diante; o passado não precisa ser baixado.
+            const firstDate = formatDateForInput(new Date());
 
             const [
                 {data: appointmentData, error: appointmentError},
@@ -62,13 +64,14 @@ export function usePublicSchedule(site: ClientWaitlistState & BookingState) {
                     .select(
                         "id, appointment_date, start_time, duration_minutes, status",
                     )
+                    .gte("appointment_date", firstDate)
                     .neq("status", "cancelled").order("id").range(from, to)),
                 fetchAllRows((from, to) => supabase
                     .from("client_schedule_blocks")
-                    .select("id, block_date, start_time, end_time").order("id").range(from, to)),
+                    .select("id, block_date, start_time, end_time").gte("block_date", firstDate).order("id").range(from, to)),
                 fetchAllRows((from, to) => supabase
                     .from("schedule_time_overrides")
-                    .select("id, override_date, start_time, is_available, created_at, updated_at").order("id").range(from, to)),
+                    .select("id, override_date, start_time, is_available, created_at, updated_at").gte("override_date", firstDate).order("id").range(from, to)),
             ]);
 
             if (overrideError) {
@@ -133,7 +136,7 @@ export function usePublicSchedule(site: ClientWaitlistState & BookingState) {
         const refreshPublicSchedule = () => {
             if (document.visibilityState === "visible") void loadAppointments();
         };
-        const scheduleRefreshTimer = window.setInterval(refreshPublicSchedule, 30000);
+        const scheduleRefreshTimer = window.setInterval(refreshPublicSchedule, 60000);
         window.addEventListener("focus", refreshPublicSchedule);
 
         const appointmentsChannel = supabase

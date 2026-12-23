@@ -129,9 +129,9 @@ export function usePasswordRecovery(site: ClientFormsState) {
         setRecoveryResetError("");
         setRecoveryResetSuccess("");
 
-        if (recoveryNewPassword.length < 6) {
+        if (recoveryNewPassword.length < 8) {
             setRecoveryResetError(
-                "A nova senha precisa ter pelo menos 6 caracteres.",
+                "A nova senha precisa ter pelo menos 8 caracteres.",
             );
             return;
         }
@@ -206,7 +206,7 @@ export function usePasswordRecovery(site: ClientFormsState) {
                 message.includes("characters")
             ) {
                 setRecoveryResetError(
-                    "A senha não atende aos requisitos do Supabase. Escolha outra senha com pelo menos 6 caracteres.",
+                    "A senha não atende aos requisitos do Supabase. Escolha outra senha com pelo menos 8 caracteres.",
                 );
             } else {
                 setRecoveryResetError(

@@ -68,8 +68,10 @@ export function useClientAuth(site: ClientSessionState & ClientFormsState & Clie
             return;
         }
 
-        if (password.length < 6) {
-            setAuthError("A senha precisa ter pelo menos 6 caracteres.");
+        // Quem já tem senha antiga de 6 ou 7 caracteres continua entrando normalmente.
+        const minimumLength = clientAuthMode === "signup" ? 8 : 6;
+        if (password.length < minimumLength) {
+            setAuthError(`A senha precisa ter pelo menos ${minimumLength} caracteres.`);
             return;
         }
 
