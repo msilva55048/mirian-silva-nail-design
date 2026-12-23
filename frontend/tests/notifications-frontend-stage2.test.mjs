@@ -139,30 +139,33 @@ test("sem perfil autenticado, a Central não mantém notificações anteriores",
 
 test("classificação temporal preserva limites, status, deduplicação e ordenação", () => {
     const sourceFile = parse(app, "App.tsx");
-    const dueTypesDeclaration = findNode(sourceFile, (node) => ts.isVariableDeclaration(node)
-        && ts.isIdentifier(node.name) && node.name.text === "getDueNotificationTypes");
-    const getDueNotificationTypes = compileExpression(dueTypesDeclaration.initializer, ["useCallback", "notificationClock", "getAppointmentDateTime"], [(callback) => callback, 0, (appointment) => new Date(appointment.at)]);
-    const getNotificationKey = (appointmentId, type) => `${appointmentId}:${type}`;
-    const memoDeclaration = findNode(sourceFile, (node) => ts.isVariableDeclaration(node)
-        && ts.isIdentifier(node.name) && node.name.text === "pendingWhatsAppNotifications");
-    assert.ok(ts.isCallExpression(memoDeclaration.initializer));
-    const getPending = compileExpression(memoDeclaration.initializer.arguments[0], ["appointments", "getDueNotificationTypes", "getNotificationKey", "getAppointmentDateTime"], [
-        [
-            {id: "later", status: "confirmed", at: 10 * 60 * 60 * 1000, confirmation_sent_at: null},
-            {id: "earlier", status: "pending", at: 3 * 60 * 60 * 1000, confirmation_sent_at: null},
-            {id: "boundary-low", status: "pending", at: 2 * 60 * 60 * 1000, confirmation_sent_at: null},
-            {id: "boundary-high", status: "pending", at: 40 * 60 * 60 * 1000, confirmation_sent_at: null},
-            {id: "sent", status: "confirmed", at: 4 * 60 * 60 * 1000, confirmation_sent_at: "2026-10-10T00:00:00Z"},
-            {id: "cancelled", status: "cancelled", at: 4 * 60 * 60 * 1000, confirmation_sent_at: null},
-        ],
-        getDueNotificationTypes,
-        getNotificationKey,
-        (appointment) => new Date(appointment.at),
-    ]);
+    const declaration = (name) => findNode(sourceFile, (node) => ts.isVariableDeclaration(node)
+        && ts.isIdentifier(node.name) && node.name.text === name).initializer;
+    const at = (appointment) => new Date(`${appointment.appointment_date}T${appointment.start_time}`);
+    const item = (id, status, appointment_date, start_time, confirmation_sent_at = null) => ({id, status, appointment_date, start_time, confirmation_sent_at});
+    const appointments = [
+        item("later", "confirmed", "2026-10-15", "19:00:00"),
+        item("earlier", "pending", "2026-10-15", "07:00:00"),
+        item("today", "confirmed", "2026-10-14", "17:00:00"),
+        item("started", "confirmed", "2026-10-14", "06:00:00"),
+        item("day-after", "confirmed", "2026-10-16", "07:00:00"),
+        item("sent", "confirmed", "2026-10-15", "09:00:00", "2026-10-14T06:10:00Z"),
+        item("cancelled", "cancelled", "2026-10-15", "11:00:00"),
+        item("completed", "completed", "2026-10-15", "13:00:00"),
+    ];
+    const pendingAt = (clock) => {
+        const due = compileExpression(declaration("getDueNotificationTypes"), ["useCallback", "notificationClock", "getAppointmentDateTime"], [(callback) => callback, new Date(clock).getTime(), at]);
+        const memo = declaration("pendingWhatsAppNotifications");
+        assert.ok(ts.isCallExpression(memo));
+        return compileExpression(memo.arguments[0], ["appointments", "getDueNotificationTypes", "getNotificationKey", "getAppointmentDateTime"], [
+            appointments, due, (id, type) => `${id}:${type}`, at,
+        ])().map(({key}) => key);
+    };
 
-    assert.deepEqual(getPending().map(({appointment, key}) => [appointment.id, key]), [
-        ["earlier", "earlier:attendance-confirmation"],
-        ["later", "later:attendance-confirmation"],
-        ["boundary-high", "boundary-high:attendance-confirmation"],
-    ]);
+    // Às 6h do dia anterior a mensagem fica disponível, na ordem dos horários.
+    assert.deepEqual(pendingAt("2026-10-14T06:00:00"), ["today:attendance-confirmation", "earlier:attendance-confirmation", "later:attendance-confirmation"]);
+    // Um minuto antes das 6h, as de amanhã ainda não aparecem.
+    assert.deepEqual(pendingAt("2026-10-14T05:59:00"), ["started:attendance-confirmation", "today:attendance-confirmation"]);
+    // Depois que o atendimento começa, a mensagem some.
+    assert.ok(!pendingAt("2026-10-14T17:00:00").includes("today:attendance-confirmation"));
 });

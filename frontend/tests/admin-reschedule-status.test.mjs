@@ -142,25 +142,39 @@ test('real ADM agenda and client display agree for a persisted reopened appointm
     assert.equal(show({...a,status:'completed'}), false);
 });
 test('actual save requires explicit terminal-state reopening and uses the row returned by the database', async () => {
-    let saved, prompts = 0, persisted, agendaDate;
-    const selected = {id: 'fixture',appointment_date:'2026-11-14',start_time:'09:00:00',status:'completed'};
-    const response = {id:'fixture',appointment_date:'2026-11-15',start_time:'13:00:00',status:'confirmed',confirmation_sent_at:null};
-    const filters=[];
-    const chain = {update(value){saved=value;return this;},eq(key,value){filters.push([key,value]);return this;},select(){return this;},async single(){return {data:response,error:null};}};
-    const params = {selectedAdminAppointment:selected,editSelectedService:{name:'Gel',duration_minutes:90},editAppointmentDate:'2026-11-15',editAppointmentTime:'13:00',editAppointmentName:'Cliente Teste',editAppointmentPhone:'48999999999',editAppointmentEmail:'',editAppointmentMusicTaste:'',appointmentConflicts:()=>false,formatBrazilianPhone:x=>x,setAppointmentEditError:()=>{},setIsSavingAppointment:()=>{},supabase:{from:()=>chain},setAppointments:update=>{persisted=update([selected])[0];},setSelectedAdminAppointment:()=>{},setAgendaDate:value=>{agendaDate=value;},window:{confirm:()=>{prompts++;return true;}}};
-    const save = new Function(...Object.keys(params),source('saveAppointmentChanges')+';return saveAppointmentChanges;')(...Object.values(params));
+    const calls = [], errors = [], asked = [];
+    let persisted = null, agendaDate = null, reply;
+    const selected = {id:'fixture',client_id:'c1',appointment_date:'2098-11-14',start_time:'09:00:00',status:'completed'};
+    const response = {id:'fixture',appointment_date:'2099-11-15',start_time:'13:00:00',status:'confirmed',confirmation_sent_at:null};
+    const params = {
+        selectedAdminAppointment:selected,editSelectedService:{name:'Gel',duration_minutes:90},editAppointmentDate:'2099-11-15',editAppointmentTime:'13:00',
+        editAppointmentName:'Cliente Teste',editAppointmentPhone:'48999999999',editAppointmentEmail:'',editAppointmentMusicTaste:'',
+        appointmentConflicts:()=>false,formatBrazilianPhone:x=>x,getAppointmentDateTime:a=>new Date(`${a.appointment_date}T${a.start_time}`),
+        setAppointmentEditError:value=>errors.push(value),setIsSavingAppointment:()=>{},setAppointmentConfirmation:value=>asked.push(value),
+        supabase:{rpc:async(name,args)=>{calls.push([name,args]);return reply;}},
+        setAppointments:update=>{persisted=update([selected])[0];},setSelectedAdminAppointment:()=>{},setAgendaDate:value=>{agendaDate=value;},
+    };
+    const save = new Function(...Object.keys(params),source('formatDateForInput')+source('saveAppointmentChanges')+';return saveAppointmentChanges;')(...Object.values(params));
+
+    // Reabrir um atendimento encerrado pede confirmação antes de gravar qualquer coisa.
     await save();
-    assert.equal(prompts,1);
-    assert.equal(saved.status,'confirmed');
-    assert(filters.some(([key,value])=>key==='status'&&value==='completed'));
+    assert.equal(calls.length,0);
+    assert.equal(asked.find(Boolean).kind,'reopen');
+
+    // Confirmado: grava com o estado esperado e usa a linha devolvida pelo banco.
+    reply = {data:response,error:null};
+    await save(true);
+    assert.equal(calls[0][0],'admin_reschedule_appointment');
+    assert.equal(calls[0][1].p_new_status,'confirmed');
+    assert.equal(calls[0][1].p_expected_status,'completed');
+    assert.equal(calls[0][1].p_expected_date,'2098-11-14');
     assert.equal(persisted,response);
-    assert.equal(agendaDate,'2026-11-15');
-    saved=null;params.window.confirm=()=>false;
-    await save();
-    assert.equal(saved,null);
-    params.window.confirm=()=>true;
-    persisted=null;
-    chain.single=async()=>({data:null,error:{code:'PGRST116',message:'No rows updated'}});
-    await save();
+    assert.equal(agendaDate,'2099-11-15');
+
+    // Outra rotina mudou o agendamento: avisa e não altera a tela.
+    persisted = null; errors.length = 0;
+    reply = {data:null,error:{code:'PGRST116',message:'No rows updated'}};
+    await save(true);
     assert.equal(persisted,null,'a concurrent completion/change must never be overwritten in local state');
+    assert.match(errors.at(-1),/atualizado por outra rotina/);
 });

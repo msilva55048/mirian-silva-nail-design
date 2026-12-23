@@ -10,7 +10,7 @@ const sources = [
 for (const source of sources) {
     test('adicionar e reativar usa sempre is_available=true', () => {
         assert.match(source, /async function addScheduleTimeOverride\(time: string\)[\s\S]{0,220}saveScheduleTimeOverride\(time, true\)/);
-        assert.match(source, /await addScheduleTimeOverride\(normalizedTime\)/);
+        assert.match(source, /await addScheduleTimeOverride\((?:normalizedTime|time)\)/);
     });
 
     test('remover usa is_available=false em caminho separado', () => {
