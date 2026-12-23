@@ -138,22 +138,25 @@ async function blockFree(client: SupabaseClient, date: string, starts: string[],
   return { name: "create_schedule_block", args: { date, ...list[0], reason, ...(list.length > 1 ? { ranges: list } : {}) } };
 }
 
-/** Um horário só bloqueia apenas ele: até 2 horas, parando na próxima cliente ou no próximo horário fixo. */
+/** Um horário só: âncora (fixo ou aberto pela Mirian) bloqueia 2 horas e dinâmico, 30 minutos, sem passar por cima da próxima cliente nem da próxima âncora. */
 async function singleBlockEnd(client: SupabaseClient, date: string, startTime: string): Promise<string> {
   const start = minutes(startTime);
-  const [booked, grid] = await Promise.all([
+  const [booked, grid, opened] = await Promise.all([
     client.from("appointments").select("appointment_date,start_time,status").eq("appointment_date", date).limit(500),
     client.rpc("client_booking_base_start_minutes", { p_date: date }),
+    client.from("schedule_time_overrides").select("override_date,start_time").eq("override_date", date).eq("is_available", true).limit(100),
   ]);
-  if (booked.error) throw booked.error;
-  if (grid.error) throw grid.error;
-  const next = [
-    ...((booked.data ?? []) as Array<{ appointment_date: string; start_time: string; status: string }>)
-      .filter((row) => row.appointment_date === date && !["cancelled", "canceled", "cancelado", "no-show", "no_show"].includes(row.status))
-      .map((row) => minutes(row.start_time)),
+  for (const { error } of [booked, grid, opened]) if (error) throw error;
+  const anchors = [
     ...((grid.data ?? []) as unknown[]).map(Number),
-  ].filter((value) => value > start);
-  return clockOf(Math.min(start + 120, 1439, ...next));
+    ...((opened.data ?? []) as Array<{ override_date: string; start_time: string }>)
+      .filter((row) => row.override_date === date).map((row) => minutes(row.start_time)),
+  ];
+  const next = ((booked.data ?? []) as Array<{ appointment_date: string; start_time: string; status: string }>)
+    .filter((row) => row.appointment_date === date && !["cancelled", "canceled", "cancelado", "no-show", "no_show"].includes(row.status))
+    .map((row) => minutes(row.start_time));
+  const limits = [...next, ...anchors].filter((value) => value > start);
+  return clockOf(Math.min(start + (anchors.includes(start) ? 120 : 30), 1439, ...limits));
 }
 
 export async function planWrite(

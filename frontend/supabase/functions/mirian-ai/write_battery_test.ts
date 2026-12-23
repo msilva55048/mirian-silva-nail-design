@@ -17,6 +17,7 @@ const appointments = [
   booking("a5", "c5", "2026-12-24", "11:00"), booking("p1", "c6", "2026-12-21", "10:00", "completed"),
 ];
 const tables: Record<string, unknown[]> = {
+  client_booking_base_start_minutes: [420, 540, 660, 780, 1020, 1140],
   client_profiles: people, services, appointments,
   schedule_blocks: [{ id: "b1", block_date: "2026-12-25", start_time: "14:00:00", end_time: "16:00:00" }],
   admin_list_waitlist_requests: [{ id: "w1", client_id: "c7", service_name_snapshot: "Banho de Gel", selected_date: "2026-12-31", status: "active" }],

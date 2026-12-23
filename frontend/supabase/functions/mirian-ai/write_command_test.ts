@@ -14,6 +14,7 @@ const booking = (id: string, client_id: string, date: string, time: string) =>
 const appointments = [booking("a1", "c3", "2026-12-28", "09:00"), booking("a2", "c3", "2027-01-05", "13:00"), booking("a3", "c2", "2026-12-23", "16:00")];
 services.forEach((service, index) => Object.assign(service, { id: index + 1 }));
 const tables: Record<string, unknown[]> = {
+  client_booking_base_start_minutes: [420, 540, 660, 780, 1020, 1140],
   client_profiles: people, services, appointments,
   schedule_blocks: [{ id: "b1", block_date: "2026-12-25", start_time: "14:00:00", end_time: "16:00:00" }],
   admin_list_waitlist_requests: [{ id: "w1", client_id: "c3", service_name_snapshot: "Banho de Gel", selected_date: "2026-12-30", status: "active" }],
@@ -228,11 +229,11 @@ runtime.test("todos os horários do dia bloqueia os livres", async () => {
   }
 });
 
-runtime.test("bloquear um horário só não passa da próxima cliente nem do próximo horário fixo", async () => {
+runtime.test("bloquear um horário só: âncora 2 horas, dinâmico 30 minutos, sem passar da próxima cliente", async () => {
   const day = (rows: Array<[string, string]>) => ({
-    from: () => { const query: unknown = new Proxy({}, { get: (_t, property: string) => property === "then"
-      ? (resolve: (value: unknown) => void) => resolve({ data: rows.map(([time, status]) => ({ appointment_date: "2026-12-29", start_time: `${time}:00`, status })), error: null }) : () => query }); return query; },
-    rpc: () => Promise.resolve({ data: [420, 540, 660, 780, 900, 1020, 1140], error: null }),
+    from: (table: string) => { const query: unknown = new Proxy({}, { get: (_t, property: string) => property === "then"
+      ? (resolve: (value: unknown) => void) => resolve({ data: table === "schedule_time_overrides" ? [{ override_date: "2026-12-29", start_time: "15:00:00" }, { override_date: "2026-12-29", start_time: "06:00:00" }] : rows.map(([time, status]) => ({ appointment_date: "2026-12-29", start_time: `${time}:00`, status })), error: null }) : () => query }); return query; },
+    rpc: () => Promise.resolve({ data: [420, 540, 660, 780, 1020, 1140], error: null }),
   }) as never;
   const ask = (said: string, rows: Array<[string, string]>) => planWrite([{ role: "user", content: said }], { client: day(rows), now: NOW });
   const busy: Array<[string, string]> = [["07:00", "confirmed"], ["09:00", "confirmed"], ["10:30", "confirmed"]];
@@ -242,5 +243,7 @@ runtime.test("bloquear um horário só não passa da próxima cliente nem do pr�
   same(await ask("bloqueia o horário das 8h30 no dia 29/12", []), { start_time: "08:30", end_time: "09:00" }, "9h livre continua livre");
   same(await ask("bloqueia o horário das 9h no dia 29/12", [["10:30", "confirmed"]]), { end_time: "10:30" }, "próxima cliente");
   same(await ask("bloqueia o horário das 9h no dia 29/12", [["10:30", "cancelled"]]), { end_time: "11:00" }, "cancelado não conta");
+  same(await ask("bloqueia o horário das 12h no dia 29/12", busy), { start_time: "12:00", end_time: "12:30" }, "dinâmico com folga");
+  for (const [hour, end] of [["6 da manhã", "07:00"], ["7", "09:00"], ["15", "17:00"], ["11", "13:00"], ["13", "15:00"], ["19", "21:00"]]) same(await ask(`bloqueia o horário das ${hour.includes(" ") ? hour : `${hour}h`} no dia 29/12`, []), { end_time: end }, `âncora ${hour}h`);
   same(await ask("bloqueia das 8h30 às 10h30 no dia 29/12", busy), { start_time: "08:30", end_time: "10:30" }, "intervalo dito vale");
 });
