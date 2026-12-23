@@ -138,6 +138,24 @@ async function blockFree(client: SupabaseClient, date: string, starts: string[],
   return { name: "create_schedule_block", args: { date, ...list[0], reason, ...(list.length > 1 ? { ranges: list } : {}) } };
 }
 
+/** Um horário só bloqueia apenas ele: até 2 horas, parando na próxima cliente ou no próximo horário fixo. */
+async function singleBlockEnd(client: SupabaseClient, date: string, startTime: string): Promise<string> {
+  const start = minutes(startTime);
+  const [booked, grid] = await Promise.all([
+    client.from("appointments").select("appointment_date,start_time,status").eq("appointment_date", date).limit(500),
+    client.rpc("client_booking_base_start_minutes", { p_date: date }),
+  ]);
+  if (booked.error) throw booked.error;
+  if (grid.error) throw grid.error;
+  const next = [
+    ...((booked.data ?? []) as Array<{ appointment_date: string; start_time: string; status: string }>)
+      .filter((row) => row.appointment_date === date && !["cancelled", "canceled", "cancelado", "no-show", "no_show"].includes(row.status))
+      .map((row) => minutes(row.start_time)),
+    ...((grid.data ?? []) as unknown[]).map(Number),
+  ].filter((value) => value > start);
+  return clockOf(Math.min(start + 120, 1439, ...next));
+}
+
 export async function planWrite(
   messages: Array<{ role: string; content: string }>,
   { client, now = new Date(), freeStarts }: { client: SupabaseClient; now?: Date; freeStarts?: (date: string) => Promise<string[]> },
@@ -206,11 +224,7 @@ export async function planWrite(
     if (!wholeDay && !times.start && freeStarts && FREE_SLOTS.test(text)) {
       return await blockFree(client, dated.date, await freeStarts(dated.date), (reason || "Bloqueio pela Mirian IA").slice(0, 240));
     }
-    // Um horário só ("o das 11") bloqueia o atendimento inteiro, que no salão dura 2 horas.
-    if (times.start && !times.end) {
-      const hour = Number(times.start.slice(0, 2)) + 2;
-      times.end = hour > 23 ? "23:59" : `${String(hour).padStart(2, "0")}${times.start.slice(2)}`;
-    }
+    if (!wholeDay && times.start && !times.end) times.end = await singleBlockEnd(client, dated.date, times.start);
     if (!wholeDay && !(times.start && times.end)) return { clarification: "De que horas até que horas? Ou diga \"o dia todo\"." };
     return {
       name: "create_schedule_block",
