@@ -1,0 +1,322 @@
+/* Agendamentos do Admin: cartões claros com contorno dourado e controles
+   destacados apenas quando o estado selecionado pede ação visual. */
+.admin-page .admin-message-center,
+.admin-page .admin-message-center__count,
+.admin-page .admin-top-agenda,
+.admin-page .admin-agenda-date-picker__panel,
+.admin-page .admin-manual-month-calendar {
+  border-color: var(--color-gold-border) !important;
+}
+
+.admin-page .admin-message-center,
+.admin-page .admin-top-agenda,
+.admin-page .admin-agenda-date-picker__panel,
+.admin-page .admin-manual-month-calendar {
+  background: #fff !important;
+  background-image: none !important;
+}
+
+.admin-page .admin-message-center__count {
+  background: #fff8fa !important;
+  background-image: none !important;
+}
+
+.admin-page .admin-message-item {
+  border: 1px solid var(--color-gold-border) !important;
+}
+
+/* Financeiro: contornos dourados nos painéis, seletor e detalhamento por serviço. */
+.admin-page .admin-finance__header,
+.admin-page .admin-finance__services,
+.admin-page .admin-finance-service-card,
+.admin-page .admin-finance-month-picker__quick > button,
+.admin-page .admin-finance-month-picker__selected,
+.admin-page .admin-finance-service-card__row {
+  border-color: var(--color-gold-border) !important;
+}
+
+.admin-page .admin-finance-month-picker__quick > button {
+  color: #fff !important;
+}
+
+.admin-page .admin-agenda-date-picker__month button,
+.admin-page .admin-agenda-date-picker__panel-navs button,
+.admin-page .admin-manual-month-calendar__header button {
+  background: #fff !important;
+  background-image: none !important;
+  border-color: var(--color-gold-border) !important;
+  color: #b76f86 !important;
+}
+
+.admin-page .admin-section-date-controls--agenda > button:last-child {
+  background: var(--gradient-primary-action) !important;
+  background-image: var(--gradient-primary-action) !important;
+  border-color: var(--color-gold-border) !important;
+  color: #fff !important;
+}
+
+.admin-page .admin-back-to-top {
+  background: var(--gradient-primary-action) !important;
+  background-image: var(--gradient-primary-action) !important;
+  border-color: var(--color-gold-border) !important;
+}
+
+/* Complemento visual da área Agendamentos: disponibilidade, busca e cards
+   permanecem claros, com a mesma moldura dourada da seção. */
+.admin-page .admin-top-agenda .admin-manual-times button,
+.admin-page .admin-top-agenda .admin-appointments__search input,
+.admin-page .admin-top-agenda .admin-booking-card,
+.admin-page .admin-top-agenda .admin-appointment-search-client {
+  border-color: var(--color-gold-border) !important;
+}
+
+.admin-page .admin-top-agenda .admin-manual-times button,
+.admin-page .admin-top-agenda .admin-appointments__search input,
+.admin-page .admin-top-agenda .admin-appointment-search-client {
+  background: #fff !important;
+  background-image: none !important;
+}
+
+.admin-page .admin-top-agenda .admin-manual-times button {
+  background: #fcf0f2 !important;
+}
+
+.admin-page .admin-top-agenda .admin-booking-card {
+  border-left-color: var(--color-gold-border) !important;
+  border-bottom-color: var(--color-gold-border) !important;
+}
+
+.admin-page .admin-top-agenda .admin-manual-times button.is-selected {
+  background: var(--gradient-primary-action) !important;
+  background-image: var(--gradient-primary-action) !important;
+  border-color: var(--color-gold-border) !important;
+  color: #fff !important;
+}
+
+.admin-page .admin-top-agenda .admin-manual-times__empty {
+  border: 1px solid var(--color-gold-border) !important;
+}
+
+.admin-page .admin-top-agenda .admin-agenda-date-picker__panel,
+.admin-page .admin-top-agenda .admin-manual-month-calendar {
+  border-bottom-color: var(--color-gold-border) !important;
+}
+
+.admin-page .admin-top-agenda__header,
+.admin-page .admin-top-agenda .admin-empty--top {
+  border-color: var(--color-gold-border) !important;
+}
+
+.admin-page .admin-top-agenda .admin-empty--top {
+  background: #fff !important;
+  background-image: none !important;
+}
+
+/* Campos internos do card expandido na seção Agendamentos. */
+.admin-page .admin-top-agenda .admin-booking-card__compact-date,
+.admin-page .admin-top-agenda .admin-booking-card__details--expanded > div {
+  border: 1px solid var(--color-gold-border) !important;
+}
+
+/* Modal Editar agendamento: identidade visual isolada do painel ADM. */
+.admin-page .admin-appointment-edit-modal {
+  border-color: var(--color-gold-border) !important;
+}
+
+.admin-page .admin-appointment-edit-modal .admin-modal__header {
+  border-bottom-color: var(--color-gold-border) !important;
+}
+
+.admin-page .admin-appointment-edit-modal .admin-edit-form input,
+.admin-page .admin-appointment-edit-modal .admin-edit-form textarea,
+.admin-page .admin-appointment-edit-modal .admin-edit-form select,
+.admin-page .admin-appointment-edit-modal .admin-edit-date-time__toggle,
+.admin-page .admin-appointment-edit-modal .admin-edit-date-time__picker {
+  border-color: var(--color-gold-border) !important;
+}
+
+.admin-page .admin-appointment-edit-modal .admin-edit-actions button {
+  background: var(--gradient-primary-action) !important;
+  background-image: var(--gradient-primary-action) !important;
+  border-color: var(--color-gold-border) !important;
+  color: #fff !important;
+}
+
+/* Novo agendamento: contornos e estados visuais somente desta seção. */
+.admin-page .admin-new-appointment--new {
+  border-color: var(--color-gold-border) !important;
+}
+
+.admin-page .admin-new-appointment--new .admin-new-appointment__toggle {
+  background: var(--gradient-primary-action) !important;
+  background-image: var(--gradient-primary-action) !important;
+  border: 1px solid var(--color-gold-border) !important;
+  color: #fff !important;
+}
+
+.admin-page .admin-new-appointment--new .admin-manual-booking__section {
+  border-color: var(--color-gold-border) !important;
+}
+
+.admin-page .admin-new-appointment--new .admin-client-picker > input,
+.admin-page .admin-new-appointment--new .service-picker__trigger {
+  border-color: var(--color-gold-border) !important;
+}
+
+.admin-page .admin-new-appointment--new .admin-manual-week-picker,
+.admin-page .admin-new-appointment--new .admin-manual-month-calendar {
+  border: 1px solid var(--color-gold-border) !important;
+  border-radius: 16px;
+  padding: 13px;
+  background: #fff;
+}
+
+.admin-page .admin-new-appointment--new .admin-manual-month-calendar__grid button:not(.is-past) {
+  border: 1px solid var(--color-gold-border) !important;
+}
+
+.admin-page .admin-new-appointment--new .admin-manual-month-calendar__grid button.is-selected {
+  background: var(--gradient-primary-action) !important;
+  background-image: var(--gradient-primary-action) !important;
+  border-color: var(--color-gold-border) !important;
+  color: #fff !important;
+}
+
+.admin-page .admin-new-appointment--new .admin-manual-booking__section:nth-of-type(4),
+.admin-page .admin-new-appointment--new .admin-manual-times,
+.admin-page .admin-new-appointment--new .admin-manual-times__empty,
+.admin-page .admin-new-appointment--new .admin-manual-booking__summary > div {
+  border: 1px solid var(--color-gold-border) !important;
+}
+
+.admin-page .admin-new-appointment--new .admin-manual-times,
+.admin-page .admin-new-appointment--new .admin-manual-times__empty,
+.admin-page .admin-new-appointment--new .admin-manual-booking__summary > div {
+  background: #fff !important;
+  background-image: none !important;
+}
+
+.admin-page .admin-new-appointment--new .admin-manual-times {
+  padding: 8px;
+  border-radius: 13px;
+}
+
+.admin-page .admin-new-appointment--new .admin-manual-times button {
+  border: 1px solid var(--color-gold-border) !important;
+  background: #fcf0f2 !important;
+  background-image: none !important;
+}
+
+.admin-page .admin-new-appointment--new .admin-manual-times button.is-selected {
+  background: var(--gradient-primary-action) !important;
+  background-image: var(--gradient-primary-action) !important;
+  border-color: var(--color-gold-border) !important;
+  color: #fff !important;
+}
+
+.admin-page .admin-new-appointment--new .admin-manual-form__save {
+  background: var(--gradient-primary-action) !important;
+  background-image: var(--gradient-primary-action) !important;
+  border: 1px solid var(--color-gold-border) !important;
+  color: #fff !important;
+}
+
+.admin-page .admin-new-appointment--new .admin-manual-form__cancel {
+  background: #fff !important;
+  background-image: none !important;
+  border: 1px solid var(--color-gold-border) !important;
+  color: var(--color-primary-dark) !important;
+}
+
+.admin-page .admin-new-appointment--new .admin-client-picker__results {
+  border-color: var(--color-gold-border) !important;
+}
+
+.admin-page .admin-new-appointment--new .admin-client-picker__results button {
+  border: 1px solid var(--color-gold-border) !important;
+  background: #fcf0f2 !important;
+  background-image: none !important;
+  color: #4d363e !important;
+}
+
+.admin-page .admin-new-appointment--new .admin-client-picker__results button:hover,
+.admin-page .admin-new-appointment--new .admin-client-picker__results button:focus-visible {
+  background: #f8e3e9 !important;
+  background-image: none !important;
+  color: #4d363e !important;
+}
+
+.admin-page .admin-new-appointment--new .admin-selected-client {
+  border-color: var(--color-gold-border) !important;
+}
+
+.admin-page .admin-new-appointment--new .admin-selected-client button {
+  background: var(--gradient-primary-action) !important;
+  background-image: var(--gradient-primary-action) !important;
+  border-color: var(--color-gold-border) !important;
+  color: #fff !important;
+}
+
+/* Identidade visual exclusiva da Lista de espera do painel ADM. */
+.admin-page .admin-new-appointment:has(.admin-waiting-list) {
+  background: #fff !important;
+  background-image: none !important;
+  border-color: var(--color-gold-border) !important;
+}
+
+.admin-page .admin-waiting-list input,
+.admin-page .admin-waiting-list .service-picker__trigger,
+.admin-page .admin-waiting-list .admin-manual-month-calendar,
+.admin-page .admin-waiting-list .admin-manual-month-calendar__grid button {
+  border-color: var(--color-gold-border) !important;
+}
+
+.admin-page .admin-waiting-list .admin-client-picker__results {
+  border-color: var(--color-gold-border) !important;
+}
+
+.admin-page .admin-waiting-list .admin-client-picker__results button {
+  background: #fcf0f2 !important;
+  background-image: none !important;
+  border: 1px solid var(--color-gold-border) !important;
+  color: #4d363e !important;
+}
+
+.admin-page .admin-waiting-list .admin-client-picker__results button:hover,
+.admin-page .admin-waiting-list .admin-client-picker__results button:focus-visible {
+  background: #f8e3e9 !important;
+  background-image: none !important;
+  color: #4d363e !important;
+}
+
+/* Acabamento dourado exclusivo da seção Clientes do painel ADM. */
+.admin-page .admin-clients,
+.admin-page .admin-clients__search input,
+.admin-page .admin-client-card,
+.admin-page .admin-client-card__compact-date {
+  border-color: var(--color-gold-border) !important;
+}
+
+.admin-page .admin-clients__count,
+.admin-page .admin-client-card__compact-date {
+  border: 1px solid var(--color-gold-border) !important;
+}
+
+.admin-page .admin-client-card.is-expanded .admin-client-card__metrics > div,
+.admin-page .admin-client-card.is-expanded .admin-client-card__next {
+  border: 1px solid var(--color-gold-border) !important;
+}
+
+.admin-page .admin-client-card.is-expanded .admin-client-card__actions button,
+.admin-page .admin-client-card.is-expanded .admin-client-card__actions button.is-secondary,
+.admin-page .admin-client-card.is-expanded .admin-client-card__actions button.is-nail-record,
+.admin-page .admin-client-card.is-expanded .admin-client-card__actions button.is-danger {
+  background: var(--gradient-primary-action) !important;
+  background-image: var(--gradient-primary-action) !important;
+  border: 1px solid var(--color-gold-border) !important;
+  color: #fff !important;
+}
+
+.admin-page .admin-clients__count {
+  box-sizing: border-box;
+}

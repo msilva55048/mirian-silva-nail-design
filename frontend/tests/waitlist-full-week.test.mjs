@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {test} from "node:test";
+import {appSource} from "./support/appSource.mjs";
 
 const migration = readFileSync(new URL("../supabase/migrations/20260912100000_waitlist_full_week.sql", import.meta.url), "utf8");
-const client = readFileSync(new URL("../src/App.tsx", import.meta.url), "utf8");
+const client = appSource;
 const admin = readFileSync(new URL("../src/features/admin/SharedWaitlist.tsx", import.meta.url), "utf8");
 
 test("semana compartilhada usa domingo a sábado e recalcula registros existentes", () => {

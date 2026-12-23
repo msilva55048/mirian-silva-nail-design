@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {readFileSync} from "node:fs";
 import {buildWhatsAppMessage} from "../src/features/admin/whatsappMessage.ts";
+import {appSource} from "./support/appSource.mjs";
 
 const appointment = {
     client_name: "Moisés da Silva",
@@ -30,6 +31,6 @@ test("URL manual preserva telefone e codifica a mensagem", () => {
 });
 
 test("lembrete de duas horas não é gerado pela lista manual", () => {
-    const source = readFileSync(new URL("../src/App.tsx", import.meta.url), "utf8");
+    const source = appSource;
     assert.doesNotMatch(source, /types\.push\("two-hour-reminder"\)/);
 });

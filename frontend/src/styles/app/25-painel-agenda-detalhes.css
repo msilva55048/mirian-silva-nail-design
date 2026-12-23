@@ -1,0 +1,232 @@
+/* Agenda: detalhes e edição fazem parte do fluxo da página e as confirmações
+   substituem os diálogos nativos do navegador/celular. */
+.admin-page .admin-appointment-edit-backdrop.admin-client-flow-backdrop {
+  position: static !important;
+  inset: auto !important;
+  display: block !important;
+  padding: 0 !important;
+  background: transparent !important;
+  backdrop-filter: none !important;
+}
+
+.admin-page .admin-appointment-edit-modal {
+  width: 100% !important;
+  max-width: none !important;
+  max-height: none !important;
+  margin: 14px 0 !important;
+  overflow: visible !important;
+  border: 1px solid #eadfe0 !important;
+  border-radius: 12px !important;
+  background: #fff !important;
+  box-shadow: none !important;
+}
+
+.admin-page .admin-appointment-edit-modal .admin-modal__header {
+  padding: 0 0 12px !important;
+  border-bottom: 1px solid #eee8e9 !important;
+}
+
+.admin-page .admin-appointment-edit-modal .admin-modal__close {
+  width: 36px !important;
+  min-width: 36px !important;
+  height: 36px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+
+.admin-page .admin-appointment-edit-modal .admin-modal__body {
+  padding: 12px 0 0 !important;
+}
+
+/* The appointment editor is placed below its expanded row; span the full row. */
+.admin-page .admin-agenda-client-row__inline-editor {
+  display: block !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  grid-column: 1 / -1 !important;
+  margin-top: 12px !important;
+}
+
+.admin-page .admin-agenda-client-row__inline-editor .admin-appointment-edit-backdrop {
+  width: 100% !important;
+  min-width: 0 !important;
+}
+
+.admin-page .admin-agenda-client-row__inline-editor .admin-appointment-edit-modal {
+  box-sizing: border-box !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  margin: 0 !important;
+  padding: 14px !important;
+}
+
+@media (max-width: 520px) {
+  .admin-page .admin-agenda-client-row__inline-editor {
+    position: relative !important;
+    left: 50% !important;
+    width: calc(100vw - 32px) !important;
+    max-width: calc(100vw - 32px) !important;
+    transform: translateX(-50%) !important;
+  }
+
+  .admin-page .admin-agenda-client-row__inline-editor .admin-appointment-edit-backdrop,
+  .admin-page .admin-agenda-client-row__inline-editor .admin-appointment-edit-modal {
+    width: 100% !important;
+    max-width: none !important;
+  }
+}
+
+.admin-page .admin-agenda-client-row__inline-editor .admin-modal__body,
+.admin-page .admin-agenda-client-row__inline-editor .admin-edit-form {
+  width: 100% !important;
+  min-width: 0 !important;
+}
+
+.admin-appointment-confirmation {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px solid #eadfe0;
+  border-radius: 10px;
+  background: #fbf7f5;
+}
+
+.admin-appointment-confirmation p {
+  margin: 0;
+  color: #51464a;
+  font-size: .8rem;
+  line-height: 1.45;
+}
+
+.admin-appointment-confirmation > div {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.admin-page .admin-appointment-confirmation button {
+  min-height: 36px;
+  padding: 7px 11px;
+  border: 1px solid #eacdd2 !important;
+  border-radius: 8px !important;
+  background: #fcf0f2 !important;
+  background-image: none !important;
+  color: #66595e !important;
+  font-size: .74rem;
+  font-weight: 700;
+  box-shadow: none !important;
+}
+
+.admin-page .admin-appointment-confirmation button:last-child {
+  border-color: #ceb5bc !important;
+  background: #edd5dc !important;
+  color: #805663 !important;
+}
+
+.admin-page .admin-clients--redesigned .admin-client-card__actions button,
+.admin-page .admin-clients--redesigned .admin-client-card__actions button.is-secondary,
+.admin-page .admin-clients--redesigned .admin-client-card__actions button.is-nail-record,
+.admin-page .admin-clients--redesigned .admin-client-card__actions button.is-danger {
+  border-color: #eacdd2 !important;
+  background: #fcf0f2 !important;
+  color: #514b4d !important;
+}
+
+.admin-clients--redesigned .admin-client-card__action-icon {
+  background: #f3f0ef !important;
+  color: #655c5f !important;
+}
+
+.admin-clients--redesigned .admin-client-card__action-copy strong { color: #514b4d !important; }
+
+/* Regra mais específica que o estilo semântico antigo do painel, inclusive nas
+   ações secondary, nail-record e danger do cartão expandido. */
+.admin-page .admin-clients--redesigned .admin-client-card.is-expanded .admin-client-card__actions button,
+.admin-page .admin-clients--redesigned .admin-client-card.is-expanded .admin-client-card__actions button.is-secondary,
+.admin-page .admin-clients--redesigned .admin-client-card.is-expanded .admin-client-card__actions button.is-nail-record,
+.admin-page .admin-clients--redesigned .admin-client-card.is-expanded .admin-client-card__actions button.is-danger {
+  border: 1px solid #eacdd2 !important;
+  background: #fcf0f2 !important;
+  background-image: none !important;
+  color: #514b4d !important;
+  box-shadow: none !important;
+}
+
+.admin-clients--redesigned .admin-client-card__compact-whatsapp {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 31px;
+  margin-top: 5px;
+  padding: 6px 12px;
+  border: 1px solid #e8e2e1 !important;
+  border-radius: 9px;
+  background: #f8f1f3 !important;
+  background-image: none !important;
+  color: #805663 !important;
+  font-size: .74rem;
+  font-weight: 700;
+  line-height: 1.1;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.admin-clients--redesigned .admin-client-card__compact-whatsapp:hover,
+.admin-clients--redesigned .admin-client-card__compact-whatsapp:focus-visible {
+  border-color: #d9d0d1 !important;
+  background: #f1e9eb !important;
+  background-image: none !important;
+  color: #704d59 !important;
+}
+
+.admin-page .admin-clients--redesigned .admin-client-card.is-expanded .admin-client-card__actions button:hover,
+.admin-page .admin-clients--redesigned .admin-client-card.is-expanded .admin-client-card__actions button:focus-visible {
+  border-color: #cec2c3 !important;
+  background: #f1dee1 !important;
+  background-image: none !important;
+  color: #514b4d !important;
+}
+
+.admin-clients--redesigned .admin-client-card__photo-column .profile-photo > img[role="button"] {
+  cursor: zoom-in !important;
+}
+
+.profile-photo-viewer {
+  position: fixed;
+  inset: 0;
+  z-index: 20000;
+  display: grid;
+  place-items: center;
+  padding: max(18px, env(safe-area-inset-top)) 18px max(18px, env(safe-area-inset-bottom));
+  box-sizing: border-box;
+  background: rgba(25, 22, 23, .94);
+}
+
+.profile-photo-viewer > img {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: auto;
+  border: 0;
+  border-radius: 8px;
+  object-fit: contain;
+  box-shadow: 0 12px 48px rgba(0, 0, 0, .3);
+}
+
+.profile-photo-viewer > button {
+  position: absolute;
+  top: max(14px, env(safe-area-inset-top));
+  right: 16px;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border: 1px solid rgba(255,255,255,.35);
+  border-radius: 9px;
+  background: rgba(255,255,255,.12);
+  color: #fff;
+  font-size: 1.6rem;
+  cursor: pointer;
+}

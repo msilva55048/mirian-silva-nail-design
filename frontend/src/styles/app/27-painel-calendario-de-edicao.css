@@ -1,0 +1,200 @@
+/* O editor dentro da agenda usa a largura da tela, inclusive em celulares. */
+@media (max-width: 760px) {
+  .admin-page .admin-agenda-client-row__inline-editor {
+    position: relative !important;
+    left: 50% !important;
+    width: calc(100vw - 20px) !important;
+    max-width: calc(100vw - 20px) !important;
+    margin-left: 0 !important;
+    transform: translateX(-50%) !important;
+  }
+
+  .admin-page .admin-agenda-client-row__inline-editor .admin-appointment-edit-backdrop,
+  .admin-page .admin-agenda-client-row__inline-editor .admin-appointment-edit-modal {
+    box-sizing: border-box !important;
+    width: 100% !important;
+    max-width: none !important;
+    min-width: 0 !important;
+  }
+}
+
+/* O calendário de edição tem uma única moldura e sempre mantém sete colunas. */
+.admin-page .admin-appointment-edit-modal .admin-edit-date-time,
+.admin-page .admin-appointment-edit-modal .admin-edit-date-time__picker,
+.admin-page .admin-appointment-edit-modal .admin-manual-week-picker,
+.admin-page .admin-appointment-edit-modal .admin-manual-month-calendar {
+  box-sizing: border-box !important;
+  width: 100% !important;
+  min-width: 0 !important;
+}
+
+.admin-page .admin-appointment-edit-modal .admin-manual-month-calendar__weekdays,
+.admin-page .admin-appointment-edit-modal .admin-manual-month-calendar__grid {
+  display: grid !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  grid-template-columns: repeat(7, minmax(0, 1fr)) !important;
+  grid-auto-flow: row !important;
+  gap: 4px !important;
+}
+
+.admin-page .admin-appointment-edit-modal .admin-manual-month-calendar__grid > * {
+  position: static !important;
+  grid-column: auto !important;
+  grid-row: auto !important;
+  transform: none !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  height: 40px !important;
+  min-height: 40px !important;
+  aspect-ratio: auto !important;
+  box-sizing: border-box !important;
+}
+
+@media (max-width: 520px) {
+  .admin-page .admin-client-swap-flow { padding: 12px; }
+  .admin-page .admin-client-swap-flow__actions { justify-content: stretch; }
+  .admin-page .admin-client-swap-flow__actions button { flex: 1; }
+}
+
+.admin-page .admin-client-flow-backdrop > section {
+  position: relative !important;
+  inset: auto !important;
+  width: 100% !important;
+  max-width: none !important;
+  max-height: none !important;
+  margin: 14px 0 !important;
+  padding: 16px !important;
+  overflow: visible !important;
+  border: 1px solid #eadfe0 !important;
+  border-radius: 12px !important;
+  background: #fff !important;
+  box-shadow: none !important;
+  box-sizing: border-box !important;
+}
+
+.admin-page .admin-client-flow-backdrop .admin-modal__header {
+  align-items: flex-start;
+  border-bottom: 1px solid #eee8e9 !important;
+}
+
+.admin-page .admin-client-flow-backdrop h2,
+.admin-page .admin-client-flow-backdrop h3 {
+  color: #342b2f !important;
+}
+
+.admin-page .admin-client-flow-backdrop p,
+.admin-page .admin-client-flow-backdrop label,
+.admin-page .admin-client-flow-backdrop .admin-modal__header p {
+  color: #71666a !important;
+}
+
+.admin-page .admin-client-flow-backdrop input:not([type="checkbox"]),
+.admin-page .admin-client-flow-backdrop textarea,
+.admin-page .admin-client-flow-backdrop select {
+  min-height: 40px !important;
+  padding: 9px 11px !important;
+  border: 1px solid #e8e2e1 !important;
+  border-radius: 8px !important;
+  background: #fff !important;
+  color: #514b4d !important;
+  box-shadow: none !important;
+}
+
+.admin-page .admin-client-flow-backdrop button,
+.admin-page .admin-client-flow-backdrop button.is-secondary,
+.admin-page .admin-client-flow-backdrop button.is-danger,
+.admin-page .admin-client-flow-backdrop button.is-nail-record,
+.admin-page .admin-client-flow-backdrop .admin-primary-button,
+.admin-page .admin-client-flow-backdrop .admin-nail-record__new-button,
+.admin-page .admin-client-flow-backdrop .admin-nail-form__file-button {
+  min-height: 38px !important;
+  padding: 8px 12px !important;
+  border: 1px solid #e8e2e1 !important;
+  border-radius: 8px !important;
+  background: #fbf7f5 !important;
+  background-image: none !important;
+  color: #66595e !important;
+  box-shadow: none !important;
+}
+
+.admin-page .admin-client-flow-backdrop button, .admin-page .admin-client-flow-backdrop button.is-secondary, .admin-page .admin-client-flow-backdrop button.is-danger, .admin-page .admin-client-flow-backdrop button.is-nail-record, .admin-page .admin-client-flow-backdrop .admin-primary-button, .admin-page .admin-client-flow-backdrop .admin-nail-record__new-button {
+  border: 1px solid #eacdd2 !important;
+  background: #f3e1e4 !important;
+}
+
+.admin-page .admin-client-flow-backdrop .admin-modal__close {
+  position: static !important;
+  display: grid;
+  width: 36px !important;
+  min-width: 36px !important;
+  height: 36px !important;
+  margin: 0 0 10px auto !important;
+  padding: 0 !important;
+  border: 1px solid #eacdd2 !important;
+  border-radius: 8px !important;
+  background: #f3e1e4 !important;
+  color: #66595e !important;
+  font-size: 1rem !important;
+}
+
+.admin-page .admin-client-flow-backdrop .admin-anamnesis-card,
+.admin-page .admin-client-flow-backdrop .admin-nail-form,
+.admin-page .admin-client-flow-backdrop .admin-nail-record,
+.admin-page .admin-client-flow-backdrop .admin-nail-records__empty,
+.admin-page .admin-client-flow-backdrop .admin-client-history__list article,
+.admin-page .admin-client-flow-backdrop .admin-swap-confirm-card,
+.admin-page .admin-client-flow-backdrop .admin-swap-card {
+  border: 1px solid #eadfe0 !important;
+  border-radius: 10px !important;
+  background: #fff !important;
+  box-shadow: none !important;
+}
+
+.admin-page .admin-client-flow-backdrop .admin-swap-card {
+  border: 1px solid #eacdd0 !important;
+}
+
+.admin-page .admin-client-flow-backdrop .admin-client-history__section,
+.admin-page .admin-client-flow-backdrop .admin-client-history__section + .admin-client-history__section {
+  border-color: #eee8e9 !important;
+}
+
+.admin-page .admin-client-flow-backdrop .admin-nail-form__camera-actions,
+.admin-page .admin-client-flow-backdrop .admin-nail-form__actions,
+.admin-page .admin-client-flow-backdrop .admin-modal__actions,
+.admin-page .admin-client-flow-backdrop .admin-password-reset__actions {
+  gap: 8px !important;
+}
+
+.admin-page .admin-client-flow-backdrop .admin-password-reset__authorization {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 10px;
+  border-radius: 9px;
+  background: #fbf7f5;
+}
+
+.admin-page .admin-client-flow-backdrop .admin-password-reset__authorization input {
+  min-height: auto !important;
+  accent-color: #805663;
+}
+
+.admin-client-remove-confirm {
+  grid-column: 1 / -1;
+  margin-top: 6px;
+  padding: 12px;
+  border: 1px solid #eadfe0;
+  border-radius: 10px;
+  background: #fbf7f5;
+}
+
+.admin-client-remove-confirm p { margin: 0 0 10px; color: #514b4d; font-size: .8rem; }
+.admin-client-remove-confirm > div { display: flex; justify-content: flex-end; gap: 8px; }
+.admin-page .admin-client-remove-confirm button { min-height: 36px; padding: 7px 11px; border: 1px solid #eacdd2 !important; border-radius: 8px; background: #fcf0f2 !important; color: #66595e !important; }
+
+@media (max-width: 520px) {
+  .admin-page .admin-client-flow-backdrop > section { padding: 12px !important; }
+  .admin-page .admin-client-flow-backdrop .admin-client-card__metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}

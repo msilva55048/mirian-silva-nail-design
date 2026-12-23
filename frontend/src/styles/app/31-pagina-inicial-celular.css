@@ -1,0 +1,83 @@
+/* Login no topo: menor, menos arredondado e abaixo da câmera frontal. */
+.home .navbar__button {
+  min-height: 34px;
+  padding: 0 12px;
+  border-radius: 8px;
+  font-size: 12px;
+}
+
+.home .navbar__access {
+  gap: 8px;
+}
+
+@media (max-width: 640px) {
+  .home .navbar {
+    padding-top: calc(env(safe-area-inset-top, 0px) + 40px);
+  }
+}
+
+/* "Desenvolvido por" um pouco mais para cima no celular. */
+@media (max-width: 640px) {
+  .home .hero__credit {
+    margin-bottom: 24px;
+  }
+}
+
+/* Botões mais finos, à direita e junto à linha, sem passar dela. */
+.home .navbar__button {
+  min-height: 30px;
+  padding: 0 10px;
+}
+
+@media (max-width: 640px) {
+  .home .navbar__access {
+    align-self: flex-end;
+    margin-bottom: 4px;
+    margin-right: -10px;
+  }
+}
+
+/* Topo mais alto, monograma grande e meio da tela um pouco para cima. */
+.home .brand__symbol,
+.home .brand__symbol img {
+  width: 74px;
+  height: 74px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+@media (max-width: 640px) {
+  .home .navbar {
+    min-height: 0;
+    padding: calc(env(safe-area-inset-top, 0px) + 4px) 0 4px;
+  }
+
+  .home .navbar__access {
+    align-self: center;
+    margin-bottom: 0;
+  }
+
+  .home .hero__content {
+    position: relative;
+    top: -28px;
+  }
+
+  .home .hero__credit {
+    position: relative;
+    top: 28px;
+  }
+}
+
+/* Logo completa na bolinha, um pouco mais alta; a linha sobe junto. */
+.home .brand__symbol,
+.home .brand__symbol img {
+  width: 76px;
+  height: 76px;
+}
+
+@media (max-width: 640px) {
+  .home .navbar {
+    padding: env(safe-area-inset-top, 0px) 0 1px;
+    margin-top: -3px;
+  }
+}

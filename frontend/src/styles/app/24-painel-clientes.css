@@ -1,0 +1,376 @@
+/* Lista de clientes: resumo compacto, busca e linhas em formato de tabela. */
+.admin-page .admin-clients--redesigned {
+  display: grid !important;
+  gap: 16px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+}
+
+.admin-clients--redesigned .admin-clients__toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.admin-client-create-form {
+  display: grid;
+  gap: 11px;
+  padding: 14px;
+  border: 1px solid #eadfe0;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.admin-client-create-form__heading h3 { margin: 0; color: #342b2f; font-size: 1rem; }
+.admin-client-create-form__heading p { margin: 4px 0 0; color: #887b7f; font-size: .76rem; line-height: 1.4; }
+.admin-client-create-form > label { display: grid; gap: 5px; color: #51464a; font-size: .76rem; font-weight: 700; }
+.admin-client-create-form > label > span { display: inline; color: #887b7f; font-weight: 400; }
+.admin-page .admin-client-create-form > label > input { width: 100%; min-height: 40px; box-sizing: border-box; padding: 8px 10px; border: 1px solid #eadfe0 !important; border-radius: 8px !important; background: #fff !important; color: #51464a !important; font: inherit; font-size: .82rem; box-shadow: none !important; }
+.admin-page .admin-client-create-form > label > input:focus { outline: 2px solid #d8c4ca; outline-offset: 1px; }
+.admin-client-create-form__error { margin: 0; padding: 9px 10px; border: 1px solid #eadfe0; border-radius: 8px; background: #fbf7f5; color: #79525e; font-size: .76rem; }
+.admin-client-create-form__actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 2px; }
+.admin-page .admin-client-create-form__actions button { min-height: 38px; padding: 8px 12px; border: 1px solid #eacdd2 !important; border-radius: 8px !important; background: #f3e1e4 !important; background-image: none !important; color: #66595e !important; font-size: .78rem; font-weight: 700; box-shadow: none !important; }
+.admin-page .admin-client-create-form__actions button[type="submit"] { border-color: #ceb5bc !important; background: #edd5dc !important; color: #805663 !important; }
+.admin-page .admin-client-create-form__actions button:disabled { opacity: .6; cursor: wait; }
+.admin-clients--redesigned .admin-clients__create-success { margin: 0; padding: 10px 12px; border: 1px solid #dfe9e2; border-radius: 9px; background: #f5faf6; color: #526a5b; font-size: .78rem; line-height: 1.4; }
+
+.admin-clients--redesigned .admin-clients__header { margin: 0; }
+.admin-clients--redesigned .admin-clients__header h2 { margin: 0; color: #342b2f; font-size: 1.25rem; }
+.admin-clients--redesigned .admin-clients__eyebrow { display: none; }
+
+.admin-page .admin-clients--redesigned .admin-clients__new-button {
+  min-height: 40px;
+  padding: 9px 14px;
+  border: 1px solid #ceb5bc !important;
+  border-radius: 9px !important;
+  background: #b86c79 !important;
+  color: #fff !important;
+  font-size: .82rem;
+  font-weight: 700;
+  box-shadow: none !important;
+}
+
+.admin-clients--redesigned .admin-clients__metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+}
+
+.admin-page .admin-clients--redesigned .admin-clients__metric {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  min-width: 0;
+  min-height: 112px;
+  padding: 12px;
+  border: 1px solid #eacdd0 !important;
+  border-radius: 11px !important;
+  background: #fcf0f2 !important;
+  color: #51464a !important;
+  text-align: left;
+  box-shadow: none !important;
+}
+
+.admin-page .admin-clients--redesigned .admin-clients__metric.is-active {
+  border-color: #ceb5bc !important;
+  background: #f3e1e4 !important;
+}
+
+.admin-clients--redesigned .admin-clients__metric span { color: #887b7f; font-size: .72rem; line-height: 1.25; }
+.admin-clients--redesigned .admin-clients__metric strong { color: #342b2f; font-family: var(--font-display, Georgia, serif); font-size: 1.55rem; line-height: 1; }
+.admin-clients--redesigned .admin-clients__metric small { color: #887b7f; font-size: .68rem; line-height: 1.3; }
+
+.admin-clients--redesigned .admin-clients__list-panel {
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid #eadfe0;
+  border-radius: 13px;
+  background: #fff;
+}
+
+.admin-clients--redesigned .admin-clients__list-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 15px;
+  color: #887b7f;
+  font-size: .78rem;
+}
+
+.admin-clients--redesigned .admin-clients__search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: min(100%, 270px);
+  min-height: 40px;
+  padding: 0 11px;
+  border: 1px solid #eadfe0 !important;
+  border-radius: 9px;
+  background: #fff;
+  color: #887b7f;
+}
+
+.admin-clients--redesigned .admin-clients__search input {
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0 !important;
+  outline: 0;
+  background: transparent;
+  color: #51464a;
+  font: inherit;
+  box-shadow: none !important;
+}
+
+.admin-clients--redesigned .admin-clients__table-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(120px, .7fr);
+  gap: 12px;
+  padding: 0 12px 9px;
+  border-bottom: 1px solid #eee8e9;
+  color: #887b7f;
+  font-size: .68rem;
+  font-weight: 750;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+
+.admin-clients--redesigned .admin-clients__grid { display: grid; gap: 0; }
+.admin-clients--redesigned .admin-client-card--collapsible { border: 0 !important; border-bottom: 1px solid #eee8e9 !important; border-radius: 0 !important; background: transparent !important; box-shadow: none !important; }
+.admin-clients--redesigned .admin-client-card--collapsible:last-child { border-bottom: 0 !important; }
+.admin-clients--redesigned .admin-client-card--collapsible:not(.is-expanded) { padding: 0 !important; }
+.admin-clients--redesigned .admin-client-card__compact-summary { display: grid; grid-template-columns: 46px minmax(0, 1.4fr) minmax(120px, .7fr); align-items: center; gap: 12px; min-height: 68px; padding: 8px 12px; }
+.admin-clients--redesigned .admin-client-card__compact-summary > .profile-photo { width: 42px !important; height: 42px !important; }
+.admin-clients--redesigned .admin-client-card__compact-main { min-width: 0; }
+.admin-clients--redesigned .admin-client-card__compact-main h3 { overflow: hidden; margin: 0; color: #342b2f; font-size: .84rem; text-overflow: ellipsis; white-space: nowrap; }
+.admin-clients--redesigned .admin-client-card__compact-phone { overflow: hidden; color: #51464a; font-size: .82rem; text-overflow: ellipsis; white-space: nowrap; }
+.admin-clients--redesigned .admin-client-card--collapsible.is-expanded { margin: 8px 0; padding: 12px !important; border: 1px solid #eadfe0 !important; border-radius: 11px !important; background: #fff !important; }
+.admin-clients--redesigned .admin-client-card.is-expanded .admin-client-card__metrics > div,
+.admin-clients--redesigned .admin-client-card.is-expanded .admin-client-card__next { border-color: #eadfe0 !important; }
+
+.admin-clients--redesigned .admin-client-card__top {
+  align-items: center !important;
+  gap: 14px !important;
+  margin-bottom: 14px !important;
+}
+
+.admin-clients--redesigned .admin-client-card__top > .profile-photo {
+  width: 68px !important;
+  min-width: 68px !important;
+  height: 68px !important;
+  flex-basis: 68px !important;
+}
+
+.admin-clients--redesigned .admin-client-card__top > div:last-child h3 {
+  margin: 0 0 4px !important;
+  color: #342b2f !important;
+  font-size: 1.08rem !important;
+}
+
+.admin-clients--redesigned .admin-client-card__top > div:last-child a,
+.admin-clients--redesigned .admin-client-card__top > div:last-child span {
+  display: block;
+  margin-top: 2px;
+  color: #887b7f !important;
+  font-size: .8rem !important;
+}
+
+.admin-clients--redesigned .admin-client-card__metrics {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 8px !important;
+  margin: 14px 0 !important;
+}
+
+.admin-clients--redesigned .admin-client-card__metrics > div {
+  min-width: 0;
+  padding: 10px !important;
+  border: 1px solid #eadfe0 !important;
+  border-radius: 10px !important;
+  background: #fbf7f5 !important;
+}
+
+.admin-clients--redesigned .admin-client-card__metrics span {
+  font-size: .64rem !important;
+  line-height: 1.25 !important;
+}
+
+.admin-clients--redesigned .admin-client-card__metrics strong {
+  margin-top: 5px !important;
+  font-size: 1.25rem !important;
+}
+
+.admin-clients--redesigned .admin-client-card__next {
+  display: grid;
+  gap: 4px;
+  margin: 12px 0 !important;
+  padding: 11px 13px !important;
+  border: 1px solid #eadfe0 !important;
+  border-radius: 10px !important;
+  background: #fbf5f6 !important;
+}
+
+.admin-clients--redesigned .admin-client-card__next span {
+  color: #887b7f !important;
+  font-size: .68rem !important;
+  font-weight: 700;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+
+.admin-clients--redesigned .admin-client-card__next strong { color: #51464a !important; font-size: .86rem !important; }
+
+.admin-clients--redesigned .admin-client-card__actions {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 8px !important;
+  margin-top: 14px !important;
+}
+
+.admin-page .admin-clients--redesigned .admin-client-card__actions button,
+.admin-page .admin-clients--redesigned .admin-client-card__actions button.is-secondary,
+.admin-page .admin-clients--redesigned .admin-client-card__actions button.is-nail-record,
+.admin-page .admin-clients--redesigned .admin-client-card__actions button.is-danger {
+  display: flex !important;
+  align-items: center !important;
+  gap: 10px !important;
+  min-width: 0;
+  min-height: 62px !important;
+  padding: 9px !important;
+  border: 1px solid #eacdd0 !important;
+  border-radius: 10px !important;
+  background: #fcf0f2 !important;
+  color: #51464a !important;
+  text-align: left !important;
+  box-shadow: none !important;
+}
+
+.admin-clients--redesigned .admin-client-card__action-icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  min-width: 34px;
+  border-radius: 9px;
+  background: #f4eaed;
+  color: #805663;
+  font-size: 1rem;
+}
+
+.admin-clients--redesigned .admin-client-card__action-copy { display: grid; min-width: 0; gap: 3px; }
+.admin-clients--redesigned .admin-client-card__action-copy strong { color: #342b2f; font-size: .76rem; line-height: 1.2; }
+.admin-clients--redesigned .admin-client-card__action-copy small { color: #887b7f; font-size: .65rem; line-height: 1.25; }
+
+/* Detalhe do cliente: reduzir altura e manter controles da foto em coluna própria. */
+.admin-clients--redesigned .admin-client-card--collapsible.is-expanded {
+  padding: 10px !important;
+}
+
+.admin-clients--redesigned .admin-client-card__top {
+  align-items: flex-start !important;
+  gap: 12px !important;
+  margin-bottom: 10px !important;
+}
+
+.admin-clients--redesigned .admin-client-card__photo-column {
+  display: flex;
+  flex: 0 0 56px;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.admin-clients--redesigned .admin-client-card__photo-column .profile-photo {
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  overflow: visible;
+}
+
+.admin-clients--redesigned .admin-client-card__photo-column .profile-photo > img,
+.admin-clients--redesigned .admin-client-card__photo-column .profile-photo > span {
+  border: 1px solid #eadfe0 !important;
+  background: #f4eaed !important;
+}
+
+.admin-clients--redesigned .admin-client-card__photo-column .profile-photo__controls {
+  justify-content: center;
+  gap: 4px;
+}
+
+.admin-page .admin-clients--redesigned .admin-client-card__photo-column .profile-photo__controls label,
+.admin-page .admin-clients--redesigned .admin-client-card__photo-column .profile-photo__controls button {
+  min-height: 28px;
+  padding: 4px 7px;
+  border: 1px solid #eadfe0 !important;
+  border-radius: 7px !important;
+  background: #fff !important;
+  color: #66595e !important;
+  font-size: .62rem !important;
+  line-height: 1.1;
+}
+
+.admin-page .admin-clients--redesigned .admin-client-card__photo-column .profile-photo__controls button {
+  border: 1px solid #eacdd0 !important;
+  background: #fcf0f2 !important;
+}
+
+.admin-clients--redesigned .admin-client-card__metrics {
+  gap: 6px !important;
+  margin: 10px 0 !important;
+}
+
+.admin-clients--redesigned .admin-client-card__metrics > div {
+  padding: 7px 8px !important;
+  border-radius: 8px !important;
+}
+
+.admin-clients--redesigned .admin-client-card__metrics span { font-size: .57rem !important; }
+.admin-clients--redesigned .admin-client-card__metrics strong { margin-top: 3px !important; font-size: 1.05rem !important; }
+
+.admin-clients--redesigned .admin-client-card__next {
+  gap: 3px;
+  margin: 9px 0 !important;
+  padding: 9px 11px !important;
+  border-radius: 8px !important;
+}
+
+.admin-clients--redesigned .admin-client-card__next strong { font-size: .8rem !important; }
+.admin-clients--redesigned .admin-client-card__next small { color: #66595e; font-size: .74rem; }
+
+.admin-clients--redesigned .admin-client-card__actions {
+  gap: 6px !important;
+  margin-top: 10px !important;
+}
+
+.admin-page .admin-clients--redesigned .admin-client-card__actions button,
+.admin-page .admin-clients--redesigned .admin-client-card__actions button.is-secondary,
+.admin-page .admin-clients--redesigned .admin-client-card__actions button.is-nail-record,
+.admin-page .admin-clients--redesigned .admin-client-card__actions button.is-danger {
+  min-height: 42px !important;
+  padding: 6px 8px !important;
+  gap: 7px !important;
+  border-radius: 8px !important;
+  background: #f3e1e4 !important;
+  color: #51464a !important;
+  font-size: .72rem !important;
+}
+
+.admin-clients--redesigned .admin-client-card__action-icon {
+  width: 27px;
+  height: 27px;
+  min-width: 27px;
+  border-radius: 7px;
+  background: #f4eaed;
+  color: #805663;
+  font-size: .88rem;
+}
+
+.admin-clients--redesigned .admin-client-card__action-copy strong {
+  font-size: .7rem;
+  line-height: 1.15;
+}
+
+.admin-clients--redesigned .admin-client-card__action-copy small { display: none; }

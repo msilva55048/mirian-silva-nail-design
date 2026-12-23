@@ -1,0 +1,139 @@
+/* Barras fixas do painel da cliente; o painel Admin permanece inalterado. */
+.client-logged-page {
+  padding-bottom: 96px !important;
+}
+
+.client-logged-page .client-logged-header {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  border-color: var(--color-gold-border) !important;
+  background: #fff !important;
+  background-image: none !important;
+}
+
+.client-logged-page .client-logged-header__brand strong,
+.client-logged-page .client-logged-header__brand span {
+  color: #4d363e !important;
+}
+
+.client-logged-page .client-push-bell {
+  border-color: var(--color-gold-border) !important;
+  background: #fcf0f2 !important;
+  color: var(--color-primary-action) !important;
+}
+
+.client-logged-page .client-fixed-bottom-bar {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 49;
+  height: 48px;
+  border-top: 1px solid var(--color-gold-border);
+  background: var(--gradient-primary-action);
+  background-image: var(--gradient-primary-action);
+  box-shadow: 0 -8px 24px rgba(83, 48, 58, .12);
+  pointer-events: none;
+}
+
+@media (max-width: 560px) {
+  .client-logged-page {
+    padding-bottom: calc(80px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+
+  .client-logged-page .client-fixed-bottom-bar {
+    height: calc(44px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+:where(.home, .client-logged-page, .admin-page) .service-picker__trigger,
+:where(.home, .client-logged-page, .admin-page) .client-week-picker__nav,
+:where(.home, .client-logged-page, .admin-page) .client-week-picker__calendar-button,
+:where(.home, .client-logged-page, .admin-page) .client-modal__close,
+:where(.home, .client-logged-page, .admin-page) .booking-modal__close {
+  background: #fff !important;
+  background-image: none !important;
+  border: 1px solid var(--color-gold-border) !important;
+  color: var(--color-primary-action) !important;
+}
+
+:where(.home, .client-logged-page, .admin-page) .service-picker__menu,
+:where(.home, .client-logged-page, .admin-page) .service-picker__menu button {
+  border-color: var(--color-gold-border) !important;
+}
+
+:where(.home, .client-logged-page, .admin-page) .service-picker__menu button:hover,
+:where(.home, .client-logged-page, .admin-page) .service-picker__menu button:focus-visible,
+:where(.home, .client-logged-page, .admin-page) .service-picker__menu button.is-selected {
+  background: var(--gradient-primary-action) !important;
+  background-image: var(--gradient-primary-action) !important;
+  border-color: var(--color-gold-border) !important;
+  color: #fff !important;
+}
+
+:where(.home, .client-logged-page, .admin-page) .client-month-calendar__day:not(:disabled),
+:where(.home, .client-logged-page, .admin-page) .admin-manual-month-calendar__grid button:not(:disabled),
+:where(.home, .client-logged-page, .admin-page) .admin-manual-times button:not(:disabled),
+:where(.home, .client-logged-page, .admin-page) .admin-block-time:not(:disabled) {
+  background: #fff !important;
+  background-image: none !important;
+  border: 1px solid var(--color-gold-border) !important;
+  color: var(--text-primary) !important;
+}
+
+:where(.home, .client-logged-page, .admin-page) .client-month-calendar__day.is-selected,
+:where(.home, .client-logged-page, .admin-page) .admin-manual-month-calendar__grid button.is-selected,
+:where(.home, .client-logged-page, .admin-page) .admin-manual-times button.is-selected,
+:where(.home, .client-logged-page, .admin-page) .admin-block-time.is-selected {
+  background: var(--gradient-primary-action) !important;
+  background-image: var(--gradient-primary-action) !important;
+  border-color: var(--color-gold-border) !important;
+  color: #fff !important;
+}
+
+:where(.home, .client-logged-page, .admin-page) button:focus-visible,
+:where(.home, .client-logged-page, .admin-page) input:focus,
+:where(.home, .client-logged-page, .admin-page) select:focus,
+:where(.home, .client-logged-page, .admin-page) textarea:focus {
+  outline: 2px solid color-mix(in srgb, var(--color-gold-border) 55%, var(--color-primary-action));
+  outline-offset: 2px;
+}
+
+/* Fluxo de reagendamento da cliente: contornos dourados sem alterar a lógica ou o Admin. */
+.client-logged-page .booking-modal__content {
+  border-color: var(--color-gold-border) !important;
+}
+
+.client-logged-page .client-edit-current,
+.client-logged-page .client-month-calendar,
+.client-logged-page .booking-time,
+.client-logged-page .client-edit-cancel {
+  border-color: var(--color-gold-border) !important;
+}
+
+.client-logged-page .booking-time:not(.booking-time--selected) {
+  background: #fff !important;
+  background-image: none !important;
+}
+
+.client-logged-page .booking-time--selected,
+.client-logged-page .booking-modal__button.primary-action {
+  background: var(--gradient-primary-action) !important;
+  background-image: var(--gradient-primary-action) !important;
+  border-color: var(--color-gold-border) !important;
+}
+
+.client-logged-page .client-edit-cancel {
+  background: #fcf0f2 !important;
+  color: #a23f4d;
+}
+
+.client-logged-page .booking-times__empty {
+  border: 1px solid var(--color-gold-border) !important;
+  background: #fff !important;
+}
+
+.client-logged-page .booking-modal__content {
+  border-color: var(--color-gold-border) !important;
+}

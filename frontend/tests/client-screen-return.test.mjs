@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {test} from "node:test";
+import {appSource, appStyles} from "./support/appSource.mjs";
 
-const app = readFileSync(new URL("../src/App.tsx", import.meta.url), "utf8");
-const css = readFileSync(new URL("../src/App.css", import.meta.url), "utf8");
+const app = appSource;
+const css = appStyles;
 
 test("fechar a troca de horário volta para Meus agendamentos", () => {
     assert.match(app, /function closeBooking\(\) \{\s*if \(editingClientAppointment\) \{\s*setClientAccountSection\("appointments"\);\s*setShowClientAccount\(true\);/);

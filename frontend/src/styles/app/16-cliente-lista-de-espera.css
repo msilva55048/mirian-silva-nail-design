@@ -1,0 +1,72 @@
+/* Lista de espera da cliente: mesma paleta blush neutra, contornos e escala compacta. */
+.client-modal.client-modal--account.client-modal--waitlist,
+.client-modal.client-modal--account.client-modal--waitlist * {
+  --color-primary-action: #fbf1f1;
+  --gradient-primary-action: #fbf1f1;
+  --color-gold-border: #eadfe0;
+}
+.client-modal.client-modal--account.client-modal--waitlist .client-modal__eyebrow,
+.client-modal.client-modal--account.client-modal--waitlist h2,
+.client-modal.client-modal--account.client-modal--waitlist .client-account__section-title { color: #805d66 !important; }
+.client-modal.client-modal--account.client-modal--waitlist .client-account__section,
+.client-modal.client-modal--account.client-modal--waitlist .client-waitlist-request,
+.client-modal.client-modal--account.client-modal--waitlist .client-month-calendar,
+.client-modal.client-modal--account.client-modal--waitlist .client-month-calendar__day,
+.client-modal.client-modal--account.client-modal--waitlist .client-waitlist-field select,
+.client-modal.client-modal--account.client-modal--waitlist .service-card,
+.client-modal.client-modal--account.client-modal--waitlist .service-card__button,
+.client-modal.client-modal--account.client-modal--waitlist .client-waitlist-submit-button {
+  border-color: #eadfe0 !important;
+  box-shadow: none !important;
+}
+.client-modal.client-modal--account.client-modal--waitlist .service-card__button, .client-modal.client-modal--account.client-modal--waitlist .client-waitlist-submit-button {
+  border-color: #eacdd0 !important;
+}
+.client-modal.client-modal--account.client-modal--waitlist .client-waitlist-request,
+.client-modal.client-modal--account.client-modal--waitlist .client-waitlist-field select,
+.client-modal.client-modal--account.client-modal--waitlist .service-card,
+.client-modal.client-modal--account.client-modal--waitlist .service-card__button,
+.client-modal.client-modal--account.client-modal--waitlist .client-waitlist-submit-button {
+  border-radius: 10px !important;
+  background: #fff !important;
+  color: #6d5b60 !important;
+}
+.client-modal.client-modal--account.client-modal--waitlist .service-card__button, .client-modal.client-modal--account.client-modal--waitlist .client-waitlist-submit-button {
+  background: #fcf0f2 !important;
+}
+.client-modal.client-modal--account.client-modal--waitlist .service-card { padding: 13px !important; }
+.client-modal.client-modal--account.client-modal--waitlist :is(.service-picker__trigger, .client-week-picker__nav) { color: #845e67 !important; }
+.client-modal.client-modal--account.client-modal--waitlist .service-picker__menu button { color: #4f363e; }
+.client-modal.client-modal--account.client-modal--waitlist .service-picker__menu button:is(:hover, :focus-visible, .is-selected) { background: #f4dce0 !important; color: #4f363e !important; }
+.client-modal.client-modal--account.client-modal--waitlist .client-waitlist-services { gap: 8px; margin: 10px 0 12px; }
+.client-modal.client-modal--account.client-modal--waitlist .client-waitlist-services .service-card.is-selected,
+.client-modal.client-modal--account.client-modal--waitlist .client-month-calendar__day.is-selected {
+  border-color: #e5cfd3 !important;
+  background: #f6e9eb !important;
+  color: #805a64 !important;
+}
+.client-modal.client-modal--account.client-modal--waitlist .client-waitlist-submit-button {
+  min-height: 42px;
+  background: #f4dce0 !important;
+  color: #805d66 !important;
+  font-size: .86rem;
+}
+.client-modal.client-modal--account.client-modal--waitlist .client-waitlist-request {
+  gap: 5px;
+  padding: 11px;
+  margin-top: 8px;
+  font-size: .8rem;
+}
+.client-modal.client-modal--account.client-modal--waitlist .client-waitlist-request strong,
+.client-modal.client-modal--account.client-modal--waitlist .client-waitlist-request button { color: #805d66 !important; }
+
+@media (max-width: 560px) {
+  .client-logged-page .booking-modal { padding: 10px; }
+  .client-logged-page .booking-modal__content {
+    max-height: calc(100dvh - 20px);
+    padding: 18px 15px;
+    border-radius: 14px !important;
+  }
+  .client-logged-page .client-week-days__row { gap: 4px; }
+  .client-logged-page .booking-times { gap: 6px; }
+}

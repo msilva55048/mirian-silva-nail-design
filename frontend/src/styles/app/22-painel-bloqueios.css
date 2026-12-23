@@ -1,0 +1,53 @@
+/* Edição e confirmação de bloqueios no mesmo padrão compacto do painel. */
+
+.personal-block-time-picker__prompt {
+  color: #66595e;
+  font-size: .74rem;
+  text-align: center;
+}
+
+.personal-block-time-picker__display {
+  display: block;
+  padding: 7px 10px;
+  border: 1px solid #eadfe0;
+  border-radius: 7px !important;
+  background: #fbf7f5;
+  color: #51464a;
+  font-size: 1.15rem;
+  font-weight: 750;
+  letter-spacing: .12em;
+  text-align: center;
+}
+
+.personal-block-time-picker__keypad {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.admin-page .personal-block-time-picker__keypad button,
+.admin-page .personal-block-time-picker__apply {
+  min-height: 34px;
+  border: 1px solid #eacdd0 !important;
+  border-radius: 7px !important;
+  background: #fcf0f2 !important;
+  color: #51464a !important;
+  font-size: .8rem;
+  font-weight: 700;
+}
+
+.admin-page .personal-block-time-picker__keypad button.is-utility {
+  background: #f1dee2 !important;
+  color: #66595e !important;
+  font-size: .68rem;
+}
+
+.admin-page .personal-block-time-picker__apply {
+  width: 100%;
+  background: #edd5dc !important;
+  color: #805663 !important;
+}
+
+.admin-page .personal-block-time-picker__apply:disabled {
+  opacity: .45;
+}

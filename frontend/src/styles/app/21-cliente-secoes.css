@@ -1,0 +1,61 @@
+/* Seções do painel da cliente navegam no fluxo da página, sem sobreposição. */
+.client-logged-page.client-logged-page--account-section {
+  min-height: 0 !important;
+  padding-bottom: 0 !important;
+}
+
+.client-account-page-shell {
+  width: min(1160px, calc(100% - 32px));
+  margin: 0 auto 24px;
+}
+
+.client-account-page-shell .client-modal.client-modal--account.client-account-page-card {
+  position: relative !important;
+  width: 100% !important;
+  max-height: none !important;
+  overflow: visible !important;
+  margin: 0 !important;
+  padding: 18px !important;
+  border: 1px solid #eadfe0 !important;
+  border-radius: 14px !important;
+  background: #fff !important;
+  box-shadow: none !important;
+}
+
+.client-account-page-card .client-modal__eyebrow {
+  margin-right: 0 !important;
+  color: #a87580 !important;
+}
+
+.client-account-page-card > h2 {
+  margin: 0 0 14px !important;
+  color: #4d3e42 !important;
+  font-size: 1.25rem !important;
+}
+
+.client-account-page-card .client-account__section {
+  margin-top: 12px !important;
+}
+
+@media (max-width: 560px) {
+  .client-account-page-shell {
+    width: calc(100% - 24px);
+    margin-bottom: 16px;
+  }
+
+  .client-account-page-shell .client-modal.client-modal--account.client-account-page-card {
+    padding: 14px !important;
+    border-radius: 12px !important;
+  }
+}
+
+/* Área autenticada usa o fundo padrão em todos os menus da cliente. */
+.home.home--client-panel {
+  min-height: 100dvh !important;
+  background: linear-gradient(180deg, #fff 0%, #fffafa 42%, #fcf5f5 100%) !important;
+  background-image: linear-gradient(180deg, #fff 0%, #fffafa 42%, #fcf5f5 100%) !important;
+}
+
+.home.home--client-panel .client-logged-page {
+  background: linear-gradient(180deg, #fff 0%, #fffafa 42%, #fcf5f5 100%) !important;
+}

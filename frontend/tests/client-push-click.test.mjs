@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import {test} from "node:test";
+import {appSource} from "./support/appSource.mjs";
 
 const serviceWorker = await readFile(new URL("../public/push-sw.js", import.meta.url), "utf8");
-const app = await readFile(new URL("../src/App.tsx", import.meta.url), "utf8");
+const app = appSource;
 const edgeFunction = await readFile(new URL("../supabase/functions/client-web-push/index.ts", import.meta.url), "utf8");
 const adminPush = await readFile(new URL("../src/lib/adminPush.ts", import.meta.url), "utf8");
 const clientPush = await readFile(new URL("../src/lib/clientPush.ts", import.meta.url), "utf8");

@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import {test} from "node:test";
+import {appSource} from "./support/appSource.mjs";
 
-const app = await readFile(new URL("../src/App.tsx", import.meta.url), "utf8");
+const app = appSource;
 const migration = await readFile(new URL("../supabase/migrations/20260922090000_remove_loyalty_feature.sql", import.meta.url), "utf8");
 
 test("interface e fluxo ADM não contêm mais integração de fidelidade", () => {

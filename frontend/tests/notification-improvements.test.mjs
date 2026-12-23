@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import {test} from "node:test";
+import {appSource} from "./support/appSource.mjs";
 
 const migration = await readFile(new URL("../supabase/migrations/20260921220000_notification_delivery_improvements.sql", import.meta.url), "utf8");
 const pushQueueMigration = await readFile(new URL("../supabase/migrations/20260921223000_queue_referral_reward_used_push.sql", import.meta.url), "utf8");
 const waitlistFunction = await readFile(new URL("../supabase/functions/waitlist-opportunity-push/index.ts", import.meta.url), "utf8");
 const adminFunction = await readFile(new URL("../supabase/functions/admin-web-push/index.ts", import.meta.url), "utf8");
-const app = await readFile(new URL("../src/App.tsx", import.meta.url), "utf8");
+const app = appSource;
 
 test("lista de espera resolve Central sem exigir subscription física", () => {
     assert.match(migration, /get_waitlist_opportunity_notification_targets/);

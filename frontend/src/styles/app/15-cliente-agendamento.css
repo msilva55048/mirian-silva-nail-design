@@ -1,0 +1,172 @@
+/* Agendamento da cliente: compacto, neutro e consistente em todas as etapas/serviços. */
+.client-logged-page .booking-modal {
+  padding: 14px;
+  background: rgba(48, 39, 42, .38);
+  backdrop-filter: blur(7px);
+}
+
+.client-logged-page .booking-modal__content {
+  width: min(100%, 480px);
+  max-height: calc(100dvh - 28px);
+  padding: 22px;
+  border: 1px solid #eadfe0 !important;
+  border-radius: 16px !important;
+  background: #fff !important;
+  box-shadow: 0 14px 40px rgba(67, 48, 53, .14);
+}
+
+.client-logged-page .booking-modal__close {
+  top: 13px;
+  right: 13px;
+  width: 34px;
+  height: 34px;
+  border: 1px solid #eacdd0 !important;
+  border-radius: 9px;
+  background: #f3e1e4 !important;
+  color: #845e67;
+  font-size: 20px;
+}
+
+.client-logged-page .booking-modal__content .section-label {
+  display: block;
+  max-width: calc(100% - 42px);
+  margin: 0 0 7px;
+  color: #986f79;
+  font-size: .68rem;
+  font-weight: 750;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+
+.client-logged-page .booking-modal__content h3 {
+  margin: 0;
+  padding-right: 28px;
+  color: #342d2f;
+  font-size: clamp(1.2rem, 5vw, 1.45rem);
+  line-height: 1.25;
+  white-space: normal;
+}
+
+.client-logged-page .booking-modal__content > p {
+  margin-top: 8px;
+  color: #7b7073;
+  font-size: .84rem;
+  line-height: 1.5;
+}
+
+.client-logged-page .client-edit-current,
+.client-logged-page .client-month-calendar,
+.client-logged-page .client-week-day,
+.client-logged-page .booking-time,
+.client-logged-page .booking-times__empty,
+.client-logged-page .client-edit-cancel {
+  border-color: #eadfe0 !important;
+  box-shadow: none !important;
+}
+
+.client-logged-page .client-edit-cancel {
+  border-color: #eacdd0 !important;
+}
+
+.client-logged-page .client-edit-current,
+.client-logged-page .booking-times__empty {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #fcf8f7 !important;
+  color: #76686c;
+  font-size: .8rem;
+}
+
+.client-logged-page .client-week-picker { margin-top: 14px; }
+.client-logged-page .client-week-picker__top { margin-bottom: 9px; }
+.client-logged-page .client-week-picker__month { gap: 7px; color: #55494d; font-size: .9rem; }
+.client-logged-page .client-week-picker__calendar-button,
+.client-logged-page .client-week-picker__nav {
+  width: 32px;
+  height: 32px;
+  min-width: 32px;
+  border: 1px solid #eacdd0 !important;
+  border-radius: 9px;
+  background: #fff !important;
+  color: #845e67;
+}
+.client-logged-page .client-month-calendar {
+  padding: 10px;
+  border-radius: 12px;
+  background: #fff !important;
+}
+.client-logged-page .client-month-calendar__day {
+  min-height: 34px;
+  border: 1px solid transparent !important;
+  border-radius: 8px;
+  background: #fff !important;
+  color: #51484b;
+  font-size: .78rem;
+}
+.client-logged-page .client-month-calendar__day.is-selected,
+.client-logged-page .client-week-day.is-selected,
+.client-logged-page .booking-time--selected {
+  border-color: #e5cfd3 !important;
+  background: #f6e9eb !important;
+  background-image: none !important;
+  color: #805a64 !important;
+}
+.client-logged-page .client-week-days { gap: 7px; }
+.client-logged-page .client-week-days__row { gap: 6px; }
+.client-logged-page .client-week-day {
+  min-width: 0;
+  min-height: 43px;
+  padding: 5px 3px;
+  border: 1px solid #eadfe0 !important;
+  border-radius: 9px;
+  background: #fff !important;
+  color: #6f6064;
+  font-size: .68rem;
+}
+.client-logged-page .client-week-day strong { font-size: .75rem; }
+.client-logged-page .client-week-times { margin-top: 13px; }
+.client-logged-page .client-week-times__title {
+  margin: 0 0 8px;
+  color: #62565a;
+  font-size: .8rem;
+  font-weight: 700;
+}
+.client-logged-page .booking-times {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+  margin-top: 8px;
+}
+.client-logged-page .booking-time {
+  min-height: 38px;
+  padding: 6px 8px;
+  border: 1px solid #eadfe0 !important;
+  border-radius: 9px;
+  background: #fff !important;
+  color: #6d5b60;
+  font-size: .8rem;
+}
+.client-logged-page .booking-time--selected { background-image: none !important; }
+.client-logged-page .client-edit-actions { gap: 8px; margin-top: 12px; }
+.client-logged-page .booking-modal__button.primary-action,
+.client-logged-page .client-edit-cancel {
+  min-height: 44px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px solid #eacdd0 !important;
+  border-radius: 10px !important;
+  background: #f4dce0 !important;
+  background-image: none !important;
+  color: #805d66 !important;
+  font-size: .86rem;
+  font-weight: 700;
+}
+.client-logged-page .booking-modal__button.primary-action:disabled,
+.client-logged-page .client-edit-cancel:disabled { opacity: .55 !important; }
+.client-logged-page .booking-modal__error {
+  padding: 9px 11px;
+  border: 1px solid #eadfe0 !important;
+  border-radius: 9px;
+  background: #fcf8f7;
+  color: #805d66;
+  font-size: .8rem;
+}

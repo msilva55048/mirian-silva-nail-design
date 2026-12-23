@@ -1,0 +1,356 @@
+/* Fluxo de indicação da cliente no padrão compacto e neutro aprovado. */
+.client-modal.client-modal--account.client-modal--referral {
+  width: min(100%, 500px) !important;
+  max-height: min(calc(100dvh - 32px), 620px) !important;
+  padding: 20px !important;
+  border: 1px solid #eadfe0 !important;
+  border-radius: 16px !important;
+  background: #fff !important;
+  box-shadow: 0 16px 44px rgba(83, 48, 58, .12) !important;
+}
+
+.client-modal.client-modal--account.client-modal--referral .client-modal__eyebrow {
+  margin: 0 38px 5px 0;
+  color: #a87580;
+  font-size: .68rem;
+  letter-spacing: .1em;
+}
+
+.client-modal.client-modal--account.client-modal--referral h2 {
+  color: #4d3e42;
+  font-size: 1.3rem;
+  line-height: 1.2;
+}
+
+.client-modal.client-modal--account.client-modal--referral .client-account__referral-summary,
+.client-modal.client-modal--account.client-modal--referral .client-account__referral-summary.is-ready,
+.client-modal.client-modal--account.client-modal--referral .client-account__referral-summary.is-reserved {
+  gap: 7px;
+  margin: 14px 0 12px !important;
+  padding: 12px !important;
+  border: 1px solid #eadfe0 !important;
+  border-radius: 12px !important;
+  background: #fbf6f4 !important;
+  box-shadow: none !important;
+}
+
+.client-modal.client-modal--account.client-modal--referral .client-account__referral-summary strong {
+  color: #54464a;
+  font-size: .9rem;
+  line-height: 1.4;
+}
+
+.client-modal.client-modal--account.client-modal--referral .client-account__referral-summary p {
+  color: #75686c;
+  font-size: .78rem;
+  line-height: 1.45;
+}
+
+.client-modal.client-modal--account.client-modal--referral .client-account__referral-button,
+.client-modal.client-modal--account.client-modal--referral .client-account__referral-button:hover,
+.client-modal.client-modal--account.client-modal--referral .client-account__referral-button:focus-visible {
+  min-height: 42px;
+  padding: 9px 12px !important;
+  border: 1px solid #eacdd0 !important;
+  border-radius: 10px !important;
+  background: #f4dce0 !important;
+  background-image: none !important;
+  color: #845e67 !important;
+  box-shadow: none !important;
+  font-size: .88rem;
+  font-weight: 700;
+}
+
+.client-modal.client-modal--account.client-modal--referral .client-account__referral-button:disabled {
+  opacity: .62;
+}
+
+@media (max-width: 560px) {
+  .client-modal.client-modal--account.client-modal--referral {
+    padding: 16px !important;
+    border-radius: 15px !important;
+  }
+}
+
+/* Perfil da cliente: composição enxuta, central e em cartões claros. */
+.client-profile-dashboard {
+  display: grid;
+  gap: 14px;
+  width: min(680px, calc(100% - 32px));
+  margin: 0 auto;
+}
+
+.client-profile-dashboard__summary,
+.client-profile-dashboard__details {
+  border: 1px solid #eadfe0;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 6px 18px rgba(83, 48, 58, .035);
+}
+
+.client-profile-dashboard__summary {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 22px 18px 18px;
+  text-align: center;
+}
+
+.client-profile-dashboard__summary > .profile-photo {
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+}
+
+.client-profile-dashboard__summary .profile-photo > img,
+.client-profile-dashboard__summary .profile-photo > span {
+  border: 1px solid #eadfe0 !important;
+  box-shadow: 0 0 0 4px #fff, 0 0 0 5px #eadfe0;
+}
+
+.client-profile-dashboard__summary .profile-photo__controls {
+  justify-content: center;
+  gap: 6px;
+}
+
+.client-profile-dashboard__summary .profile-photo__controls label,
+.client-profile-dashboard__summary .profile-photo__controls button {
+  padding: 7px 10px;
+  border: 1px solid #eadfe0 !important;
+  border-radius: 9px !important;
+  background: #fbf1f1 !important;
+  color: #845e67 !important;
+  font-size: .76rem;
+  font-weight: 700;
+}
+
+.client-profile-dashboard__summary .profile-photo__controls button {
+  border: 1px solid #eacdd0 !important;
+  background: #f4dce0 !important;
+}
+
+.client-profile-dashboard__summary h2 {
+  margin: 12px 0 0;
+  color: #4d3e42;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 1.55rem;
+  line-height: 1.2;
+}
+
+.client-profile-dashboard__summary > p {
+  margin: 5px 0 13px;
+  color: #85797c;
+  font-size: .9rem;
+}
+
+.client-profile-dashboard__summary > button {
+  min-height: 40px;
+  border: 1px solid #eacdd0 !important;
+  border-radius: 10px !important;
+  font: inherit;
+  font-size: .87rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.client-profile-dashboard__edit {
+  min-width: 150px;
+  margin-bottom: 8px;
+  padding: 8px 14px;
+  background: #f4dce0;
+  color: #845e67;
+}
+
+.client-profile-dashboard__logout {
+  width: 100%;
+  padding: 8px 14px;
+  background: #fcf0f2;
+  color: #75686c;
+}
+
+.client-profile-dashboard__details {
+  display: grid;
+  gap: 9px;
+  padding: 16px;
+}
+
+.client-profile-dashboard__details header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 1px;
+}
+
+.client-profile-dashboard__details h3 {
+  margin: 0;
+  color: #4d3e42;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 1.25rem;
+}
+
+.client-profile-dashboard__details header button {
+  border: 0;
+  padding: 5px 0;
+  background: transparent;
+  color: #956873;
+  font: inherit;
+  font-size: .84rem;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.client-profile-dashboard__details > div {
+  display: grid;
+  gap: 4px;
+  padding: 11px 12px;
+  border: 1px solid #f0e6e5;
+  border-radius: 11px;
+  background: #fcf8f5;
+}
+
+.client-profile-dashboard__details > div span {
+  color: #8b7e81;
+  font-size: .75rem;
+}
+
+.client-profile-dashboard__details > div strong {
+  color: #514448;
+  font-size: .88rem;
+  overflow-wrap: anywhere;
+}
+
+/* Agendamentos e edição de perfil compartilham o mesmo tamanho e acabamento. */
+.client-modal.client-modal--account.client-modal--appointments,
+.client-modal.client-modal--account.client-modal--profile,
+.client-modal.client-modal--account.client-modal--waitlist,
+.client-modal.client-profile-editor {
+  width: min(100%, 540px) !important;
+  max-height: min(calc(100dvh - 32px), 680px) !important;
+  padding: 20px !important;
+  border: 1px solid #eadfe0 !important;
+  border-radius: 16px !important;
+  background: #fff !important;
+  box-shadow: 0 16px 44px rgba(83, 48, 58, .12) !important;
+}
+
+.client-modal.client-modal--account.client-modal--appointments .client-modal__eyebrow,
+.client-modal.client-modal--account.client-modal--profile .client-modal__eyebrow,
+.client-modal.client-modal--account.client-modal--waitlist .client-modal__eyebrow,
+.client-modal.client-profile-editor .client-modal__eyebrow {
+  color: #a87580;
+  font-size: .68rem;
+  letter-spacing: .1em;
+}
+
+.client-modal.client-modal--account.client-modal--appointments h2,
+.client-modal.client-modal--account.client-modal--profile h2,
+.client-modal.client-modal--account.client-modal--waitlist h2,
+.client-modal.client-profile-editor h2 {
+  color: #4d3e42;
+  font-size: 1.3rem;
+}
+
+.client-modal.client-modal--account.client-modal--profile .client-account__profile {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 14px 0;
+}
+
+.client-modal.client-modal--account.client-modal--profile .client-account__profile > .profile-photo,
+.client-modal.client-modal--account.client-modal--profile .client-account__profile > .client-push-settings {
+  grid-column: 1 / -1;
+}
+
+.client-modal.client-modal--account.client-modal--profile .client-account__profile > div:not(.profile-photo):not(.client-push-settings) {
+  padding: 10px 11px;
+  border: 1px solid #eadfe0 !important;
+  border-radius: 10px !important;
+  background: #fcf8f5;
+}
+
+.client-modal.client-modal--account.client-modal--appointments .client-account__section,
+.client-modal.client-modal--account.client-modal--waitlist .client-account__section {
+  margin-top: 14px;
+}
+
+.client-modal.client-modal--account.client-modal--appointments .client-account__section-title,
+.client-modal.client-modal--account.client-modal--waitlist .client-account__section-title {
+  margin: 0 0 8px;
+  color: #4d3e42;
+  font-size: 1rem;
+}
+
+.client-modal.client-modal--account.client-modal--appointments .client-account__appointments {
+  gap: 7px;
+}
+
+.client-modal.client-modal--account.client-modal--appointments .client-account__appointment {
+  gap: 9px;
+  padding: 10px 11px;
+  border: 1px solid #eadfe0 !important;
+  border-radius: 11px !important;
+  background: #fff;
+}
+
+.client-modal.client-modal--account.client-modal--appointments .client-account__appointment strong {
+  color: #514448;
+  font-size: .86rem;
+}
+
+.client-modal.client-modal--account.client-modal--appointments .client-account__appointment span {
+  color: #85797c;
+  font-size: .74rem;
+}
+
+.client-modal.client-modal--account.client-modal--appointments .client-account__status {
+  padding: 5px 8px;
+  border: 1px solid #eadfe0 !important;
+  border-radius: 8px !important;
+  background: #fbf6f4 !important;
+  color: #75686c !important;
+  font-size: .68rem;
+}
+
+.client-modal.client-modal--account.client-modal--appointments .client-account__empty {
+  padding: 12px;
+  border: 1px solid #eadfe0 !important;
+  border-radius: 11px !important;
+  background: #fbf6f4;
+  color: #75686c;
+  font-size: .82rem;
+}
+
+.client-modal.client-profile-editor .client-profile-editor__form {
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.client-modal.client-profile-editor .client-profile-editor__form label {
+  gap: 6px;
+  color: #665a5e;
+  font-size: .82rem;
+}
+
+.client-modal.client-profile-editor .client-profile-editor__form input,
+.client-modal.client-profile-editor .client-password-field {
+  min-height: 46px;
+  padding: 9px 11px;
+  border: 1px solid #eadfe0 !important;
+  border-radius: 10px !important;
+  background: #fff;
+  font-size: .9rem;
+}
+
+.client-modal.client-profile-editor .client-profile-editor__save,
+.client-modal.client-profile-editor .client-profile-editor__cancel {
+  min-height: 42px;
+  padding: 9px 12px;
+  border: 1px solid #eacdd0 !important;
+  border-radius: 10px !important;
+  background: #f4dce0 !important;
+  color: #845e67 !important;
+  font-size: .86rem;
+  font-weight: 700;
+}

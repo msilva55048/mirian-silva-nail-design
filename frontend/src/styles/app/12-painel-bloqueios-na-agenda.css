@@ -1,0 +1,102 @@
+/* Bloqueios aparecem na agenda ADM com o mesmo card, sem ações de atendimento. */
+.admin-block-card {
+    border-left-color: #a99aa0;
+    background: linear-gradient(135deg, #fff, #f7f4f5);
+    cursor: default;
+}
+.admin-block-card:hover {
+    transform: none;
+    box-shadow: 0 9px 26px rgba(83, 48, 58, 0.07);
+}
+.admin-block-card .admin-block-card__top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+    padding-top: 0;
+}
+.admin-block-card__time {
+    color: #796b70;
+    font-size: 1.02rem;
+    font-weight: 900;
+    overflow-wrap: anywhere;
+}
+.admin-block-card__badge {
+    flex: 0 0 auto;
+    padding: 5px 9px;
+    border: 1px solid #d7cdd0;
+    border-radius: 999px;
+    background: #f4eff1;
+    color: #6f6066;
+    font-size: .68rem;
+    font-weight: 800;
+    letter-spacing: .03em;
+    text-transform: uppercase;
+}
+.admin-block-card h3 {
+    margin-top: 9px;
+}
+.admin-block-card__reason {
+    margin: 5px 0 0;
+    color: #71646a;
+    font-size: .86rem;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+.admin-page .admin-top-agenda .admin-block-card {
+    border-left-color: #a99aa0 !important;
+}
+@media (max-width: 520px) {
+    .admin-block-card .admin-block-card__top {
+        flex-wrap: wrap;
+    }
+    .admin-block-card__badge {
+        font-size: .62rem;
+    }
+}
+
+
+/* Formulário de bloqueio personalizado, alinhado à agenda administrativa. */
+.personal-block-time-picker { position: relative; min-width: 0; }
+.personal-block-time-picker__label {
+  display: block;
+  margin-bottom: 7px;
+  color: #5f454d;
+  font-size: .86rem;
+  font-weight: 800;
+}
+.admin-page .personal-block-time-picker__trigger {
+  width: 100%;
+  min-height: 44px;
+  padding: 9px 12px;
+  border: 1px solid #bc8d83 !important;
+  border-radius: 12px;
+  background: #f9e3e7 !important;
+  color: #5e3944 !important;
+  font: inherit;
+  font-weight: 800;
+  letter-spacing: .04em;
+  cursor: pointer;
+}
+.personal-block-time-picker__menu {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 7px);
+  left: 0;
+  width: min(250px, calc(100vw - 64px));
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  padding: 11px;
+  border: 1px solid #bc8d83;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 16px 32px rgba(83, 48, 58, .18);
+  text-align: center;
+}
+.personal-block-time-picker:last-child .personal-block-time-picker__menu { left: auto; right: 0; }
+.admin-page .personal-block-time-picker__trigger:focus-visible {
+  outline: 2px solid #bc8d83 !important;
+  outline-offset: 2px;
+}
+.admin-page .personal-block-time-picker__trigger:disabled { opacity: .55; cursor: wait; }

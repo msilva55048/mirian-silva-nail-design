@@ -1,0 +1,519 @@
+/* =========================
+   SERVIÇOS
+========================= */
+
+.services {
+  position: relative;
+  padding: 105px 7%;
+  background: linear-gradient(180deg, #fffafa 0%, #faeff1 100%);
+}
+
+.services__grid {
+  width: min(1220px, 100%);
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 22px;
+}
+
+.service-card {
+  position: relative;
+  min-height: 390px;
+  padding: 28px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid rgba(183, 108, 124, 0.14);
+  border-radius: 28px;
+  background: linear-gradient(
+          145deg,
+          rgba(255, 255, 255, 0.96),
+          rgba(255, 247, 248, 0.88)
+  );
+  box-shadow: 0 18px 46px rgba(130, 79, 90, 0.09);
+}
+
+.service-card:nth-child(1),
+.service-card:nth-child(2),
+.service-card:nth-child(3) {
+  grid-column: span 2;
+}
+
+.service-card:nth-child(4),
+.service-card:nth-child(5) {
+  grid-column: span 3;
+}
+
+.service-card::before {
+  content: "";
+  position: absolute;
+  width: 160px;
+  height: 160px;
+  right: -70px;
+  top: -70px;
+  border-radius: 50%;
+  background: radial-gradient(
+          circle,
+          rgba(219, 158, 170, 0.24),
+          transparent 68%
+  );
+}
+
+.service-card__number {
+  position: relative;
+  z-index: 1;
+  color: #c9939d;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 14px;
+  letter-spacing: 2px;
+}
+
+.service-card__content {
+  position: relative;
+  z-index: 1;
+  margin-top: 32px;
+}
+
+.service-card__content h3 {
+  margin: 0;
+  color: #584248;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 25px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.service-card__content p {
+  margin: 14px 0 0;
+  color: #877077;
+  font-size: 14px;
+  line-height: 1.75;
+}
+
+.service-card__footer {
+  position: relative;
+  z-index: 1;
+  margin-top: auto;
+  padding-top: 28px;
+  display: flex;
+  gap: 42px;
+}
+
+.service-card__footer div {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.service-card__footer span {
+  color: #aa8990;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1.4px;
+  text-transform: uppercase;
+}
+
+.service-card__footer strong {
+  color: #5d474c;
+  font-size: 15px;
+}
+
+.service-card__button {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  min-height: 48px;
+  margin-top: 25px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 800;
+  border: 1px solid rgba(190, 113, 130, 0.21);
+  background: var(--color-primary-action);
+}
+
+/* =========================
+   AGENDAMENTO
+========================= */
+
+/* =========================
+   MODAL
+========================= */
+
+.booking-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  padding: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow-y: auto;
+  background: rgba(79, 56, 62, 0.45);
+  backdrop-filter: blur(8px);
+}
+
+.booking-modal__content {
+  position: relative;
+  width: min(520px, 100%);
+  max-height: calc(100vh - 48px);
+  padding: 42px;
+  overflow-y: auto;
+  border-radius: 30px;
+  background: #fffafa;
+  border: 1px solid rgba(183, 108, 124, 0.18);
+  box-shadow: 0 30px 80px rgba(83, 48, 57, 0.28);
+}
+
+.booking-modal__close {
+  position: absolute;
+  top: 18px;
+  right: 20px;
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  color: #9c6571;
+  font-size: 25px;
+  line-height: 1;
+  background: #f0d4da;
+  cursor: pointer;
+}
+
+.booking-modal__content h3 {
+  margin: 18px 0 0;
+  color: #513d43;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 38px;
+  font-weight: 500;
+  line-height: 1.1;
+  white-space: nowrap;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.booking-modal__content > p {
+  margin: 12px 0 0;
+  color: #8a7278;
+  font-size: 15px;
+  line-height: 1.7;
+}
+
+.booking-modal__button {
+  width: 100%;
+  min-height: 54px;
+  margin-top: 22px;
+  border: 0;
+  border-radius: 999px;
+  color: #fffafa;
+  font-size: 14px;
+  font-weight: 800;
+  background: var(--color-primary-action);
+  cursor: pointer;
+}
+
+.primary-action { background: var(--color-primary-action); color: #fff; border-color: var(--color-primary-action); opacity: 1; filter: none; }
+.booking-modal__button.primary-action:disabled { opacity: 1; filter: none; background: var(--color-primary-action); }
+
+.booking-modal__button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.booking-times {
+  margin-top: 24px;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+
+.booking-time {
+  min-height: 50px;
+  border: 1px solid rgba(183, 108, 124, 0.2);
+  border-radius: 14px;
+  color: var(--color-primary-action);
+  font-size: 14px;
+  font-weight: 800;
+  background: #fff8f9;
+  cursor: pointer;
+}
+
+.booking-time--selected {
+  color: #fffafa;
+  border-color: transparent;
+  background: var(--color-primary-action);
+  box-shadow: 0 10px 24px rgba(184, 103, 121, 0.24);
+}
+
+/* =========================
+   SUCESSO
+========================= */
+
+/* =========================
+   TABLETS
+========================= */
+
+@media (max-width: 1100px) {
+
+  .services__grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .service-card:nth-child(n) {
+    grid-column: span 1;
+  }
+
+  .service-card:last-child {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 850px) {
+  .hero {
+    min-height: auto;
+    padding: 0 6%;
+  }
+
+  .navbar {
+    min-height: 84px;
+  }
+
+  .hero__content {
+    width: 100%;
+    padding: 90px 0;
+  }
+}
+
+/* =========================
+   CELULARES
+========================= */
+
+@media (max-width: 650px) {
+  .hero,
+.services {
+    padding-left: 20px;
+    padding-right: 20px;
+  }
+
+  .navbar {
+    min-height: 76px;
+    gap: 12px;
+  }
+
+  .brand {
+    gap: 10px;
+  }
+
+  .brand__symbol {
+    width: 44px;
+    height: 44px;
+    font-size: 15px;
+  }
+
+  .brand__text strong {
+    font-size: 15px;
+  }
+
+  .brand__text small {
+    font-size: 8px;
+    letter-spacing: 1.8px;
+  }
+
+  .navbar__button {
+    min-height: 40px;
+    padding: 0 15px;
+    font-size: 12px;
+  }
+
+  .hero__content {
+    padding: 70px 0 76px;
+  }
+
+  .hero h1 {
+    font-size: clamp(48px, 15vw, 68px);
+    letter-spacing: -2.5px;
+  }
+
+  .hero__content > p {
+    font-size: 16px;
+    line-height: 1.65;
+  }
+
+  .hero__actions {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .button {
+    width: 100%;
+    min-height: 54px;
+  }
+
+  .hero__decoration {
+    display: none;
+  }
+
+  .services {
+    padding-top: 76px;
+    padding-bottom: 76px;
+  }
+
+  .services__grid {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+
+  .service-card,
+  .service-card:last-child {
+    grid-column: auto;
+  }
+
+  .service-card {
+    min-height: auto;
+    padding: 23px;
+    border-radius: 23px;
+  }
+
+  .service-card__content {
+    margin-top: 18px;
+  }
+
+  .service-card__content h3 {
+    font-size: 22px;
+  }
+
+  .service-card__content p {
+    line-height: 1.65;
+  }
+
+  .service-card__footer {
+    margin-top: 22px;
+    padding-top: 0;
+  }
+
+  .service-card__button {
+    min-height: 50px;
+    margin-top: 20px;
+  }
+
+  .booking-modal {
+    padding: 12px;
+    align-items: flex-end;
+  }
+
+  .booking-modal__content {
+    width: 100%;
+    max-height: calc(100vh - 24px);
+    padding: 34px 20px 24px;
+    border-radius: 26px 26px 18px 18px;
+  }
+
+  .booking-modal__content h3 {
+    padding-right: 0;
+    font-size: clamp(16px, 5vw, 22px);
+    white-space: nowrap;
+  }
+
+  .booking-modal__close {
+    top: 14px;
+    right: 14px;
+  }
+
+  .booking-times {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .booking-time {
+    min-height: 54px;
+  }
+}
+
+@media (max-width: 390px) {
+  .brand__text {
+    display: none;
+  }
+
+  .hero h1 {
+    font-size: 49px;
+  }
+
+  .service-card__footer {
+    justify-content: space-between;
+    gap: 16px;
+  }
+}
+
+.booking-modal__error {
+  margin-top: 18px !important;
+  padding: 13px 15px;
+  border-radius: 14px;
+  color: #9d4457 !important;
+  font-size: 13px !important;
+  font-weight: 700;
+  background: #fdecef;
+  border: 1px solid rgba(190, 76, 99, 0.18);
+}
+
+.booking-times__empty {
+  margin-top: 24px;
+  padding: 24px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  text-align: center;
+  border-radius: 18px;
+  color: #8a7278;
+  background: #fff4f6;
+  border: 1px dashed rgba(183, 108, 124, 0.28);
+}
+
+.booking-times__empty strong {
+  color: #5c464c;
+  font-size: 14px;
+}
+
+.booking-times__empty span {
+  font-size: 13px;
+  line-height: 1.5;
+}
+.admin-header__actions {
+    display: flex;
+    align-items: flex-start;
+    justify-content: flex-end;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.admin-push-control {
+    position: relative;
+}
+
+.admin-push-button {
+    display: inline-grid;
+    width: 42px;
+    height: 42px;
+    place-items: center;
+    padding: 0;
+    font-size: 1.15rem;
+    line-height: 1;
+}
+
+.admin-secondary-button.is-push-enabled {
+    border-color: #4d8b63;
+    background: #edf8f0;
+    color: #28603b;
+}
+
+@media (max-width: 700px) {
+    .admin-header__actions {
+        width: 100%;
+        justify-content: flex-end;
+        flex-wrap: nowrap;
+    }
+
+}

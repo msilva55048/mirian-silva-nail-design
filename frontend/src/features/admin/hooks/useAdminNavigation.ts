@@ -1,0 +1,67 @@
+import {formatDateForInput} from "../../../shared/domain";
+import {type AdminAgendaState} from "../state/useAdminAgendaState";
+import {type AdminSessionState} from "../state/useAdminSessionState";
+import {type ManualBookingState} from "../state/useManualBookingState";
+
+export type AdminDashboardView =
+        | "agenda"
+        | "week"
+        | "month"
+        | "new"
+        | "waiting"
+        | "clients"
+        | "finance"
+        | "schedule"
+        | "settings"
+        | "blocks";
+
+/** Troca de tela no painel. */
+export function useAdminNavigation(admin: AdminSessionState & AdminAgendaState & ManualBookingState) {
+    const {
+        isSavingManualAppointment, setAdminView, setAgendaDate, setAgendaWeekReferenceDate,
+        setManualClientSearch, setManualError, setManualSuccess, setManualTime, setSelectedManualClient,
+        setShowAgendaDatePicker, setShowAgendaMonthCalendar, setShowManualForm,
+    } = admin;
+
+    function openAdminDashboardView(view: AdminDashboardView) {
+        if (isSavingManualAppointment) return;
+        if (view === "waiting") {
+            setShowManualForm(false);
+            setSelectedManualClient(null);
+            setManualClientSearch("");
+            setManualTime("");
+            setManualError("");
+            setManualSuccess("");
+        }
+        setAdminView(view);
+
+        if (view === "agenda") {
+            const today = formatDateForInput(new Date());
+            setAgendaDate(today);
+            setAgendaWeekReferenceDate(today);
+            setShowAgendaDatePicker(true);
+            setShowAgendaMonthCalendar(true);
+        }
+
+        if (view === "new") {
+            setShowManualForm(true);
+            setManualError("");
+            setManualSuccess("");
+        }
+
+        window.setTimeout(() => {
+            document
+                .getElementById("admin-active-content")
+                ?.scrollIntoView({
+                    behavior: "smooth",
+                    block: "start",
+                });
+        }, 40);
+    }
+
+    return {
+        openAdminDashboardView,
+    };
+}
+
+export type AdminNavigation = ReturnType<typeof useAdminNavigation>;

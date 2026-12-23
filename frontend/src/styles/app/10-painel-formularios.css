@@ -1,0 +1,258 @@
+/* Login do Admin: contornos dourados somente no card e nos campos de acesso. */
+.admin-page .admin-login__card {
+  border: 1px solid var(--color-gold-border) !important;
+}
+
+.admin-page .admin-login__card .admin-field input {
+  border: 1px solid var(--color-gold-border) !important;
+}
+
+/* Acesso ADM: dimensões e cantos alinhados ao login compacto da cliente. */
+.admin-page .admin-login__card {
+  border-radius: 20px !important;
+  padding: 28px !important;
+}
+
+.admin-page .admin-login__card .admin-field {
+  gap: 7px !important;
+  margin-bottom: 14px !important;
+}
+
+.admin-page .admin-login__card .admin-field input {
+  min-height: 48px !important;
+  padding: 10px 12px !important;
+  border-radius: 10px !important;
+}
+
+.admin-page .admin-login__card .admin-primary-button {
+  min-height: 50px !important;
+  padding: 10px 16px !important;
+  border: 1px solid #eacdd0 !important;
+  border-radius: 10px !important;
+  background: #b86c79 !important;
+  color: #fff !important;
+  box-shadow: none !important;
+}
+
+@media (max-width: 560px) {
+  .admin-page .admin-login {
+    padding: 16px !important;
+  }
+
+  .admin-page .admin-login__card {
+    padding: 22px 18px !important;
+  }
+
+  .admin-page .admin-login__brand {
+    gap: 11px !important;
+    margin-bottom: 22px !important;
+  }
+}
+
+/* Histórico da cliente no Admin: apenas contornos e separadores dourados. */
+.admin-page .admin-client-history {
+  border: 1px solid var(--color-gold-border) !important;
+}
+
+.admin-page .admin-client-history__section {
+  border-top-color: var(--color-gold-border) !important;
+}
+
+.admin-page .admin-client-history .admin-nail-record,
+.admin-page .admin-client-history .admin-nail-form,
+.admin-page .admin-client-history .admin-nail-records__empty,
+.admin-page .admin-client-history .admin-client-history__list article {
+  border-color: var(--color-gold-border) !important;
+}
+
+/* Status real dos atendimentos, somente nos cards do histórico administrativo. */
+.admin-page .admin-client-history .admin-client-history__list article.is-scheduled-status {
+  background-color: #eaf6ed !important;
+  border-color: #a7cdb0 !important;
+}
+
+.admin-page .admin-client-history .admin-client-history__list article.is-completed-status {
+  background-color: #fff5cf !important;
+  border-color: #e2c96f !important;
+}
+
+/* Elementos pontuais do formulário: fundo neutro e borda dourada no próprio controle. */
+.admin-page .admin-client-history .admin-nail-form__actions .cancel {
+  background: #eacdd6 !important;
+  background-image: none !important;
+  border: 1px solid var(--color-gold-border) !important;
+  color: #6d3445 !important;
+}
+
+.admin-page .admin-client-history .admin-nail-records__empty {
+  border: 1px solid var(--color-gold-border) !important;
+}
+
+/* Editar cadastro: bordas douradas somente no modal e na ficha de anamnese. */
+.admin-page .admin-client-editor {
+  border: 1px solid var(--color-gold-border) !important;
+}
+
+.admin-page .admin-client-editor > label > input,
+.admin-page .admin-client-editor > label > textarea,
+.admin-page .admin-anamnesis-card {
+  border: 1px solid var(--color-gold-border) !important;
+}
+
+.admin-page .admin-anamnesis-card__questions input {
+  border: 1px solid var(--color-gold-border) !important;
+}
+
+/* Avatar circular da cliente no painel Admin. */
+.admin-page .admin-client-card__avatar {
+  background: var(--gradient-primary-action) !important;
+  background-image: var(--gradient-primary-action) !important;
+  color: #fff !important;
+}
+
+/* Ação do WhatsApp: mantém o degradê rosa aprovado em todos os estados. */
+.admin-page .admin-message-item a,
+.admin-page .admin-message-item a:hover,
+.admin-page .admin-message-item a:focus-visible,
+.admin-page .admin-message-item a:active {
+  background: var(--gradient-primary-action) !important;
+  background-image: var(--gradient-primary-action) !important;
+  border-color: var(--color-gold-border) !important;
+  color: #fff !important;
+}
+
+/* Financeiro: seletor e navegação voltam ao padrão claro, com contorno dourado. */
+.admin-page .admin-finance-month-picker__selected,
+.admin-page .admin-finance-month-picker__selected.is-open {
+  background: linear-gradient(135deg, #f9e4e8, #efd5de) !important;
+  background-image: linear-gradient(135deg, #fffafb, #f7e9ee) !important;
+  border-color: var(--color-gold-border) !important;
+}
+
+.admin-page .admin-finance-month-picker__quick > button,
+.admin-page .admin-finance-month-picker__quick > button:hover,
+.admin-page .admin-finance-month-picker__quick > button:focus-visible,
+.admin-page .admin-finance-month-picker__quick > button:active {
+  background: #fcf0f2 !important;
+  background-image: none !important;
+  border-color: var(--color-gold-border) !important;
+  color: #513f44 !important;
+}
+
+/* Configuração de horários: o card e cada controle do fluxo de horários
+   disponíveis compartilham a mesma moldura dourada, sem alterar a lógica. */
+.admin-page .admin-schedule-config-card,
+.admin-page .admin-schedule-config-card .admin-schedule-config-panel,
+.admin-page .admin-schedule-config-card .admin-manual-month-calendar,
+.admin-page .admin-schedule-config-card .admin-schedule-config-manual-section,
+.admin-page .admin-schedule-config-card .admin-friendly-time-picker,
+.admin-page .admin-schedule-config-card .admin-friendly-time-picker__display,
+.admin-page .admin-schedule-config-card .admin-schedule-config-current-date,
+.admin-page .admin-schedule-config-card .admin-manual-times__empty,
+.admin-page .admin-schedule-config-card .admin-schedule-config-editor,
+.admin-page .admin-schedule-config-card .admin-schedule-config-time {
+  border-color: var(--color-gold-border) !important;
+}
+
+.admin-page .admin-schedule-config-card .admin-manual-month-calendar__grid button:not(.is-past),
+.admin-page .admin-schedule-config-card .admin-manual-week-day,
+.admin-page .admin-schedule-config-card .admin-schedule-config-times-grid button,
+.admin-page .admin-schedule-config-card .admin-friendly-time-picker__controls input,
+.admin-page .admin-schedule-config-card .admin-schedule-config-add-inline input,
+.admin-page .admin-schedule-config-card .admin-schedule-config-editor__actions input,
+.admin-page .admin-schedule-config-card select {
+  border-color: var(--color-gold-border) !important;
+}
+
+.admin-page .admin-schedule-config-card .admin-friendly-time-picker__controls input:focus,
+.admin-page .admin-schedule-config-card .admin-schedule-config-add-inline input:focus,
+.admin-page .admin-schedule-config-card .admin-schedule-config-editor__actions input:focus,
+.admin-page .admin-schedule-config-card select:focus {
+  border-color: var(--color-gold-border) !important;
+  box-shadow: 0 0 0 3px rgba(198, 161, 91, .14) !important;
+}
+
+.admin-page .admin-schedule-config-card .admin-schedule-config-add-inline > button,
+.admin-page .admin-schedule-config-card .admin-schedule-config-editor__actions > button:not(.is-danger):not(.is-secondary) {
+  background: var(--gradient-primary-action) !important;
+  background-image: var(--gradient-primary-action) !important;
+  border: 1px solid var(--color-gold-border) !important;
+  color: #fff !important;
+}
+
+/* Configuração de serviços: cartões, campos e edição usam contorno dourado. */
+.admin-page .admin-service-form-card,
+.admin-page .admin-service-list-section,
+.admin-page .admin-service-price-field,
+.admin-page .admin-service-duration-field,
+.admin-page .admin-service-list-section__heading > strong,
+.admin-page .admin-service-summary-card,
+.admin-page .admin-service-summary-card__icon,
+.admin-page .admin-service-summary-card__actions {
+  border-color: var(--color-gold-border) !important;
+}
+
+.admin-page .admin-service-form-fields input,
+.admin-page .admin-service-form-card input,
+.admin-page .admin-service-form-card select,
+.admin-page .admin-service-summary-card input,
+.admin-page .admin-service-summary-card select {
+  border-color: var(--color-gold-border) !important;
+}
+
+.admin-page .admin-service-form-fields input:focus,
+.admin-page .admin-service-form-card input:focus,
+.admin-page .admin-service-form-card select:focus,
+.admin-page .admin-service-summary-card input:focus,
+.admin-page .admin-service-summary-card select:focus {
+  border-color: var(--color-gold-border) !important;
+  box-shadow: 0 0 0 3px rgba(198, 161, 91, .14) !important;
+}
+
+.admin-page .admin-service-form-card__save,
+.admin-page .admin-service-summary-card__actions .edit,
+.admin-page .admin-service-summary-card__actions .delete {
+  background: var(--gradient-primary-action) !important;
+  background-image: var(--gradient-primary-action) !important;
+  border: 1px solid var(--color-gold-border) !important;
+  color: #fff !important;
+}
+
+/* Bloquear horários: todos os níveis visuais recebem a moldura dourada. */
+.admin-page .admin-block-manager,
+.admin-page .admin-block-manager .admin-manual-week-picker,
+.admin-page .admin-block-manager .admin-manual-month-calendar,
+.admin-page .admin-block-date-row,
+.admin-page .admin-block-times,
+.admin-page .admin-empty,
+.admin-page .admin-block-submit-row {
+  border-color: var(--color-gold-border) !important;
+}
+
+.admin-page .admin-block-item {
+  border: 1px solid var(--color-gold-border) !important;
+}
+
+.admin-page .admin-block-manager .admin-manual-month-calendar__grid button:not(.is-past),
+.admin-page .admin-block-manager .admin-manual-week-day,
+.admin-page .admin-block-time,
+.admin-page .admin-block-submit-row input,
+.admin-page .admin-block-form input,
+.admin-page .admin-block-date-row input {
+  border-color: var(--color-gold-border) !important;
+}
+
+.admin-page .admin-block-submit-row input:focus,
+.admin-page .admin-block-form input:focus,
+.admin-page .admin-block-date-row input:focus {
+  border-color: var(--color-gold-border) !important;
+  box-shadow: 0 0 0 3px rgba(198, 161, 91, .14) !important;
+}
+
+.admin-page .admin-block-submit-row button,
+.admin-page .admin-block-item button {
+  background: var(--gradient-primary-action) !important;
+  background-image: var(--gradient-primary-action) !important;
+  border: 1px solid var(--color-gold-border) !important;
+  color: #fff !important;
+}

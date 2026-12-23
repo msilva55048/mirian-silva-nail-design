@@ -2,11 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import ts from "typescript";
+import {appSource as currentSource} from "./support/appSource.mjs";
 
-const appSource = readFileSync(
-    process.env.MIRIAN_AUTH_APP_SOURCE ?? new URL("../src/App.tsx", import.meta.url),
-    "utf8",
-);
+const appSource = process.env.MIRIAN_AUTH_APP_SOURCE ? readFileSync(process.env.MIRIAN_AUTH_APP_SOURCE, "utf8") : currentSource;
 const sourceFile = ts.createSourceFile("App.tsx", appSource, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
 const ADMIN_EMAIL = "mirian201420@gmail.com";
 
@@ -23,7 +21,7 @@ function getClientAuthEffect() {
         ts.forEachChild(node, visit);
     };
     visit(sourceFile);
-    assert.ok(callbackSource, "the real client auth effect exists in App.tsx");
+    assert.ok(callbackSource, "the real client auth effect exists");
     return new Function(ts.transpile(`const extractedEffect = ${callbackSource}; return extractedEffect;`))();
 }
 
@@ -40,7 +38,7 @@ function getAdminAuthEffect() {
         ts.forEachChild(node, visit);
     };
     visit(sourceFile);
-    assert.ok(callbackSource, "the real Admin auth effect exists in App.tsx");
+    assert.ok(callbackSource, "the real Admin auth effect exists");
     return new Function(ts.transpile(`const extractedEffect = ${callbackSource}; return extractedEffect;`))();
 }
 
@@ -51,7 +49,7 @@ function getFunctionSource(name) {
         ts.forEachChild(node, visit);
     };
     visit(sourceFile);
-    assert.ok(functionNode, `function ${name} exists in App.tsx`);
+    assert.ok(functionNode, `function ${name} exists`);
     return ts.transpile(functionNode.getText(sourceFile));
 }
 

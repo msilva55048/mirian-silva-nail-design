@@ -4,6 +4,7 @@ import {readFile} from 'node:fs/promises';
 import {PGlite} from '@electric-sql/pglite';
 import ts from 'typescript';
 import {formatDateForInput} from '../src/shared/domain.ts';
+import {appSource} from "./support/appSource.mjs";
 
 const db = new PGlite();
 const schema = `
@@ -129,7 +130,7 @@ test('reminder uniqueness preserves old delivery rows and allows one reminder pe
     assert.equal(reminders.filter(x=>x.status==='processed').length,1);
 });
 
-const app = await readFile(new URL('../src/App.tsx', import.meta.url), 'utf8');
+const app = appSource;
 const tree = ts.createSourceFile('App.tsx', app, 99, true, ts.ScriptKind.TSX);
 function source(name) {let found;function walk(n) {if(ts.isFunctionDeclaration(n)&&n.name?.text===name)found=n.getText(tree);ts.forEachChild(n,walk);}walk(tree);assert(found);return ts.transpile(found);}
 test('real ADM agenda and client display agree for a persisted reopened appointment, including Sunday', () => {

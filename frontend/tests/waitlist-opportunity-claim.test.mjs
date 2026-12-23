@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import {PGlite} from "@electric-sql/pglite";
+import {appSource} from "./support/appSource.mjs";
 
 const migration = await readFile(new URL("../supabase/migrations/20260914100000_fix_waitlist_opportunity_claim_contract.sql", import.meta.url), "utf8");
 const claim = async (db, opportunityId) => (await db.query("select claim_waitlist_opportunity($1) as result", [opportunityId])).rows[0].result;
@@ -67,7 +68,7 @@ test("claim da oportunidade protege autorização, contrato, bloqueios e idempot
 });
 
 test("migration mantém lock, identidade por auth e a UI trata respostas controladas", async () => {
-    const app = await readFile(new URL("../src/App.tsx", import.meta.url), "utf8");
+    const app = appSource;
     assert.match(migration, /auth\.uid\(\)/i);
     assert.match(migration, /for update/i);
     assert.match(migration, /pg_advisory_xact_lock/i);

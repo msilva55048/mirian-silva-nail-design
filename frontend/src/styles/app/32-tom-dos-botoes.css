@@ -1,0 +1,17 @@
+/* Tom dos botões (12/2026): mesmos rosés, um pouco mais vivos. Complementa os
+   valores ajustados nas regras acima onde o estilo original tinha prioridade maior. */
+#root :is(.client-logged-page, .admin-page, .home) :is(.client-week-picker__nav, .booking-time, .profile-photo__controls label):not(:disabled),
+#root .admin-page :is(.admin-manual-month-calendar__header, .admin-manual-times) button:not(:disabled):not(.is-selected),
+#root .admin-page .admin-waiting-list__form-actions button:first-child:not(:disabled),
+#root .admin-page .admin-appointment-edit-modal button.cancel:not(:disabled) { background: #fcf0f2 !important; }
+#root#root :is(.client-logged-page, .home) .booking-time--selected:not(:disabled) { background: #b96c79 !important; border-color: #b96c79 !important; color: #fff !important; }
+#root :is(.client-logged-page, .admin-page, .home) :is(.client-modal__close, .admin-modal__close),
+#root :is(.client-logged-page, .admin-page, .home) .profile-photo__controls label,
+#root .admin-page .admin-nail-form__file-button { background: #f4dce0 !important; }
+#root :is(.client-logged-page, .home) .client-month-calendar__day.is-selected { background: #edd5d9 !important; }
+#root .admin-page .admin-waiting-list__add-button { background: #b86c79 !important; }
+#root .admin-page .admin-waiting-list__form-actions button:last-child { background: #edd5dc !important; }
+#root .admin-page .admin-appointment-edit-modal .admin-manual-month-calendar__grid button:not(:disabled):not(.is-selected) { background: #fff !important; }
+#root#root :is(.client-logged-page, .home) .client-week-picker__nav:not(:disabled),
+#root .admin-page .admin-finance-month-select > button { background: #fcf0f2 !important; }
+#root#root :is(.client-logged-page, .home) .client-month-calendar__day.is-selected { background: #edd5d9 !important; }

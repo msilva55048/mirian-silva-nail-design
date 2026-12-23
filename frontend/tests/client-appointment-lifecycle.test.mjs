@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {PGlite} from '@electric-sql/pglite';
 import ts from 'typescript';
+import {appSource} from "./support/appSource.mjs";
 
-const app = readFileSync('src/App.tsx', 'utf8');
+const app = appSource;
 const sql = readFileSync('supabase/migrations/20260912180000_client_appointment_lifecycle.sql', 'utf8');
 const marker = readFileSync('supabase/migrations/20260912170000_persist_confirmation_action.sql', 'utf8');
 const tree = ts.createSourceFile('App.tsx', app, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);

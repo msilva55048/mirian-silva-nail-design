@@ -3,8 +3,9 @@ import {readFile} from "node:fs/promises";
 import {test} from "node:test";
 import ts from "typescript";
 import {formatDateForInput} from "../src/shared/domain.ts";
+import {appSource} from "./support/appSource.mjs";
 
-const app = await readFile(new URL("../src/App.tsx", import.meta.url), "utf8");
+const app = appSource;
 const sourceFile = ts.createSourceFile("App.tsx", app, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
 
 function findNode(predicate) {

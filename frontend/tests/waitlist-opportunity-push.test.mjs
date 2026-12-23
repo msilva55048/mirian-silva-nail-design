@@ -1,11 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import {appSource} from "./support/appSource.mjs";
 
 const migration = fs.readFileSync("supabase/migrations/20260912140000_waitlist_opportunity_push.sql", "utf8");
 const dismissMigration = fs.readFileSync("supabase/migrations/20260915120000_waitlist_opportunity_dismiss.sql", "utf8");
 const fn = fs.readFileSync("supabase/functions/waitlist-opportunity-push/index.ts", "utf8");
-const app = fs.readFileSync("src/App.tsx", "utf8");
+const app = appSource;
 const serviceWorker = fs.readFileSync("public/push-sw.js", "utf8");
 
 test("dispatcher de oportunidades é separado e idempotente", () => {
@@ -40,13 +41,13 @@ test("deep-link consulta oportunidade pelo backend e registra abertura", () => {
   assert.match(app, /dismiss_waitlist_opportunity/);
   assert.match(app, /if \(clientOpportunity\) \{\s*await claimClientOpportunity\(\)/);
   assert.doesNotMatch(app, /debugOpportunity|OpportunityDebugRootBanner|Diagnóstico Opportunity/);
-  const opportunityEffect = app.slice(app.indexOf('const opportunityId ='), app.indexOf('async function toggleClientPush'));
+  const opportunityEffect = app.slice(app.indexOf('const opportunityId ='), app.indexOf('async function claimClientOpportunity'));
   assert.doesNotMatch(opportunityEffect, /setClientAccountSection\("appointments"\);/);
   assert.doesNotMatch(opportunityEffect, /setShowClientAccount\(true\);/);
 });
 
 test("deep-link de opportunity tem prioridade sobre section=appointments", () => {
-  const opportunityEffect = app.slice(app.indexOf('const opportunityId ='), app.indexOf('async function toggleClientPush'));
+  const opportunityEffect = app.slice(app.indexOf('const opportunityId ='), app.indexOf('async function claimClientOpportunity'));
   assert.match(opportunityEffect, /let active = true/);
   assert.match(opportunityEffect, /if \(!active\) return;[\s\S]*setShowClientAccount\(false\);/);
   assert.match(opportunityEffect, /return \(\) => \{\s*active = false;/);

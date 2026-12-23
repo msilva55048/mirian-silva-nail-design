@@ -1,0 +1,372 @@
+/* Central de notificações no mesmo padrão compacto dos cartões de serviço. */
+.client-logged-page .client-modal.client-notifications-modal {
+  width: min(100%, 480px) !important;
+  max-height: min(76dvh, 620px) !important;
+  padding: 18px !important;
+  border: 1px solid #eadfe0 !important;
+  border-radius: 16px !important;
+  background: #fff !important;
+  box-shadow: 0 16px 44px rgba(83, 48, 58, .12) !important;
+}
+
+.client-logged-page .client-notifications-modal__header {
+  align-items: center;
+  gap: 10px;
+  padding-right: 38px;
+}
+
+.client-logged-page .client-notifications-modal__header h2 {
+  margin: 2px 0 0;
+  color: #4d3e42;
+  font-size: 1.3rem;
+  line-height: 1.2;
+}
+
+.client-logged-page .client-notifications-modal__header .client-modal__eyebrow {
+  margin: 0;
+  color: #a87580;
+  font-size: .68rem;
+  letter-spacing: .1em;
+}
+
+.client-logged-page .client-notifications-modal__header > button {
+  max-width: 124px;
+  padding: 7px 9px;
+  border: 1px solid #eacdd0 !important;
+  border-radius: 9px;
+  background: #f4dce0;
+  color: #845e67;
+  font-size: .72rem !important;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.client-logged-page .client-notifications-modal .client-modal__close {
+  top: 14px !important;
+  right: 14px !important;
+  width: 34px !important;
+  height: 34px !important;
+  border: 1px solid #eacdd0 !important;
+  border-radius: 9px !important;
+  background: #f3e0e3 !important;
+  color: #845e67 !important;
+  font-size: 1.15rem !important;
+}
+
+.client-logged-page .client-notification-push-control {
+  gap: 10px;
+  margin-top: 12px !important;
+  padding: 10px 12px !important;
+  border: 1px solid #eadfe0 !important;
+  border-radius: 11px !important;
+  background: #fff !important;
+}
+
+.client-logged-page .client-notification-push-control__copy strong {
+  color: #54464a;
+  font-size: .85rem !important;
+}
+
+.client-logged-page .client-notification-push-control__copy span {
+  color: #85797c !important;
+  font-size: .72rem !important;
+}
+
+.client-logged-page .client-notifications-list {
+  gap: 7px !important;
+  margin-top: 10px !important;
+}
+
+.client-logged-page .client-notification-item,
+.client-logged-page .client-notification-item.is-unread {
+  gap: 4px !important;
+  padding: 10px 11px !important;
+  border: 1px solid #eacdd0 !important;
+  border-radius: 11px !important;
+  background: #fcf0f2 !important;
+  color: #514448 !important;
+  box-shadow: none !important;
+}
+
+.client-logged-page .client-notification-item.is-unread {
+  background: #f3e0e3 !important;
+}
+
+.client-logged-page .client-notification-item strong {
+  color: #54464a;
+  font-size: .84rem !important;
+}
+
+.client-logged-page .client-notification-item p {
+  color: #75686c !important;
+  font-size: .78rem;
+  line-height: 1.4;
+}
+
+.client-logged-page .client-notification-item small {
+  color: #96898c !important;
+  font-size: .68rem !important;
+}
+
+.client-logged-page .client-notifications-modal .client-account__empty {
+  padding: 14px !important;
+  border: 1px solid #eadfe0 !important;
+  border-radius: 11px !important;
+  background: #fbf6f4 !important;
+  color: #75686c !important;
+  font-size: .84rem;
+}
+
+@media (max-width: 560px) {
+  .client-logged-page .client-modal.client-notifications-modal {
+    width: min(100%, 460px) !important;
+    max-height: min(74dvh, 600px) !important;
+    padding: 16px !important;
+    border-radius: 15px !important;
+  }
+
+  .client-logged-page .client-notifications-modal__header h2 {
+    font-size: 1.2rem;
+  }
+}
+
+/* Conta da cliente: envelope e dados com o mesmo contorno dourado discreto. */
+.client-modal.client-modal--account {
+  border: 1px solid var(--color-gold-border) !important;
+}
+
+/* Central de notificações da Cliente: somente acabamento visual dourado. */
+.client-modal.client-notifications-modal {
+  border: 1px solid var(--color-gold-border) !important;
+}
+
+/* Shared notification-center shell. These rules also make the client modal
+   available to the separately rendered admin route. */
+.client-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  background: rgba(31, 19, 23, .58);
+  backdrop-filter: blur(7px);
+}
+
+.client-modal {
+  position: relative;
+  width: min(100%, 520px);
+  max-height: calc(100vh - 36px);
+  overflow: auto;
+  box-sizing: border-box;
+  border-radius: 24px;
+  padding: 28px;
+  background: #fff;
+  color: #35272c;
+  box-shadow: 0 24px 80px rgba(33, 17, 22, .28);
+}
+
+.client-modal__close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  width: 38px;
+  height: 38px;
+  border: 0;
+  border-radius: 50%;
+  background: #ecd2d9;
+  color: #6d3445;
+  font-size: 1.35rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.client-modal__eyebrow {
+  display: block;
+  margin-bottom: 6px;
+  color: #a05b70;
+  font-size: .75rem;
+  font-weight: 900;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+
+.client-modal h2 {
+  margin: 0;
+  color: #392a2f;
+}
+
+.client-notifications-modal {
+  max-height: min(78vh, 680px);
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+
+.client-notifications-modal__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.client-notifications-list {
+  display: grid;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.client-notification-push-control {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+  border: 1px solid var(--color-gold-border);
+  border-radius: 12px;
+  padding: 12px 14px;
+  margin-top: 14px;
+  background: #fffdf9;
+}
+
+.client-notification-push-control__copy {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+}
+
+.client-notification-push-control__copy strong {
+  font-size: .9rem;
+}
+
+.client-notification-push-control__copy span {
+  color: #806c74;
+  font-size: .76rem;
+}
+
+.client-notification-push-toggle {
+  position: relative;
+  flex: 0 0 auto;
+  width: 54px;
+  height: 30px;
+  border: 0;
+  border-radius: 999px;
+  padding: 0;
+  background: #bd5364;
+  cursor: pointer;
+  transition: background .2s ease;
+}
+
+.client-notification-push-toggle.is-active {
+  background: #4d9b68;
+}
+
+.client-notification-push-toggle:disabled {
+  cursor: wait;
+  opacity: .65;
+}
+
+.client-notification-push-toggle::after {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .2);
+  content: "";
+  transition: transform .2s ease;
+}
+
+.client-notification-push-toggle.is-active::after {
+  transform: translateX(24px);
+}
+
+.client-notifications-modal .client-account__empty {
+  padding: 18px;
+  border: 1px solid var(--color-gold-border);
+  border-radius: 14px;
+  background: #faf5f7;
+  color: #80666e;
+  text-align: center;
+}
+
+.admin-notifications-modal .client-notifications-list > .client-account__empty {
+  display: grid;
+  min-height: 92px;
+  place-items: center;
+  box-sizing: border-box;
+  margin: 0;
+}
+
+.admin-notifications-modal {
+  max-height: min(calc(100dvh - 32px), 680px);
+}
+
+.admin-notifications-message {
+  margin: 10px 2px 0;
+  color: #80666e;
+  font-size: .82rem;
+  line-height: 1.5;
+}
+
+.admin-notifications-retry {
+  margin: 10px 0 0;
+  padding: 8px 12px;
+  border: 1px solid var(--color-gold-border);
+  border-radius: 999px;
+  background: #f8e3e9;
+  color: #8a3f62;
+  font: inherit;
+  cursor: pointer;
+}
+
+.admin-notifications-retry:disabled {
+  cursor: wait;
+  opacity: .65;
+}
+
+@media (max-width: 560px) {
+  .admin-notifications-modal {
+    padding: 24px 18px;
+    border-radius: 20px;
+  }
+
+  .admin-notifications-modal .client-notifications-modal__header {
+    padding-right: 34px;
+  }
+}
+
+.client-modal.client-notifications-modal .client-notification-push-control,
+.client-modal.client-notifications-modal .client-notification-item,
+.client-modal.client-notifications-modal .client-account__empty {
+  border: 1px solid var(--color-gold-border) !important;
+  border-color: var(--color-gold-border) !important;
+}
+
+.client-modal.client-modal--account .client-account__profile > div {
+  border: 1px solid var(--color-gold-border) !important;
+  border-radius: 14px !important;
+}
+
+.client-modal.client-modal--account .client-account__appointment {
+  border-color: var(--color-gold-border) !important;
+}
+
+.client-modal.client-modal--account .client-account__status {
+  border: 1px solid var(--color-gold-border) !important;
+}
+
+.client-modal.client-modal--account .client-account__referral-summary {
+  border-color: var(--color-gold-border) !important;
+}
+
+.client-modal.client-modal--account .client-waitlist-calendar {
+  border: 1px solid var(--color-gold-border) !important;
+}
+
+.client-modal.client-modal--account .client-waitlist-request {
+  border-color: var(--color-gold-border) !important;
+}

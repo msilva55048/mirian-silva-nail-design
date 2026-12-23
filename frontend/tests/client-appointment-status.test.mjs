@@ -1,8 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import {appSource} from "./support/appSource.mjs";
 
-const source = fs.readFileSync("src/App.tsx", "utf8");
+const source = appSource;
 const migration = fs.readFileSync("supabase/migrations/20260912160000_client_confirmation_status.sql", "utf8");
 
 test("status visual da cliente respeita precedência e confirmação persistente", () => {

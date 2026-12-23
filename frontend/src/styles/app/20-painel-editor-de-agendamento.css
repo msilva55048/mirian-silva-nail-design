@@ -1,0 +1,267 @@
+/* Modal de edição no mesmo padrão compacto e neutro da agenda. */
+.admin-page .admin-appointment-edit-backdrop {
+  padding: 12px !important;
+  background: rgba(42, 34, 37, .48) !important;
+  backdrop-filter: blur(5px) !important;
+}
+
+.admin-page .admin-appointment-edit-modal {
+  width: min(100%, 560px) !important;
+  max-height: calc(100dvh - 24px) !important;
+  overflow-x: hidden !important;
+  border: 1px solid #eadfe0 !important;
+  border-radius: 15px !important;
+  background: #fff !important;
+  box-shadow: 0 18px 50px rgba(52, 38, 43, .18) !important;
+}
+
+.admin-page .admin-appointment-edit-modal .admin-modal__header {
+  align-items: center !important;
+  padding: 16px 17px 12px !important;
+  border-bottom: 1px solid #f0e9eb !important;
+}
+
+.admin-page .admin-appointment-edit-modal .admin-modal__header h2 {
+  color: #342b2f !important;
+  font-size: 1.18rem !important;
+  font-weight: 700 !important;
+}
+
+.admin-page .admin-appointment-edit-modal .admin-modal__header p {
+  margin-top: 4px !important;
+  color: #887b7f !important;
+  font-size: .82rem !important;
+}
+
+.admin-page .admin-appointment-edit-modal .admin-modal__close {
+  width: 34px !important;
+  height: 34px !important;
+  border: 1px solid #eacdd0 !important;
+  border-radius: 9px !important;
+  background: #f3e1e4 !important;
+  color: #66595e !important;
+  font-size: 1.12rem !important;
+}
+
+.admin-page .admin-appointment-edit-modal .admin-modal__body {
+  padding: 14px 17px 17px !important;
+}
+
+.admin-page .admin-appointment-edit-modal .admin-edit-form {
+  gap: 10px !important;
+}
+
+.admin-page .admin-appointment-edit-modal .admin-edit-form label,
+.admin-page .admin-appointment-edit-modal .admin-edit-date-time__label {
+  gap: 5px !important;
+  color: #51464a !important;
+  font-size: .77rem !important;
+  font-weight: 700 !important;
+}
+
+.admin-page .admin-appointment-edit-modal .admin-edit-form input,
+.admin-page .admin-appointment-edit-modal .admin-edit-form textarea,
+.admin-page .admin-appointment-edit-modal .admin-edit-form select,
+.admin-page .admin-appointment-edit-modal .admin-edit-date-time__toggle {
+  min-height: 40px !important;
+  padding: 8px 10px !important;
+  border: 1px solid #eadfe0 !important;
+  border-radius: 9px !important;
+  background: #fff !important;
+  color: #44383d !important;
+  font-size: .84rem !important;
+  box-shadow: none !important;
+}
+
+.admin-page .admin-appointment-edit-modal .admin-edit-date-time__toggle {
+  border: 1px solid #eacdd0 !important;
+}
+
+.admin-page .admin-appointment-edit-modal .admin-edit-form textarea {
+  min-height: 68px !important;
+  resize: vertical !important;
+}
+
+.admin-page .admin-appointment-edit-modal .admin-edit-date-time__picker {
+  gap: 10px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+.admin-page .admin-appointment-edit-modal .admin-edit-date-time__icon,
+.admin-page .admin-appointment-edit-modal .admin-edit-date-time__chevron {
+  width: 34px !important;
+  height: 34px !important;
+  border: 1px solid #eadfe0 !important;
+  border-radius: 8px !important;
+  background: #fbf7f5 !important;
+  color: #76666b !important;
+  box-shadow: none !important;
+}
+
+.admin-page .admin-appointment-edit-modal .admin-edit-date-time__selected small,
+.admin-page .admin-appointment-edit-modal .admin-edit-date-time__times-heading span {
+  color: #887b7f !important;
+}
+
+.admin-page .admin-appointment-edit-modal .admin-edit-date-time__selected strong,
+.admin-page .admin-appointment-edit-modal .admin-edit-date-time__times-heading {
+  color: #44383d !important;
+}
+
+.admin-page .admin-appointment-edit-modal .admin-edit-date-time__time {
+  border: 1px solid #eadfe0 !important;
+  border-radius: 7px !important;
+  background: #f7eff1 !important;
+  color: #805663 !important;
+}
+
+.admin-page .admin-appointment-edit-modal .admin-manual-week-picker__month button,
+.admin-page .admin-appointment-edit-modal .admin-manual-week-picker__navs button {
+  width: 34px !important;
+  height: 34px !important;
+  border: 1px solid #eacdd0 !important;
+  border-radius: 8px !important;
+  background: #fff !important;
+  color: #66595e !important;
+}
+
+.admin-page .admin-appointment-edit-modal .admin-manual-week-day,
+.admin-page .admin-appointment-edit-modal .admin-manual-times button {
+  min-height: 36px !important;
+  border: 1px solid #eacdd0 !important;
+  border-radius: 8px !important;
+  background: #fff !important;
+  color: #51464a !important;
+  box-shadow: none !important;
+}
+
+.admin-page .admin-appointment-edit-modal .admin-manual-week-day.is-selected,
+.admin-page .admin-appointment-edit-modal .admin-manual-times button.is-selected {
+  border-color: #eacdd4 !important;
+  background: #edd5dc !important;
+  color: #805663 !important;
+}
+
+.admin-page .admin-appointment-edit-modal .admin-manual-week-day span {
+  color: #887b7f !important;
+}
+
+.admin-page .admin-appointment-edit-modal .admin-manual-week-day.is-selected span {
+  color: #805663 !important;
+}
+
+/* No editor de agendamento, mantenha só o calendário mensal, em tamanho maior. */
+.admin-page .admin-appointment-edit-modal .admin-manual-week-picker__top,
+.admin-page .admin-appointment-edit-modal .admin-manual-week-days {
+  display: none !important;
+}
+
+.admin-page .admin-appointment-edit-modal .admin-manual-week-picker {
+  gap: 0 !important;
+}
+
+.admin-page .admin-appointment-edit-modal .admin-manual-month-calendar {
+  width: 100% !important;
+  padding: 12px !important;
+  border: 1px solid #eadfe0 !important;
+  border-radius: 11px !important;
+  background: #fff !important;
+}
+
+.admin-page .admin-appointment-edit-modal .admin-manual-month-calendar__header {
+  margin-bottom: 9px !important;
+}
+
+.admin-page .admin-appointment-edit-modal .admin-manual-month-calendar__header strong {
+  color: #44383d !important;
+  font-size: 1rem !important;
+}
+
+.admin-page .admin-appointment-edit-modal .admin-manual-month-calendar__header button {
+  width: 36px !important;
+  height: 36px !important;
+  border: 1px solid #eacdd0 !important;
+  border-radius: 8px !important;
+  background: #f3e1e4 !important;
+  color: #66595e !important;
+}
+
+.admin-page .admin-appointment-edit-modal .admin-manual-month-calendar__weekdays span {
+  color: #887b7f !important;
+  font-size: .68rem !important;
+}
+
+.admin-page .admin-appointment-edit-modal .admin-manual-month-calendar__grid {
+  gap: 6px !important;
+}
+
+.admin-page .admin-appointment-edit-modal .admin-manual-month-calendar__grid button {
+  min-height: 42px !important;
+  border: 1px solid #eacdd0 !important;
+  border-radius: 8px !important;
+  background: #f3e1e4 !important;
+  color: #51464a !important;
+  font-size: .84rem !important;
+  box-shadow: none !important;
+}
+
+.admin-page .admin-appointment-edit-modal .admin-manual-month-calendar__grid button.is-selected {
+  border-color: #eacdd4 !important;
+  background: #edd5dc !important;
+  color: #805663 !important;
+  font-weight: 800 !important;
+}
+
+.admin-page .admin-appointment-edit-modal .admin-edit-actions {
+  gap: 7px !important;
+  margin-top: 3px !important;
+}
+
+.admin-page .admin-appointment-edit-modal .admin-edit-actions button {
+  min-height: 38px !important;
+  padding: 8px 11px !important;
+  border: 1px solid #eacdd0 !important;
+  border-radius: 9px !important;
+  background: #f3e1e4 !important;
+  background-image: none !important;
+  color: #66595e !important;
+  font-size: .78rem !important;
+  font-weight: 700 !important;
+  box-shadow: none !important;
+}
+
+.admin-page .admin-appointment-edit-modal .admin-edit-actions .save {
+  border-color: #eacdd4 !important;
+  background: #edd5dc !important;
+  color: #805663 !important;
+}
+
+.admin-page .admin-appointment-edit-modal .admin-edit-actions .cancel,
+.admin-page .admin-appointment-edit-modal .admin-edit-actions .delete {
+  background: #fff !important;
+  color: #76666b !important;
+}
+
+.admin-page .admin-appointment-edit-modal .admin-edit-actions button:disabled {
+  opacity: .6 !important;
+  cursor: wait !important;
+}
+
+@media (max-width: 520px) {
+  .admin-page .admin-appointment-edit-modal {
+    width: min(100%, 430px) !important;
+    max-height: calc(100dvh - 20px) !important;
+  }
+
+  .admin-page .admin-appointment-edit-modal .admin-edit-form {
+    grid-template-columns: 1fr !important;
+  }
+
+  .admin-page .admin-appointment-edit-modal .admin-edit-actions button {
+    flex: 1 1 calc(50% - 7px) !important;
+  }
+}

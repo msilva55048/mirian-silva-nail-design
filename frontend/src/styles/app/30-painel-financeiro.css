@@ -1,0 +1,122 @@
+/* Compact Financeiro controls follow the admin calendar and card system. */
+.admin-page .admin-finance-month-select { position: relative; min-width: 0; }
+.admin-page .admin-finance-month-select > button {
+    display: flex; align-items: center; justify-content: space-between; gap: 14px;
+    min-height: 44px; min-width: 190px; padding: 0 14px;
+    border: 1px solid #eacdd2; border-radius: 11px; background: #fff;
+    color: #62545a; font: inherit; text-transform: none; cursor: pointer;
+}
+.admin-page .admin-finance-month-select > button.is-open { border-color: #c38b94; }
+.admin-page .admin-finance-month-options {
+    position: absolute; z-index: 30; inset: calc(100% + 6px) 0 auto auto;
+    width: min(270px, 82vw); max-height: min(340px, 55vh); overflow-y: auto;
+    padding: 6px; border: 1px solid #eadfe1; border-radius: 12px;
+    background: #fff; box-shadow: 0 12px 30px rgb(64 43 49 / 14%);
+}
+.admin-page .admin-finance-month-options > button {
+    display: block; width: 100%; min-height: 38px; padding: 8px 10px;
+    border: 0; border-radius: 8px; background: transparent; color: #62545a;
+    font: inherit; text-align: left; text-transform: none; cursor: pointer;
+}
+.admin-page .admin-finance-month-options > button:hover,
+.admin-page .admin-finance-month-options > button.is-selected { background: #efd5d9; color: #855f68; }
+.admin-page .admin-finance-metrics { gap: 9px; }
+.admin-page .admin-finance-metric { min-height: 112px; gap: 7px; padding: 13px; border-radius: 15px; }
+.admin-page .admin-finance-metric > div { font-size: .82rem; }
+.admin-page .admin-finance-metric i { width: 30px; height: 30px; border-radius: 9px; }
+.admin-page .admin-finance-metric > strong { font-size: clamp(1.25rem, 4vw, 1.65rem); }
+.admin-page .admin-finance-metric > small { font-size: .7rem; line-height: 1.25; }
+.admin-page .admin-finance-services-card__heading h2 { font-family: Georgia, "Times New Roman", serif; font-size: 1.12rem; font-weight: 600; }
+.admin-page .admin-finance-services-card__heading > span { text-transform: none; }
+.admin-page .admin-finance-toolbar--centered { justify-content: center; }
+.admin-page .admin-finance-toolbar--centered .admin-finance-month-select { flex: 0 1 auto; }
+.admin-page .admin-finance-toolbar--centered .admin-finance-month-select > button { min-width: 250px; }
+.admin-page .admin-finance-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.admin-page .admin-finance-metric { min-height: 102px; padding: 11px; }
+.admin-page .admin-finance-metric > div { font-size: .76rem; }
+.admin-page .admin-finance-metric > strong { font-size: clamp(.84rem, 3.25vw, 1.25rem); overflow-wrap: anywhere; }
+.admin-page .admin-finance-metric > small { font-size: .64rem; }
+@media (max-width: 560px) {
+    .admin-page .admin-finance-metric { min-height: 108px; padding: 12px; }
+    .admin-page .admin-finance-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px; }
+    .admin-page .admin-finance-metric { min-height: 126px; padding: 12px 9px; border-radius: 13px; gap: 9px; }
+    .admin-page .admin-finance-metric > div { align-items: flex-start; font-size: .8rem; line-height: 1.22; }
+    .admin-page .admin-finance-metric i { width: 24px; height: 24px; flex: 0 0 24px; }
+    .admin-page .admin-finance-metric > strong { font-size: clamp(.96rem, 3.9vw, 1.25rem); line-height: 1.2; }
+    .admin-page .admin-finance-metric > small { font-size: .7rem; line-height: 1.22; overflow-wrap: anywhere; }
+    .admin-page .admin-finance-toolbar--centered { justify-content: center; }
+    .admin-page .admin-finance-toolbar--centered .admin-finance-month-select { flex: 0 1 auto; }
+    .admin-page .admin-finance-toolbar--centered .admin-finance-month-select > button { width: auto; min-width: 250px; }
+}
+
+.admin-page .admin-service-manager--redesigned { display: grid; gap: 16px; }
+.admin-page .admin-service-page-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.admin-page .admin-service-page-heading h2 { margin: 0; color: #3f3034; font-family: Georgia, "Times New Roman", serif; font-size: clamp(1.35rem, 4.5vw, 1.7rem); }
+.admin-page .admin-service-page-heading > button { min-height: 44px; padding: 0 15px; border: 1px solid #eacdd2; border-radius: 11px; background: #b46976; color: #fff; font: inherit; font-weight: 700; cursor: pointer; white-space: nowrap; }
+.admin-page .admin-service-manager--redesigned .admin-service-list-section { margin: 0; padding: 17px; border: 1px solid #eadfe1; border-radius: 16px; background: #fff; }
+.admin-page .admin-service-manager--redesigned .admin-service-list-section { border-color: #eadfe1 !important; }
+.admin-page .admin-service-manager--redesigned .admin-service-list-section__heading { margin-bottom: 12px; }
+.admin-page .admin-service-manager--redesigned .admin-service-list-section__heading h3 { margin: 4px 0 0; color: #3f3034; font-family: Georgia, "Times New Roman", serif; font-size: 1.2rem; }
+.admin-page .admin-service-manager--redesigned .admin-service-cards { display: grid; grid-template-columns: 1fr; gap: 12px; }
+.admin-page .admin-service-card { display: grid; gap: 7px; min-width: 0; padding: 16px; border: 1px solid #eadfe1; border-radius: 15px; background: #fff; }
+.admin-page .admin-service-card__category { color: #a27881; font-size: .76rem; font-weight: 750; letter-spacing: .11em; }
+.admin-page .admin-service-card h3 { margin: 2px 0 0; color: #35272c; font-family: Georgia, "Times New Roman", serif; font-size: 1.2rem; line-height: 1.25; }
+.admin-page .admin-service-card > p { margin: 0; color: #8c8084; font-size: .88rem; }
+.admin-page .admin-service-card__footer { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 4px; padding-top: 11px; border-top: 1px solid #f0e8e9; }
+.admin-page .admin-service-card__footer > strong { color: #43353a; font-size: 1rem; }
+.admin-page .admin-service-card__status { color: #8c8084; font-size: .78rem; }
+.admin-page .admin-service-card__status.is-active { color: #718b7d; }
+.admin-page .admin-service-card__actions { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 3px; }
+.admin-page .admin-service-card__actions button { min-height: 38px; padding: 0 11px; border: 1px solid #eacdd2; border-radius: 9px; background: #fcf0f2; color: #765e65; font: inherit; font-size: .84rem; font-weight: 650; cursor: pointer; }
+.admin-page .admin-service-card__actions button.is-delete { color: #8a6268; }
+.admin-page .admin-service-card__actions button:disabled { opacity: .6; cursor: wait; }
+.admin-page .admin-service-delete-confirm { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-top: 10px; border-top: 1px solid #f0e8e9; }
+.admin-page .admin-service-delete-confirm > span { flex: 1 1 100%; color: #76686d; font-size: .84rem; }
+.admin-page .admin-service-delete-confirm > button { min-height: 36px; padding: 0 10px; border: 1px solid #eacdd2; border-radius: 8px; background: #fcf0f2; color: #765e65; font: inherit; font-size: .82rem; cursor: pointer; }
+.admin-page .admin-service-delete-confirm > button:last-child { background: #efd5d9; }
+.admin-page .admin-service-manager--redesigned .admin-service-form-card { padding: 17px; border: 1px solid #eadfe1; border-radius: 16px; background: #fff; }
+.admin-page .admin-service-manager--redesigned .admin-service-form-card__heading { margin-bottom: 14px; }
+.admin-page .admin-service-manager--redesigned .admin-service-form-card__heading h3 { margin: 4px 0 0; color: #3f3034; font-family: Georgia, "Times New Roman", serif; font-size: 1.25rem; }
+.admin-page .admin-service-manager--redesigned .admin-service-form-fields { display: grid; grid-template-columns: 1fr; gap: 13px; }
+.admin-page .admin-service-manager--redesigned .admin-service-form-fields label > span { color: #59494f; font-size: .88rem; font-weight: 650; letter-spacing: 0; }
+.admin-page .admin-service-manager--redesigned .admin-service-form-fields input { min-height: 45px; border: 1px solid #eadfe1; border-radius: 10px; }
+.admin-page .admin-service-manager--redesigned .admin-service-form-card__heading > button { display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 1px solid #eacdd2; border-radius: 9px; background: #f3e0e3; color: #765e65; font-size: 1.1rem; cursor: pointer; }
+.admin-page .admin-service-manager--redesigned .admin-service-card,
+.admin-page .admin-service-manager--redesigned .admin-service-card__actions button { border-color: #eadfe1 !important; }
+.admin-page .admin-service-manager--redesigned .admin-service-card__actions button {
+  border-color: #eacdd2 !important;
+}
+.admin-page .admin-service-entry { display: grid; gap: 15px; width: 100%; padding: 17px; border: 1px solid #eadfe1; border-radius: 15px; background: #fff; }
+.admin-page .admin-service-entry__heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.admin-page .admin-service-entry__heading > div { display: grid; gap: 4px; }
+.admin-page .admin-service-entry__heading > div > span { color: #a27881; font-size: .73rem; font-weight: 750; letter-spacing: .1em; }
+.admin-page .admin-service-entry__heading h3 { margin: 0; color: #3f3034; font-family: Georgia, "Times New Roman", serif; font-size: 1.28rem; }
+.admin-page .admin-service-entry__close { display: grid; place-items: center; width: 36px; height: 36px; border: 1px solid #eacdd2 !important; border-radius: 9px; background: #f3e0e3; color: #765e65; font-size: 1.15rem; cursor: pointer; }
+.admin-page .admin-service-entry__fields { display: grid; gap: 12px; }
+.admin-page .admin-service-entry__fields > label { display: grid; gap: 6px; color: #59494f; font-size: .88rem; font-weight: 650; }
+.admin-page .admin-service-entry__fields input { box-sizing: border-box; width: 100%; min-height: 44px; padding: 0 12px; border: 1px solid #eadfe1 !important; border-radius: 10px; background: #fff; color: #493b40; font: inherit; font-weight: 450; box-shadow: none !important; }
+.admin-page .admin-service-entry__price,
+.admin-page .admin-service-entry__duration { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; overflow: hidden; border: 1px solid #eadfe1 !important; border-radius: 10px; background: #fff; }
+.admin-page .admin-service-entry__price > span,
+.admin-page .admin-service-entry__duration > span { padding: 0 11px; color: #806a70; font-size: .84rem; font-weight: 600; }
+.admin-page .admin-service-entry__price input,
+.admin-page .admin-service-entry__duration input { border: 0 !important; border-radius: 0; }
+.admin-page .admin-service-entry__duration { grid-template-columns: minmax(0, 1fr) auto; }
+.admin-page .admin-service-entry__actions { display: flex; justify-content: flex-end; gap: 8px; padding-top: 2px; }
+.admin-page .admin-service-entry__actions > button { min-height: 39px; padding: 0 13px; border: 1px solid #eacdd2 !important; border-radius: 9px; background: #b46976; color: #fff; font: inherit; font-size: .88rem; font-weight: 700; cursor: pointer; }
+.admin-page .admin-service-entry__actions > button.is-secondary { background: #fcf0f2; color: #66575c; }
+.admin-page .admin-service-entry__actions > button:disabled,
+.admin-page .admin-service-entry__close:disabled { opacity: .55; cursor: wait; }
+@media (min-width: 700px) {
+    .admin-page .admin-service-manager--redesigned .admin-service-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .admin-page .admin-service-entry__fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .admin-page .admin-service-entry__fields > label:first-child { grid-column: 1 / -1; }
+}
+.admin-page .admin-manual-month-calendar__grid button.is-past:not(:disabled),
+.admin-page .admin-manual-week-day.is-past:not(:disabled) { opacity: 1; color: #8f5e69; border-color: #ead8dc; background: #fcf5f6; cursor: pointer; }
+.admin-page .admin-manual-month-calendar__grid button.is-past:not(:disabled).is-selected,
+.admin-page .admin-manual-week-day.is-past:not(:disabled).is-selected { color: #fff; border-color: #b87d87; background: #b87d87; }
+.admin-page .admin-manual-month-calendar__grid button.is-past:not(:disabled),
+.admin-page .admin-manual-week-day.is-past:not(:disabled) { opacity: 1; color: #8f5e69; border-color: #ead8dc; background: #fcf5f6; cursor: pointer; }
+.admin-page .admin-manual-month-calendar__grid button.is-past:not(:disabled).is-selected,
+.admin-page .admin-manual-week-day.is-past:not(:disabled).is-selected { color: #fff; border-color: #b87d87; background: #b87d87; }

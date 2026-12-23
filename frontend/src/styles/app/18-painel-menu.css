@@ -1,0 +1,326 @@
+/* Menu do ADM: duas colunas compactas, igual à navegação da cliente. */
+.admin-page .admin-dashboard-shell {
+  margin: 0 0 14px;
+  padding: 14px;
+  border: 1px solid #eadfe0;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 6px 18px rgba(83, 48, 58, .035);
+}
+
+.admin-page .admin-dashboard-shell .admin-header {
+  position: relative;
+  top: auto;
+  z-index: auto;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0;
+  padding: 0 0 12px;
+  border: 0 !important;
+  border-radius: 0;
+  background: transparent !important;
+  background-image: none !important;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+
+.admin-page .admin-dashboard-shell .admin-header h1 {
+  color: #342d2f !important;
+  font-size: clamp(1.25rem, 5vw, 1.55rem);
+  line-height: 1.15;
+}
+
+.admin-page .admin-dashboard-shell .admin-header p {
+  max-width: 31ch;
+  margin-top: 4px;
+  color: #7b7073 !important;
+  font-size: .78rem;
+  line-height: 1.35;
+}
+
+.admin-page .admin-dashboard-shell .admin-header__actions {
+  width: auto;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 7px;
+}
+
+.admin-page .admin-dashboard-shell .admin-header__actions .admin-push-button,
+.admin-page .admin-dashboard-shell .admin-header__actions .admin-push-button:hover,
+.admin-page .admin-dashboard-shell .admin-header__actions .admin-push-button:focus-visible {
+  width: 38px !important;
+  min-width: 38px;
+  height: 38px !important;
+  padding: 0 !important;
+  border: 1px solid #eacdd0 !important;
+  border-radius: 10px !important;
+  background: #f3e0e3 !important;
+  background-image: none !important;
+  color: #845e67 !important;
+  box-shadow: none !important;
+}
+
+.admin-page .admin-dashboard-shell .admin-header__actions > .admin-secondary-button:not(.admin-push-button),
+.admin-page .admin-dashboard-shell .admin-header__actions > .admin-secondary-button:not(.admin-push-button):hover,
+.admin-page .admin-dashboard-shell .admin-header__actions > .admin-secondary-button:not(.admin-push-button):focus-visible {
+  min-height: 38px;
+  padding: 8px 12px !important;
+  border: 1px solid #eacdd0 !important;
+  border-radius: 10px !important;
+  background: #f4dce0 !important;
+  background-image: none !important;
+  color: #845e67 !important;
+  box-shadow: none !important;
+  font-size: .82rem;
+  font-weight: 700;
+}
+
+.admin-page .admin-dashboard-nav {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 7px !important;
+  margin: 0 !important;
+}
+
+.admin-page .admin-dashboard-nav .admin-dashboard-card,
+.admin-page .admin-dashboard-nav .admin-dashboard-card:hover,
+.admin-page .admin-dashboard-nav .admin-dashboard-card:focus-visible {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  gap: 8px !important;
+  min-width: 0 !important;
+  min-height: 46px !important;
+  padding: 8px 10px !important;
+  border: 1px solid #eacdd0 !important;
+  border-radius: 11px !important;
+  background: #f3e0e3 !important;
+  background-image: none !important;
+  color: #66595d !important;
+  text-align: left !important;
+  box-shadow: none !important;
+  transition: background-color .15s ease, border-color .15s ease;
+}
+
+.admin-page .admin-dashboard-nav .admin-dashboard-card > span {
+  display: grid !important;
+  flex: 0 0 16px !important;
+  width: 16px !important;
+  place-items: center;
+  color: #8c7078 !important;
+  font-size: .82rem !important;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.admin-page .admin-dashboard-nav .admin-dashboard-card > strong {
+  min-width: 0;
+  margin: 0 !important;
+  color: inherit !important;
+  font-size: .79rem !important;
+  font-weight: 700 !important;
+  line-height: 1.18 !important;
+  overflow-wrap: anywhere;
+}
+
+.admin-page .admin-dashboard-nav .admin-dashboard-card.is-active,
+.admin-page .admin-dashboard-nav .admin-dashboard-card.is-active:hover,
+.admin-page .admin-dashboard-nav .admin-dashboard-card.is-active:focus-visible {
+  border-color: #dcbec4 !important;
+  background: #edd5d9 !important;
+  background-image: none !important;
+  color: #855c68 !important;
+}
+
+.admin-page .admin-dashboard-nav .admin-dashboard-card.is-active > span {
+  color: #855c68 !important;
+}
+
+/* O conteúdo preenche o viewport sem barras decorativas ou reserva inferior. */
+html,
+body,
+#root,
+.home,
+.admin-page,
+.client-logged-page {
+  min-height: 100dvh;
+}
+
+.home,
+.home > .hero,
+.admin-page {
+  padding-bottom: 0 !important;
+}
+
+.home > .hero {
+  height: 100dvh !important;
+  min-height: 100dvh !important;
+}
+
+.client-logged-page {
+  padding: 0 !important;
+  background-color: #fff !important;
+}
+
+.client-logged-page .client-fixed-bottom-bar {
+  display: none !important;
+}
+
+@media (max-width: 380px) {
+  .admin-page .admin-dashboard-shell { padding: 12px; }
+
+  .admin-page .admin-dashboard-shell .admin-header { gap: 6px; }
+
+  .admin-page .admin-dashboard-shell .admin-header__actions { gap: 5px; }
+
+  .admin-page .admin-dashboard-shell .admin-header__actions > .admin-secondary-button:not(.admin-push-button) {
+    padding-inline: 10px !important;
+  }
+
+  .admin-page .admin-dashboard-nav {
+    gap: 6px !important;
+  }
+
+  .admin-page .admin-dashboard-nav .admin-dashboard-card,
+  .admin-page .admin-dashboard-nav .admin-dashboard-card:hover,
+  .admin-page .admin-dashboard-nav .admin-dashboard-card:focus-visible {
+    gap: 6px !important;
+    padding-inline: 8px !important;
+  }
+
+  .admin-page .admin-dashboard-nav .admin-dashboard-card > strong {
+    font-size: .75rem !important;
+  }
+}
+.admin-page .admin-manual-month-calendar {
+  width: 100% !important;
+  padding: 12px !important;
+  border: 1px solid #eadfe0 !important;
+  border-radius: 15px !important;
+  background: #fff !important;
+  box-shadow: 0 8px 24px rgba(70, 45, 55, .04) !important;
+}
+
+.admin-page .admin-manual-month-calendar__header {
+  display: grid !important;
+  grid-template-columns: 36px minmax(0, 1fr) 36px !important;
+  align-items: center !important;
+  gap: 8px !important;
+  margin-bottom: 12px !important;
+  text-align: center !important;
+}
+
+.admin-page .admin-manual-month-calendar__header strong {
+  color: #35272c !important;
+  font-size: 1rem !important;
+  text-transform: capitalize;
+}
+
+.admin-page .admin-manual-month-calendar__header button {
+  width: 36px !important;
+  height: 36px !important;
+  min-width: 36px !important;
+  padding: 0 !important;
+  border: 1px solid #eacdd0 !important;
+  border-radius: 10px !important;
+  background: #fff !important;
+  color: #80666e !important;
+}
+
+.admin-page .admin-manual-month-calendar__weekdays,
+.admin-page .admin-manual-month-calendar__grid {
+  display: grid !important;
+  grid-template-columns: repeat(7, minmax(0, 1fr)) !important;
+  gap: 5px !important;
+}
+
+.admin-page .admin-manual-month-calendar__weekdays {
+  margin-bottom: 6px !important;
+  color: #8b7b80 !important;
+  font-size: .67rem !important;
+  font-weight: 700 !important;
+  text-align: center !important;
+}
+
+.admin-page .admin-manual-month-calendar__grid button {
+  display: flex !important;
+  min-width: 0 !important;
+  min-height: 42px !important;
+  height: auto !important;
+  aspect-ratio: 1 / 1 !important;
+  flex-direction: column !important;
+  align-items: flex-start !important;
+  justify-content: center !important;
+  gap: 2px !important;
+  padding: 6px !important;
+  border: 1px solid #eacdd0 !important;
+  border-radius: 9px !important;
+  background: #fff !important;
+  background-image: none !important;
+  color: #51464a !important;
+  font-size: .82rem !important;
+  text-align: left !important;
+  box-shadow: none !important;
+}
+
+.admin-page .admin-manual-month-calendar__grid button.is-selected {
+  border-color: #c995a0 !important;
+  background: #ebd1d7 !important;
+  background-image: none !important;
+  color: #815966 !important;
+  font-weight: 700 !important;
+}
+
+.admin-page .admin-manual-month-calendar__grid button.is-history {
+  color: #9b8f93 !important;
+}
+
+.admin-page .admin-manual-month-calendar__grid button small {
+  display: block !important;
+  width: 100% !important;
+  overflow: hidden !important;
+  color: inherit !important;
+  font-size: .56rem !important;
+  font-weight: 700 !important;
+  line-height: 1.15 !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+
+.admin-page .admin-manual-month-calendar__grid button.is-selected:has(small) {
+  min-height: 52px !important;
+  aspect-ratio: auto !important;
+}
+
+.admin-page .admin-pending-messages-link {
+  display: flex !important;
+  width: 100% !important;
+  min-height: 46px !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 12px !important;
+  margin: 10px 0 !important;
+  padding: 10px 13px !important;
+  border: 1px solid #eacdd0 !important;
+  border-radius: 11px !important;
+  background: #fcf0f2 !important;
+  color: #805a65 !important;
+  font-size: .88rem !important;
+  font-weight: 700 !important;
+  text-align: left !important;
+}
+
+.admin-page .admin-pending-messages-link strong {
+  display: grid !important;
+  min-width: 26px !important;
+  height: 26px !important;
+  place-items: center !important;
+  border-radius: 8px !important;
+  background: #f7edef !important;
+  color: #805a65 !important;
+  font-size: .78rem !important;
+}
+
+.admin-page #admin-pending-messages {
+  scroll-margin-top: 18px;
+}

@@ -1,3 +1,5 @@
+import {type ActiveReferral} from "../public/types";
+
 export type AdminAppointment = {
     id: string;
     client_id?: string | null;
@@ -123,3 +125,12 @@ export type NailRecord = {
     created_at: string;
     photos: NailRecordPhoto[];
 };
+
+export type AdminReferral = ActiveReferral & {
+    referrer_id: string;
+    referrer_name: string;
+};
+
+export type AdminAppointmentConfirmation = {kind: "cancel" | "delete" | "clear-cancelled" | "reopen"; appointment: AdminAppointment};
+
+export type AdminSwapStep = "first" | "client" | "second" | "confirm" | "cede-confirm";

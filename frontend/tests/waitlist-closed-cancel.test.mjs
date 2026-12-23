@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
+import {appSource} from "./support/appSource.mjs";
 
 const migration = fs.readFileSync(new URL('../supabase/migrations/20260912130000_waitlist_closed_dates_and_delete_cancel.sql', import.meta.url), 'utf8');
-const app = fs.readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
+const app = appSource;
 const admin = fs.readFileSync(new URL('../src/features/admin/SharedWaitlist.tsx', import.meta.url), 'utf8');
 
 test('lista de espera bloqueia o intervalo fechado em Cliente e Admin', () => {

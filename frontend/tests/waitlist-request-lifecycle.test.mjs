@@ -1,8 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
+import {appSource} from "./support/appSource.mjs";
 
-const app = await readFile(new URL("../src/App.tsx", import.meta.url), "utf8");
+const app = appSource;
 const migration = await readFile(new URL("../supabase/migrations/20260915150000_waitlist_request_lifecycle.sql", import.meta.url), "utf8");
 
 test("modal identifica recusa sem usar Fechar como ação", () => {

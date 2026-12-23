@@ -1,0 +1,69 @@
+/* Sistema visual global: rosa luminoso em degradê + ouro discreto. */
+:where(.home, .client-logged-page, .client-modal, .booking-modal, .admin-page) {
+  --color-primary-action: #e778ae;
+  --color-primary-action-hover: #c94f8d;
+  --gradient-primary-action: radial-gradient(circle at center, #f3b1d0 0%, #e778ae 46%, #c94f8d 100%);
+  --gradient-primary-action-hover: radial-gradient(circle at center, #f6bfd8 0%, #ed88b8 46%, #d45d99 100%);
+  --color-gold-border: #c6a15b;
+}
+
+:where(.home, .client-logged-page, .admin-page) input,
+:where(.home, .client-logged-page, .admin-page) select,
+:where(.home, .client-logged-page, .admin-page) textarea,
+:where(.home, .client-logged-page, .admin-page) .service-card,
+:where(.home, .client-logged-page, .admin-page) .client-modal,
+:where(.home, .client-logged-page, .admin-page) .admin-login__card,
+:where(.home, .client-logged-page, .admin-page) .admin-section-heading,
+:where(.home, .client-logged-page, .admin-page) .admin-message-center,
+:where(.home, .client-logged-page, .admin-page) .admin-booking-card,
+:where(.home, .client-logged-page, .admin-page) .admin-client-card,
+:where(.home, .client-logged-page, .admin-page) .admin-finance-service-card,
+:where(.home, .client-logged-page, .admin-page) .admin-service-form-card,
+:where(.home, .client-logged-page, .admin-page) .admin-service-list-section {
+  border-color: var(--color-gold-border);
+}
+
+:where(.home, .client-logged-page, .admin-page) .service-card__button,
+:where(.home, .client-logged-page, .admin-page) .client-account-button,
+:where(.home, .client-logged-page, .admin-page) .client-account__referral-button,
+:where(.home, .client-logged-page, .admin-page) .booking-modal__button,
+:where(.home, .client-logged-page, .admin-page) .primary-action,
+:where(.home, .client-logged-page, .admin-page) .admin-primary-button,
+:where(.home, .client-logged-page, .admin-page) .admin-secondary-button,
+:where(.home, .client-logged-page, .admin-page) .admin-action,
+:where(.home, .client-logged-page, .admin-page) .admin-dashboard-card.is-active,
+:where(.home, .client-logged-page, .admin-page) .admin-booking-card__footer a,
+:where(.home, .client-logged-page, .admin-page) .admin-booking-card__footer button {
+  background: var(--gradient-primary-action) !important;
+  background-image: var(--gradient-primary-action) !important;
+  border-color: var(--color-gold-border) !important;
+  color: var(--color-primary-text-on-gradient) !important;
+}
+
+/* Seletores da área da cliente: apenas o item ativo recebe o degradê. */
+.client-logged-page .client-logged-header {
+  border-color: var(--color-gold-border) !important;
+}
+
+.client-logged-page .client-logged-header__brand img {
+  border: 1px solid var(--color-gold-border) !important;
+}
+
+.client-logged-page .client-account-nav button,
+.client-logged-page .client-account-nav button:hover,
+.client-logged-page .client-account-nav button:focus-visible {
+  border: 1px solid var(--color-gold-border) !important;
+  border-radius: 14px !important;
+  background: #f8e3e9 !important;
+  background-image: none !important;
+  color: var(--color-primary-action) !important;
+}
+
+.client-logged-page .client-account-nav button.is-active,
+.client-logged-page .client-account-nav button.is-active:hover,
+.client-logged-page .client-account-nav button.is-active:focus-visible {
+  background: var(--gradient-primary-action) !important;
+  background-image: var(--gradient-primary-action) !important;
+  border-color: var(--color-gold-border) !important;
+  color: var(--color-primary-text-on-gradient) !important;
+}

@@ -2,8 +2,9 @@ import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import {test} from "node:test";
 import ts from "typescript";
+import {appSource} from "./support/appSource.mjs";
 
-const app = await readFile(new URL("../src/App.tsx", import.meta.url), "utf8");
+const app = appSource;
 const sharedWaitlist = await readFile(new URL("../src/features/admin/SharedWaitlist.tsx", import.meta.url), "utf8");
 
 function parse(source, name) {

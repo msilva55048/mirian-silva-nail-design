@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
+import {appSource} from "./support/appSource.mjs";
 
-const app = fs.readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
+const app = appSource;
 const admin = fs.readFileSync(new URL('../src/features/admin/SharedWaitlist.tsx', import.meta.url), 'utf8');
 const selectedCard = fs.readFileSync(new URL('../src/features/admin/SelectedClientCard.tsx', import.meta.url), 'utf8');
 const waitlistCss = fs.readFileSync(new URL('../src/features/admin/waitingList.css', import.meta.url), 'utf8');

@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import {test} from "node:test";
+import {appSource} from "./support/appSource.mjs";
 
-const app = await readFile(new URL("../src/App.tsx", import.meta.url), "utf8");
+const app = appSource;
 
 test("toggle de pagamento mantém o resultado da expressão anterior para todos os valores", () => {
     const assignment = app.match(/const nextPaymentStatus = ([^;]+);/);

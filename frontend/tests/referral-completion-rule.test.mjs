@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
+import {appSource} from "./support/appSource.mjs";
 
 const migration = await readFile(new URL('../supabase/migrations/20261014100000_qualify_referral_on_first_completed_service.sql', import.meta.url), 'utf8');
-const app = await readFile(new URL('../src/App.tsx', import.meta.url), 'utf8');
+const app = appSource;
 
 const shouldQualify = ({
   status,

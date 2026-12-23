@@ -1,0 +1,60 @@
+/* Todos os controles de fechar repetem o X discreto da central do sininho. */
+:where(.home, .client-logged-page, .admin-page) :is(
+  .client-modal__close,
+  .booking-modal__close,
+  .client-reminder-modal__close,
+  .admin-modal__close
+) {
+  display: grid !important;
+  width: 34px !important;
+  min-width: 34px !important;
+  height: 34px !important;
+  padding: 0 !important;
+  place-items: center !important;
+  border: 1px solid #eadfe0 !important;
+  border-radius: 9px !important;
+  background: #fbf6f4 !important;
+  background-image: none !important;
+  color: #845e67 !important;
+  box-shadow: none !important;
+  font-size: 1.15rem !important;
+  font-weight: 500 !important;
+  line-height: 1 !important;
+  opacity: 1 !important;
+}
+
+/* O tema claro evita que o navegador pinte as faixas de status e navegação de rosa. */
+html,
+body,
+#root {
+  color-scheme: light;
+}
+
+@media (max-width: 560px) {
+  .client-profile-dashboard {
+    gap: 10px;
+  }
+
+  .client-profile-dashboard__summary {
+    padding: 18px 14px 14px;
+    border-radius: 15px;
+  }
+
+  .client-profile-dashboard__summary h2 {
+    font-size: 1.38rem;
+  }
+
+  .client-profile-dashboard__details {
+    gap: 8px;
+    padding: 13px;
+    border-radius: 15px;
+  }
+
+  .client-modal.client-modal--account.client-modal--appointments,
+  .client-modal.client-modal--account.client-modal--profile,
+  .client-modal.client-modal--account.client-modal--waitlist,
+  .client-modal.client-profile-editor {
+    padding: 16px !important;
+    border-radius: 15px !important;
+  }
+}

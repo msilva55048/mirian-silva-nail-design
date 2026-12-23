@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {readFileSync} from 'node:fs';
+import {appSource} from "./support/appSource.mjs";
 
 const sources = [
-    readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8'),
+    appSource,
 ];
 
 for (const source of sources) {
