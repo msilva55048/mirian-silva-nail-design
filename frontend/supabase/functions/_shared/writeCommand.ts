@@ -61,10 +61,12 @@ const minutesText = (minute: string | undefined, half: string | undefined) => ha
 
 /** Retira os horários do texto. "das 14 às 16" vira intervalo; "às 9" vira um só. */
 export function takeTimes(text: string) {
-  const range = text.match(new RegExp(`\\b(?:das|de|entre) (?:as )?${TIME} (?:as|ate as|ate|e as) ${TIME}(?![\\w/])`));
+  const range = text.match(new RegExp(`\\b(?:das|entre|(?<!\\d )de) (?:as )?${TIME} (?:as|ate as|ate|e as) ${TIME}(?![\\w/])`));
   if (range) {
-    const start = clock(range[1], minutesText(range[2], range[3]), range[4] ?? range[8]);
+    let start = clock(range[1], minutesText(range[2], range[3]), range[4] ?? range[8]);
     const end = clock(range[5], minutesText(range[6], range[7]), range[8]);
+    // "das 11 às 2 da tarde": o período vale só para o fim.
+    if (start && end && start >= end && !range[4]) start = clock(range[1], minutesText(range[2], range[3]), undefined);
     if (start && end) return { start, end, rest: text.replace(range[0], " ") };
   }
   const single = text.match(new RegExp(`\\b(?:as|das|para as|pras) ${TIME}(?![\\w/])`)) ??
@@ -159,6 +161,22 @@ async function singleBlockEnd(client: SupabaseClient, date: string, startTime: s
   return clockOf(Math.min(start + (anchors.includes(start) ? 120 : 30), 1439, ...limits));
 }
 
+const SPOKEN_TIME = "\\d{1,2}(?:h\\d{0,2}| horas? e (?:meia|\\d{2})| horas?| e meia)?(?: da (?:manha|tarde|noite))?";
+const MONTH = "(?:de )?(?:janeiro|fevereiro|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)";
+const BLOCK_RANGE = new RegExp(`(?:\\bdas|\\bentre(?: as| o)?|\\b(?:do|de)(?= \\d{1,2}h)|(?<!\\d )\\b(?:do|de|desde as|desde o)) (${SPOKEN_TIME}) (?:ate as|ate o|ate|as|ao|a|e as|e o|e) (?:as )?(${SPOKEN_TIME})(?![\\w/]| ${MONTH})`);
+const BLOCK_FROM = new RegExp(`\\b(?:a partir|depois) d(?:as|o|e) (${SPOKEN_TIME})(?![\\w/])`);
+const BLOCK_UNTIL = new RegExp(`\\bate (?:as |o )?(${SPOKEN_TIME})(?![\\w/]| ${MONTH})`);
+
+/** Partes do dia iguais às das consultas: manhã até 12h, tarde das 12h às 18h, noite depois disso. */
+function partOfDay(text: string): { start: string; end: string } | null {
+  const said = new Set([...text.matchAll(/(?<!\b(?:mais|boa) )\b(manha|tarde|noite)\b/g)].map((match) => match[1]));
+  if (!said.size) return null;
+  return {
+    start: said.has("manha") ? "06:00" : said.has("tarde") ? "12:00" : "18:00",
+    end: said.has("noite") ? "23:59" : said.has("tarde") ? "18:00" : "12:00",
+  };
+}
+
 export async function planWrite(
   messages: Array<{ role: string; content: string }>,
   { client, now = new Date(), freeStarts }: { client: SupabaseClient; now?: Date; freeStarts?: (date: string) => Promise<string[]> },
@@ -197,13 +215,19 @@ export async function planWrite(
   let reason = "";
   if (action === "block") {
     text = messages.filter((message) => message.role === "user").slice(start).map((message) => {
-      const said = message.content.match(/\b(?:motivo|porque|pois|para(?!\s+(?:bloque\w+|as\b|às|\d|o dia|dia\b)))[\s:,]+(.+?)[.!?]*$/i)?.[1];
+      const said = message.content.match(/\b(?:motivo|porque|pois|para(?!\s+(?:(?:mim|bloque\p{L}+|às?|as|o dia|dia|(?:[ao] )?(?:hoje|amanhã|amanha|manhã|manha|tarde|noite|segunda|terça|terca|quarta|quinta|sexta|sábado|sabado|domingo|próxim[ao]|proxim[ao]))(?!\p{L})|\d)))[\s:,]+(.+?)[.!?]*$/iu)?.[1];
       if (!said) return asCommand(prepare(message.content));
       const words = said.replace(/(?:\b(?:das|de|da|às|as|até)\s+)?\b\d{1,2}(?:[:h]\d{0,2})?(?:\s*horas?)?(?![\p{L}\d])/giu, " ")
         .replace(/\b(?:(?:das|de|até|às)\s*)+(?=\s|$)|(?:^|\s)(?:hoje|amanhã|às)(?=\s|$)/giu, " ").replace(/[,.]?\s+/g, " ").trim();
       if (words) reason = words;
       return asCommand(prepare(words ? message.content.replace(words, " ") : message.content));
-    }).join(" ");
+    }).join(" , ")
+      // Na fala, "a manhã inteira" costuma chegar escrito como "amanhã inteira".
+      .replace(/\bamanha (inteira|toda)\b/g, "a manha $1")
+      .replace(BLOCK_RANGE, "das $1 as $2");
+    if (!/\bdas \d.* as \d/.test(text)) {
+      text = text.replace(BLOCK_FROM, "das $1 as 23h59").replace(BLOCK_UNTIL, "das 6h da manha as $1");
+    }
   }
 
   // Na remarcação, o que vem depois do último "para" é o novo dia e horário.
@@ -221,14 +245,20 @@ export async function planWrite(
   if (action === "move" && /\b(?:transfere|transferir)\b/.test(text) && !dated.date && !times.start) return null;
 
   if (action === "block") {
-    const wholeDay = /\b(?:o )?dia (?:todo|inteiro)\b/.test(text);
+    const part = times.start ? null : partOfDay(text);
+    const wholeDay = /\bdia (?:todo|inteiro)\b|\btodo o dia\b/.test(text) ||
+      (!times.start && !part && /\bdia\b.*\binteiro\b|\b(?:hoje|amanha|segunda|terca|quarta|quinta|sexta|sabado|domingo)(?:[ -]feira)? (?:todo|toda|inteir[oa])\b/.test(text));
     if (!dated.date) return { clarification: "Qual dia devo bloquear?" };
     // "Bloqueia os horários disponíveis": quais são sai da agenda, não precisa perguntar.
     if (!wholeDay && !times.start && freeStarts && FREE_SLOTS.test(text)) {
-      return await blockFree(client, dated.date, await freeStarts(dated.date), (reason || "Bloqueio pela Mirian IA").slice(0, 240));
+      const starts = (await freeStarts(dated.date)).filter((value) => !part || (value >= part.start && value < part.end));
+      return await blockFree(client, dated.date, starts, (reason || "Bloqueio pela Mirian IA").slice(0, 240));
     }
+    if (!wholeDay && part) Object.assign(times, part);
     if (!wholeDay && times.start && !times.end) times.end = await singleBlockEnd(client, dated.date, times.start);
-    if (!wholeDay && !(times.start && times.end)) return { clarification: "De que horas até que horas? Ou diga \"o dia todo\"." };
+    if (!wholeDay && !(times.start && times.end && times.start < times.end)) {
+      return { clarification: "De que horas até que horas? Ou diga \"o dia todo\", \"a manhã\" ou \"a tarde\"." };
+    }
     return {
       name: "create_schedule_block",
       args: {

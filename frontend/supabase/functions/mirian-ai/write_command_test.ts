@@ -247,3 +247,24 @@ runtime.test("bloquear um horário só: âncora 2 horas, dinâmico 30 minutos, s
   for (const [hour, end] of [["6 da manhã", "07:00"], ["7", "09:00"], ["15", "17:00"], ["11", "13:00"], ["13", "15:00"], ["19", "21:00"]]) same(await ask(`bloqueia o horário das ${hour.includes(" ") ? hour : `${hour}h`} no dia 29/12`, []), { end_time: end }, `âncora ${hour}h`);
   same(await ask("bloqueia das 8h30 às 10h30 no dia 29/12", busy), { start_time: "08:30", end_time: "10:30" }, "intervalo dito vale");
 });
+
+runtime.test("bloquear: dia, manhã, tarde, noite e intervalos ditos de várias formas", async () => {
+  const cases: Array<[string | string[], string, string, string]> = [
+    ["bloqueia o dia 30 de dezembro inteiro", "2026-12-30", "00:00", "23:59"], ["bloqueia todo o dia 30/12", "2026-12-30", "00:00", "23:59"],
+    ["bloqueia o dia inteiro amanhã", "2026-12-23", "00:00", "23:59"], ["bloqueia a sexta inteira", "2026-12-25", "00:00", "23:59"],
+    ["bloqueia a manhã inteira do dia 30/12", "2026-12-30", "06:00", "12:00"], ["bloqueia amanhã de manhã", "2026-12-23", "06:00", "12:00"],
+    ["bloqueia amanhã inteira do dia 30/12", "2026-12-30", "06:00", "12:00"], ["bloqueia para mim a tarde inteira dia 30/12", "2026-12-30", "12:00", "18:00"],
+    ["bloqueia a noite do dia 30", "2026-12-30", "18:00", "23:59"], ["bloqueia a manhã e a tarde do dia 30", "2026-12-30", "06:00", "18:00"],
+    ["bloqueia para mim do meio-dia às 17 dia 30/12", "2026-12-30", "12:00", "17:00"], ["bloqueia para mim das 13 às 16 dia 30/12", "2026-12-30", "13:00", "16:00"],
+    ["bloqueia das 8 ao meio-dia dia 30", "2026-12-30", "08:00", "12:00"], ["bloqueia amanhã de 13 a 16", "2026-12-23", "13:00", "16:00"],
+    ["bloqueia dia 30/12 das 11 às 2 da tarde", "2026-12-30", "11:00", "14:00"], ["bloqueia dia 30 do 12 às 17", "2026-12-30", "17:00", "19:00"],
+    ["bloqueia a partir das 15 horas dia 30/12", "2026-12-30", "15:00", "23:59"], ["bloqueia dia 30/12 até o meio-dia", "2026-12-30", "06:00", "12:00"],
+    [["bloqueia dia 30", "De que horas até que horas?", "a tarde inteira"], "2026-12-30", "12:00", "18:00"],
+    [["bloqueia dia 30", "De que horas até que horas?", "do meio-dia às 17"], "2026-12-30", "12:00", "17:00"],
+    [["bloqueia a manhã inteira", "Qual dia devo bloquear?", "dia 30"], "2026-12-30", "06:00", "12:00"],
+  ];
+  for (const [turns, date, start_time, end_time] of cases) {
+    same(await plan(...[turns].flat()), { name: "create_schedule_block", date, start_time, end_time, reason: "Bloqueio pela Mirian IA" }, String(turns));
+  }
+  same(await plan("bloqueia das 5 às 3 dia 30"), { ask: /De que horas/ }, "intervalo invertido");
+});
