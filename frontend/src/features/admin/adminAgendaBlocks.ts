@@ -59,13 +59,3 @@ export function mergeAdminAgendaItems<
         ),
     );
 }
-
-export function getAdminAgendaDates<Appointment, Block>(
-    entries: AdminAgendaEntry<Appointment, Block>[],
-) {
-    return [...new Set(entries.map((entry) => entry.date))].sort();
-}
-
-export function formatAdminBlockReason(reason: string | null | undefined) {
-    return reason && reason.trim() ? `(${reason})` : null;
-}

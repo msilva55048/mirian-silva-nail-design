@@ -1,6 +1,5 @@
 import {isUnavailableBookingError, unavailableBookingMessage} from "./shared/bookingErrors";
 import {getClientBookingStartContext, canServiceUseClientStart, getAgendaDurationMinutes} from "./shared/dynamicSchedule";
-import {getPublicBaseStartMinutes, usesTuesday2027Schedule} from "./shared/publicSchedule";
 import {isClientBookingDateBlocked} from "./features/public/bookingDateRules";
 import {getAvailableClientStarts} from "./features/public/clientAvailability";
 import {SelectedClientCard} from "./features/admin/SelectedClientCard";
@@ -31,6 +30,50 @@ import {
     type AdminPushState,
 } from "./lib/adminPush";
 import {disableClientPush, enableClientPush, getClientPushState, isClientPushRegistered, isIOSDevice, isStandaloneDisplay, type ClientPushState} from "./lib/clientPush";
+import {
+    ADMIN_WEEKDAY_START_MINUTES_FROM_OCTOBER_14_2026,
+    ADMIN_WEEKEND_START_MINUTES_FROM_OCTOBER_14_2026,
+    type Appointment,
+    fallbackServices,
+    formatBrazilianPhone,
+    formatCurrency,
+    formatDateForInput,
+    formatDuration,
+    getConfiguredAdminStartMinutes,
+    getFixedClientStartMinutes,
+    intervalsOverlap,
+    mergeIntervals,
+    minutesToTime,
+    MIRIAN_ADMIN_EMAIL,
+    normalizeBrazilianPhoneDigits,
+    type ScheduleBlock,
+    type ScheduleTimeOverride,
+    type Service,
+    type TimeInterval,
+    timeToMinutes,
+} from "./shared/domain";
+import {
+    type AdminAppointment,
+    type AdminBookingClient,
+    type AdminClient,
+    type AdminScheduleBlock,
+    type AdminServiceSetting,
+    type ClientAnamnesisForm,
+    type ClientProfile,
+    emptyClientAnamnesis,
+    type NailRecord,
+    type NailRecordPhoto,
+} from "./features/admin/types";
+import {
+    addDaysToInputDate,
+    formatAdminDate,
+    getAppointmentDateTime,
+    getAppointmentEndDateTime,
+    getMinutesFromTime,
+    getWhatsAppNotificationLabel,
+    normalizePhoneForWhatsApp,
+    type WhatsAppNotificationType,
+} from "./features/admin/utils";
 import "./App.css";
 
 declare global {
@@ -250,86 +293,6 @@ if (IS_PUBLIC_ROUTE && typeof document !== "undefined") {
     }
 }
 
-type Service = {
-    name: string;
-    description: string;
-    duration: string;
-    durationMinutes: number;
-    price: string;
-    priceCents: number;
-};
-
-type Appointment = {
-    id: string;
-    clientName: string;
-    clientPhone: string;
-    clientEmail: string;
-    serviceName: string;
-    date: string;
-    startTime: string;
-    durationMinutes: number;
-    status: "pending" | "confirmed" | "completed" | "cancelled" | "no-show";
-};
-
-type ScheduleBlock = {
-    id: string;
-    date: string;
-    startTime: string;
-    endTime: string;
-    reason?: string;
-};
-
-type TimeInterval = {
-    start: number;
-    end: number;
-};
-
-type ScheduleTimeOverride = {
-    id: string;
-    override_date: string;
-    start_time: string;
-    is_available: boolean;
-    created_at?: string;
-    updated_at?: string;
-};
-
-const fallbackServices: Service[] = [
-    {
-        name: "Esmaltação em Gel Decorada",
-        description:
-            "Esmaltação em gel com decoração personalizada e acabamento exclusivo.",
-        duration: "2h",
-        durationMinutes: 120,
-        price: "R$ 70,00",
-        priceCents: 7000,
-    },
-    {
-        name: "Esmaltação em Gel Básica",
-        description:
-            "Acabamento elegante, duradouro e com brilho intenso para suas unhas.",
-        duration: "1h30",
-        durationMinutes: 90,
-        price: "R$ 60,00",
-        priceCents: 6000,
-    },
-    {
-        name: "Reparo de Unha (Unitário)",
-        description:
-            "Reparo rápido e cuidadoso para recuperar uma unha danificada.",
-        duration: "20 min",
-        durationMinutes: 20,
-        price: "R$ 10,00",
-        priceCents: 1000,
-    },
-];
-
-function formatDateForInput(date: Date) {
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, "0");
-    const day = String(date.getDate()).padStart(2, "0");
-    return `${year}-${month}-${day}`;
-}
-
 function formatEstablishmentDate(date: Date) {
     const parts = new Intl.DateTimeFormat("pt-BR", {
         timeZone: "America/Sao_Paulo",
@@ -362,69 +325,6 @@ function getWeekDates(referenceDate: string) {
     return Array.from({length: 7}, (_, index) => formatDateForInput(addDays(start, index)));
 }
 
-function timeToMinutes(time: string) {
-    const [hours, minutes] = time.split(":").map(Number);
-    return hours * 60 + minutes;
-}
-
-function minutesToTime(totalMinutes: number) {
-    const hours = Math.floor(totalMinutes / 60);
-    const minutes = totalMinutes % 60;
-    return `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`;
-}
-
-function mergeIntervals(intervals: TimeInterval[]) {
-    const sorted = [...intervals].sort((a, b) => a.start - b.start);
-
-    return sorted.reduce<TimeInterval[]>((merged, current) => {
-        const previous = merged[merged.length - 1];
-
-        if (!previous || current.start > previous.end) {
-            merged.push({...current});
-            return merged;
-        }
-
-        previous.end = Math.max(previous.end, current.end);
-        return merged;
-    }, []);
-}
-
-function intervalsOverlap(
-    firstStart: number,
-    firstEnd: number,
-    secondStart: number,
-    secondEnd: number,
-) {
-    return firstStart < secondEnd && firstEnd > secondStart;
-}
-
-const OCTOBER_2026_SCHEDULE_CHANGE_DATE = "2026-10-14";
-
-const ADMIN_WEEKDAY_START_MINUTES_FROM_OCTOBER_14_2026 = [
-    ...Array.from({length: 13}, (_, index) => 7 * 60 + index * 30),
-    ...Array.from({length: 5}, (_, index) => 17 * 60 + index * 30),
-]; // 07:00-13:00 e 17:00-19:00, de 30 em 30 minutos.
-
-const ADMIN_WEEKEND_START_MINUTES_FROM_OCTOBER_14_2026 = Array.from(
-    {length: 13},
-    (_, index) => 7 * 60 + index * 30,
-); // 07:00-13:00, de 30 em 30 minutos.
-
-const ADMIN_WEEKDAY_START_MINUTES = Array.from(
-    {length: 29},
-    (_, index) => 7 * 60 + index * 30,
-); // 07:00 até 21:00 direto, de 30 em 30 minutos.
-
-const ADMIN_WEEKEND_START_MINUTES = Array.from(
-    {length: 17},
-    (_, index) => 7 * 60 + index * 30,
-); // ADM sábado e domingo até 13/10/2026: 07:00 até 15:00, de 30 em 30 minutos.
-
-function isWeekendDate(date: string) {
-    const dayOfWeek = new Date(`${date}T12:00:00`).getDay();
-    return dayOfWeek === 0 || dayOfWeek === 6;
-}
-
 function getMonthCellsForDate(value: string) {
     const reference = value ? new Date(`${value}T12:00:00`) : new Date();
     const first = new Date(reference.getFullYear(), reference.getMonth(), 1);
@@ -437,25 +337,6 @@ function getMonthCellsForDate(value: string) {
             formatDateForInput(new Date(reference.getFullYear(), reference.getMonth(), index + 1)),
         ),
     ];
-}
-
-function getFixedClientStartMinutes(date: string) {
-    return getPublicBaseStartMinutes(date);
-}
-
-function getFixedAdminManualStartMinutes(date: string) {
-    if (!date) return [] as number[];
-
-    if (date >= OCTOBER_2026_SCHEDULE_CHANGE_DATE) {
-        return isWeekendDate(date)
-            ? [...ADMIN_WEEKEND_START_MINUTES_FROM_OCTOBER_14_2026]
-            : [...ADMIN_WEEKDAY_START_MINUTES_FROM_OCTOBER_14_2026];
-    }
-
-    // Grade exclusiva do painel ADM para criar/editar agendamentos.
-    return isWeekendDate(date)
-        ? [...ADMIN_WEEKEND_START_MINUTES]
-        : [...ADMIN_WEEKDAY_START_MINUTES];
 }
 
 function getConfiguredClientStartMinutes(
@@ -484,64 +365,6 @@ function getConfiguredClientStartMinutes(
     return [...new Set([...baseStarts, ...addedStarts])]
         .filter((start) => start !== 15 * 60 && !removedStarts.has(start))
         .sort((a, b) => a - b);
-}
-
-// A configuração do painel é a fonte única dos inícios administrativos.
-// Diferente do fluxo público, o Admin não aplica o bloqueio de domingo.
-function getConfiguredAdminStartMinutes(
-    date: string,
-    overrides: ScheduleTimeOverride[] = [],
-) {
-    if (!date) return [] as number[];
-    const baseStarts = [...getFixedAdminManualStartMinutes(date), ...(usesTuesday2027Schedule(date) ? getPublicBaseStartMinutes(date) : [])];
-    const dateOverrides = overrides.filter((item) => item.override_date === date);
-    const removed = new Set(dateOverrides.filter((item) => !item.is_available).map((item) => timeToMinutes(String(item.start_time).slice(0, 5))));
-    const added = dateOverrides.filter((item) => item.is_available).map((item) => timeToMinutes(String(item.start_time).slice(0, 5)));
-    return [...new Set([...baseStarts, ...added])].filter((start) => !removed.has(start)).sort((a, b) => a - b);
-}
-
-function normalizeBrazilianPhoneDigits(value: string) {
-    let digits = value.replace(/\D/g, "");
-
-    // Se vier com código do país (+55), remove antes de formatar.
-    // Ex.: 5548999999999 -> 48999999999.
-    if ((digits.length === 12 || digits.length === 13) && digits.startsWith("55")) {
-        digits = digits.slice(2);
-    }
-
-    return digits.slice(0, 11);
-}
-
-function formatBrazilianPhone(value: string) {
-    const digits = normalizeBrazilianPhoneDigits(value);
-
-    if (digits.length <= 2) {
-        return digits.length ? `(${digits}` : "";
-    }
-
-    if (digits.length <= 6) {
-        return `(${digits.slice(0, 2)}) ${digits.slice(2)}`;
-    }
-
-    if (digits.length <= 10) {
-        return `(${digits.slice(0, 2)}) ${digits.slice(2, 6)}-${digits.slice(6)}`;
-    }
-
-    return `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}-${digits.slice(7)}`;
-}
-
-function formatCurrency(priceCents: number) {
-    return new Intl.NumberFormat("pt-BR", {
-        style: "currency",
-        currency: "BRL",
-    }).format(priceCents / 100);
-}
-
-function formatDuration(minutes: number) {
-    if (minutes < 60) return `${minutes} min`;
-    const hours = Math.floor(minutes / 60);
-    const remainingMinutes = minutes % 60;
-    return remainingMinutes ? `${hours}h${String(remainingMinutes).padStart(2, "0")}` : `${hours}h`;
 }
 
 const MIRIAN_SITE_URL = "https://agendamentosmiriansilva.com.br/";
@@ -5200,134 +5023,9 @@ function PublicSite() {
     );
 }
 
-type AdminAppointment = {
-    id: string;
-    client_id?: string | null;
-    client_name: string;
-    client_phone: string;
-    client_email: string | null;
-    musical_taste: string | null;
-    service_name: string;
-    appointment_date: string;
-    start_time: string;
-    duration_minutes: number;
-    price_cents: number | null;
-    original_price_cents?: number | null;
-    referral_discount_percent?: number | null;
-    referral_reward_id?: string | null;
-    is_referred_first_appointment?: boolean | null;
-    is_paid?: boolean | null;
-    client_hidden: boolean;
-    confirmation_sent_at?: string | null;
-    anticipated_from_date?: string | null;
-    anticipated_from_time?: string | null;
-    completion_recorded_without_time?: boolean;
-    status: "pending" | "confirmed" | "completed" | "cancelled" | "no-show";
-    created_at: string;
-};
-
 type AdminAppointmentConfirmation = {kind: "cancel" | "delete" | "clear-cancelled" | "reopen"; appointment: AdminAppointment};
 
-type AdminScheduleBlock = {
-    id: string;
-    block_date: string;
-    start_time: string;
-    end_time: string;
-    reason: string | null;
-    created_at: string;
-    is_personal_commitment?: boolean;
-};
-
-type AdminServiceSetting = {
-    id: number;
-    name: string;
-    description: string;
-    duration_minutes: number;
-    price_cents: number;
-    display_order: number;
-    is_active: boolean;
-};
-
-type AdminClient = {
-    key: string;
-    name: string;
-    phone: string;
-    email: string;
-    musicalTaste: string;
-    appointments: AdminAppointment[];
-    lastAppointment: AdminAppointment | null;
-    nextAppointment: AdminAppointment | null;
-};
-
 type AdminSwapStep = "first" | "client" | "second" | "confirm" | "cede-confirm";
-
-type ClientAnamnesisForm = {
-    profession: string;
-    workSchedule: string;
-    birthDate: string;
-    referral: string;
-    diabetes: string;
-    bariatric: string;
-    chemotherapy: string;
-    thyroid: string;
-    nailBiting: string;
-    allergies: string;
-    continuousMedication: string;
-    cleaningProducts: string;
-};
-
-const emptyClientAnamnesis: ClientAnamnesisForm = {
-    profession: "",
-    workSchedule: "",
-    birthDate: "",
-    referral: "",
-    diabetes: "",
-    bariatric: "",
-    chemotherapy: "",
-    thyroid: "",
-    nailBiting: "",
-    allergies: "",
-    continuousMedication: "",
-    cleaningProducts: "",
-};
-
-type ClientProfile = {
-    id: string;
-    full_name: string;
-    phone: string;
-    email: string | null;
-    musical_taste?: string | null;
-    phone_digits?: string;
-    user_id?: string | null;
-    created_at?: string;
-    updated_at?: string;
-    profile_photo_path?: string | null;
-};
-
-type AdminBookingClient = {
-    key: string;
-    profileId: string | null;
-    name: string;
-    phone: string;
-    email: string;
-    userId?: string | null;
-};
-
-type NailRecordPhoto = {
-    id: string;
-    nail_record_id: string;
-    photo_path: string;
-    created_at: string;
-    signedUrl?: string;
-};
-
-type NailRecord = {
-    id: string;
-    client_id: string;
-    notes: string | null;
-    created_at: string;
-    photos: NailRecordPhoto[];
-};
 
 const adminSevenDaysOnlyStyles = `
 /* Apenas ADM > Agendamentos */
@@ -7348,25 +7046,6 @@ const adminStyles = `
 }
 `;
 
-function formatAdminDate(date: string) {
-    return new Date(`${date}T12:00:00`).toLocaleDateString("pt-BR", {
-        weekday: "short",
-        day: "2-digit",
-        month: "2-digit",
-        year: "numeric",
-    });
-}
-
-function normalizePhoneForWhatsApp(phone: string) {
-    const digits = phone.replace(/\D/g, "");
-
-    if (digits.startsWith("55")) {
-        return digits;
-    }
-
-    return `55${digits}`;
-}
-
 function getClientReactivationWhatsAppUrl(client: AdminClient, today: Date) {
     if (client.nextAppointment) return null;
 
@@ -7395,38 +7074,6 @@ function getClientReactivationWhatsAppUrl(client: AdminClient, today: Date) {
     if (!message) return null;
     const phone = normalizePhoneForWhatsApp(client.phone);
     return phone.length >= 12 ? `https://wa.me/${phone}?text=${encodeURIComponent(message)}` : null;
-}
-
-function addDaysToInputDate(date: string, amount: number) {
-    const value = new Date(`${date}T12:00:00`);
-    value.setDate(value.getDate() + amount);
-    return formatDateForInput(value);
-}
-
-function getMinutesFromTime(time: string) {
-    const [hours, minutes] = String(time).slice(0, 5).split(":").map(Number);
-    return hours * 60 + minutes;
-}
-
-function getAppointmentDateTime(appointment: AdminAppointment) {
-    return new Date(
-        `${appointment.appointment_date}T${String(appointment.start_time).slice(0, 5)}:00`,
-    );
-}
-
-function getAppointmentEndDateTime(appointment: AdminAppointment) {
-    const start = getAppointmentDateTime(appointment);
-
-    return new Date(
-        start.getTime() + appointment.duration_minutes * 60_000,
-    );
-}
-
-type WhatsAppNotificationType = "attendance-confirmation" | "two-hour-reminder";
-
-function getWhatsAppNotificationLabel(type: WhatsAppNotificationType) {
-    if (type === "attendance-confirmation") return "Solicitar confirmação";
-    return "Enviar lembrete";
 }
 
 const adminEnhancementStyles = `
@@ -9304,7 +8951,6 @@ const adminEnhancementStyles = `
 }
 `;
 
-const MIRIAN_ADMIN_EMAIL = "mirian201420@gmail.com";
 const EXISTING_EMAIL_SIGNUP_MESSAGE =
     'Você já possui uma conta cadastrada com esse e-mail. Caso não lembre a senha, você pode recuperá-la na aba Entrar, digitando seu e-mail e clicando em "Esqueci a senha" logo abaixo.';
 

@@ -2,7 +2,7 @@
 
 ## Implementação
 
-- Entrada ativa: `src/main.tsx` → `src/App.tsx`. A versão separada de `AdminPanel.tsx` não é usada e foi preservada.
+- Entrada ativa: `src/main.tsx` → `src/App.tsx`.
 - `src/App.tsx`: botões entre contador e busca, card Lista de espera logo após Novo agendamento, formulário compartilhado e limpeza após sucesso.
 - `src/features/admin/clientFilters.ts`: `pending` e `confirmed` com término posterior ao relógio do painel, incluindo atendimentos em andamento. Exclui cancelados, concluídos, ausências e registros passados. Mantém busca existente por prefixo do nome ou trecho do telefone e ordem pt-BR A–Z. Clicar novamente no filtro selecionado volta a todas as clientes.
 - `src/features/admin/WaitingList.tsx`: busca somente em perfis cadastrados, inclusão, FIFO, remoção com confirmação e ação Agendar com cliente preenchida.

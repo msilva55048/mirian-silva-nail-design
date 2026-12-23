@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {PGlite} from '@electric-sql/pglite';
 import ts from 'typescript';
+import {formatDateForInput} from '../src/shared/domain.ts';
 
 const db = new PGlite();
 const schema = `
@@ -149,12 +150,12 @@ test('actual save requires explicit terminal-state reopening and uses the row re
     const params = {
         selectedAdminAppointment:selected,editSelectedService:{name:'Gel',duration_minutes:90},editAppointmentDate:'2099-11-15',editAppointmentTime:'13:00',
         editAppointmentName:'Cliente Teste',editAppointmentPhone:'48999999999',editAppointmentEmail:'',editAppointmentMusicTaste:'',
-        appointmentConflicts:()=>false,formatBrazilianPhone:x=>x,getAppointmentDateTime:a=>new Date(`${a.appointment_date}T${a.start_time}`),
+        appointmentConflicts:()=>false,formatDateForInput,formatBrazilianPhone:x=>x,getAppointmentDateTime:a=>new Date(`${a.appointment_date}T${a.start_time}`),
         setAppointmentEditError:value=>errors.push(value),setIsSavingAppointment:()=>{},setAppointmentConfirmation:value=>asked.push(value),
         supabase:{rpc:async(name,args)=>{calls.push([name,args]);return reply;}},
         setAppointments:update=>{persisted=update([selected])[0];},setSelectedAdminAppointment:()=>{},setAgendaDate:value=>{agendaDate=value;},
     };
-    const save = new Function(...Object.keys(params),source('formatDateForInput')+source('saveAppointmentChanges')+';return saveAppointmentChanges;')(...Object.values(params));
+    const save = new Function(...Object.keys(params),source('saveAppointmentChanges')+';return saveAppointmentChanges;')(...Object.values(params));
 
     // Reabrir um atendimento encerrado pede confirmação antes de gravar qualquer coisa.
     await save();

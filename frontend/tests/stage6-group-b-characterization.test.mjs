@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import {test} from "node:test";
 import ts from "typescript";
+import {formatDateForInput} from "../src/shared/domain.ts";
 
 const app = await readFile(new URL("../src/App.tsx", import.meta.url), "utf8");
 const sourceFile = ts.createSourceFile("App.tsx", app, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
@@ -124,10 +125,10 @@ test("troca de cliente invalida o pedido anterior e isola o refresh pelo novo ID
 });
 
 function compileCurrentWeekDates() {
-    const names = ["formatDateForInput", "parseLocalDate", "addDays", "startOfCalendarWeek", "getWeekDates"];
+    const names = ["parseLocalDate", "addDays", "startOfCalendarWeek", "getWeekDates"];
     const functions = names.map((name) => findNode((node) => ts.isFunctionDeclaration(node) && node.name?.text === name).getText());
     const javascript = transpile(functions.join("\n"));
-    return new Function(`${javascript}; return getWeekDates;`)();
+    return new Function("formatDateForInput", `${javascript}; return getWeekDates;`)(formatDateForInput);
 }
 
 test("getWeekDates mantém segunda-feira, sete dias e viradas de mês/ano", () => {

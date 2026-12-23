@@ -19,14 +19,12 @@ test("histórico da cliente ordena pela data e horário do appointment", () => {
 });
 
 test("ação de confirmação registra o acionamento no banco", () => {
-  const admin = fs.readFileSync("src/features/admin/AdminPanel.tsx", "utf8");
-  assert.match(admin, /mark_appointment_confirmation_sent/);
-  assert.match(admin, /Marcar como enviada/);
-  assert.doesNotMatch(admin, /\.from\("appointments"\)\.update\(\{confirmation_sent_at/);
+  assert.match(source, /mark_appointment_confirmation_sent/);
+  assert.match(source, /if \(!await markConfirmationSent\(appointment\)\) return;\s*window\.open\(getWhatsAppUrl/);
+  assert.doesNotMatch(source, /\.from\("appointments"\)\.update\(\{confirmation_sent_at/);
 });
 
-test("pendência é derivada do banco e abrir WhatsApp não a remove", () => {
-  const admin = fs.readFileSync("src/features/admin/AdminPanel.tsx", "utf8");
-  assert.match(admin, /filter\(\(notification\) => !notification\.appointment\.confirmation_sent_at\)/);
-  assert.match(admin, /function markWhatsAppNotificationOpened/);
+test("pendência só sai da lista depois que o banco registra o envio", () => {
+  assert.match(source, /filter\(\(notification\) => !notification\.appointment\.confirmation_sent_at\)/);
+  assert.match(source, /if \(error \|\| typeof data !== "string"\)[\s\S]{0,160}return false;/);
 });

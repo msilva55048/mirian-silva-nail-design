@@ -115,46 +115,27 @@ export function intervalsOverlap(
     return firstStart < secondEnd && firstEnd > secondStart;
 }
 
-export const ADMIN_WEEKDAY_START_MINUTES = [
-    7 * 60,        // 07:00
-    7 * 60 + 30,   // 07:30
-    8 * 60,        // 08:00
-    8 * 60 + 30,   // 08:30
-    9 * 60,        // 09:00
-    9 * 60 + 30,   // 09:30
-    10 * 60,       // 10:00
-    10 * 60 + 30,  // 10:30
-    11 * 60,       // 11:00
-    11 * 60 + 30,  // 11:30
-    12 * 60,       // 12:00
-    12 * 60 + 30,  // 12:30
-    13 * 60,       // 13:00
-    17 * 60,       // 17:00
-    17 * 60 + 30,  // 17:30
-    18 * 60,       // 18:00
-    18 * 60 + 30,  // 18:30
-    19 * 60,       // 19:00
-    19 * 60 + 30,  // 19:30
-    20 * 60,       // 20:00
-    20 * 60 + 30,  // 20:30
-    21 * 60,       // 21:00
-] as const;
+const OCTOBER_2026_SCHEDULE_CHANGE_DATE = "2026-10-14";
 
-export const ADMIN_WEEKEND_START_MINUTES = [
-    7 * 60,        // 07:00
-    7 * 60 + 30,   // 07:30
-    8 * 60,        // 08:00
-    8 * 60 + 30,   // 08:30
-    9 * 60,        // 09:00
-    9 * 60 + 30,   // 09:30
-    10 * 60,       // 10:00
-    10 * 60 + 30,  // 10:30
-    11 * 60,       // 11:00
-    11 * 60 + 30,  // 11:30
-    12 * 60,       // 12:00
-    12 * 60 + 30,  // 12:30
-    13 * 60,       // 13:00
-] as const;
+export const ADMIN_WEEKDAY_START_MINUTES_FROM_OCTOBER_14_2026 = [
+    ...Array.from({length: 13}, (_, index) => 7 * 60 + index * 30),
+    ...Array.from({length: 5}, (_, index) => 17 * 60 + index * 30),
+]; // 07:00-13:00 e 17:00-19:00, de 30 em 30 minutos.
+
+export const ADMIN_WEEKEND_START_MINUTES_FROM_OCTOBER_14_2026 = Array.from(
+    {length: 13},
+    (_, index) => 7 * 60 + index * 30,
+); // 07:00-13:00, de 30 em 30 minutos.
+
+const ADMIN_WEEKDAY_START_MINUTES = Array.from(
+    {length: 29},
+    (_, index) => 7 * 60 + index * 30,
+); // 07:00 até 21:00 direto, de 30 em 30 minutos.
+
+const ADMIN_WEEKEND_START_MINUTES = Array.from(
+    {length: 17},
+    (_, index) => 7 * 60 + index * 30,
+); // ADM sábado e domingo até 13/10/2026: 07:00 até 15:00, de 30 em 30 minutos.
 
 export function isWeekendDate(date: string) {
     const dayOfWeek = new Date(`${date}T12:00:00`).getDay();
@@ -168,18 +149,26 @@ export function getFixedClientStartMinutes(date: string) {
 export function getFixedAdminManualStartMinutes(date: string) {
     if (!date) return [] as number[];
 
+    if (date >= OCTOBER_2026_SCHEDULE_CHANGE_DATE) {
+        return isWeekendDate(date)
+            ? [...ADMIN_WEEKEND_START_MINUTES_FROM_OCTOBER_14_2026]
+            : [...ADMIN_WEEKDAY_START_MINUTES_FROM_OCTOBER_14_2026];
+    }
+
     // Grade exclusiva do painel ADM para criar/editar agendamentos.
     return isWeekendDate(date)
         ? [...ADMIN_WEEKEND_START_MINUTES]
         : [...ADMIN_WEEKDAY_START_MINUTES];
 }
 
+// A configuração do painel é a fonte única dos inícios administrativos.
+// Diferente do fluxo público, o Admin não aplica o bloqueio de domingo.
 export function getConfiguredAdminStartMinutes(
     date: string,
     overrides: ScheduleTimeOverride[] = [],
 ) {
     if (!date) return [] as number[];
-    const baseStarts = getFixedAdminManualStartMinutes(date);
+    const baseStarts = [...getFixedAdminManualStartMinutes(date), ...(usesTuesday2027Schedule(date) ? getPublicBaseStartMinutes(date) : [])];
     const dateOverrides = overrides.filter((item) => item.override_date === date);
     const removed = new Set(dateOverrides.filter((item) => !item.is_available).map((item) => timeToMinutes(String(item.start_time).slice(0, 5))));
     const added = dateOverrides.filter((item) => item.is_available).map((item) => timeToMinutes(String(item.start_time).slice(0, 5)));

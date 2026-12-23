@@ -4,7 +4,6 @@ import {readFileSync} from 'node:fs';
 
 const sources = [
     readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8'),
-    readFileSync(new URL('../src/features/admin/AdminPanel.tsx', import.meta.url), 'utf8'),
 ];
 
 for (const source of sources) {

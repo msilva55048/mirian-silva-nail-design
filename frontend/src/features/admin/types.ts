@@ -10,9 +10,17 @@ export type AdminAppointment = {
     start_time: string;
     duration_minutes: number;
     price_cents: number | null;
+    original_price_cents?: number | null;
+    referral_discount_percent?: number | null;
+    referral_reward_id?: string | null;
+    is_referred_first_appointment?: boolean | null;
+    is_paid?: boolean | null;
     client_hidden: boolean;
-    status: "pending" | "confirmed" | "completed" | "cancelled" | "no-show";
     confirmation_sent_at?: string | null;
+    anticipated_from_date?: string | null;
+    anticipated_from_time?: string | null;
+    completion_recorded_without_time?: boolean;
+    status: "pending" | "confirmed" | "completed" | "cancelled" | "no-show";
     created_at: string;
 };
 
@@ -23,6 +31,7 @@ export type AdminScheduleBlock = {
     end_time: string;
     reason: string | null;
     created_at: string;
+    is_personal_commitment?: boolean;
 };
 
 export type AdminServiceSetting = {
@@ -32,6 +41,7 @@ export type AdminServiceSetting = {
     duration_minutes: number;
     price_cents: number;
     display_order: number;
+    is_active: boolean;
 };
 
 
@@ -47,6 +57,8 @@ export type AdminClient = {
 };
 
 export type ClientAnamnesisForm = {
+    profession: string;
+    workSchedule: string;
     birthDate: string;
     referral: string;
     diabetes: string;
@@ -60,6 +72,8 @@ export type ClientAnamnesisForm = {
 };
 
 export const emptyClientAnamnesis: ClientAnamnesisForm = {
+    profession: "",
+    workSchedule: "",
     birthDate: "",
     referral: "",
     diabetes: "",

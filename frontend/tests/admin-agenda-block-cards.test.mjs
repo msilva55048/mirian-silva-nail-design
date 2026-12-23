@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
-import {formatAdminBlockReason, mergeAdminAgendaItems} from "../src/features/admin/adminAgendaBlocks.ts";
+import {mergeAdminAgendaItems} from "../src/features/admin/adminAgendaBlocks.ts";
 
 const appointment = (id, date, time) => ({id, appointment_date: date, start_time: time});
 const block = (id, date, start, end, reason = null) => ({
@@ -29,13 +29,6 @@ test("uma data só com bloqueio continua visível na lista", () => {
     const entries = mergeAdminAgendaItems([], [block("b1", "2026-11-03", "09:00", "11:00")]);
     assert.equal(entries.length, 1);
     assert.equal(entries[0].kind, "block");
-});
-
-test("motivo longo é preservado exatamente e motivo vazio não cria parênteses", () => {
-    const reason = "Consulta médica especializada com retorno e exames complementares";
-    assert.equal(formatAdminBlockReason(reason), `(${reason})`);
-    assert.equal(formatAdminBlockReason("   "), null);
-    assert.equal(formatAdminBlockReason(null), null);
 });
 
 test("remover o registro remove também o card da lista derivada", () => {
