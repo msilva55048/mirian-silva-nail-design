@@ -14,7 +14,7 @@ body:has(.home--client-panel) #root { background: transparent !important; }
   height: 100vh;
   height: 100lvh;
   z-index: -1;
-  background: #f6eee8 url("/home-nail-design.jpeg") center / cover no-repeat;
+  background: #f6eee8 url("/fundo-cliente.jpg") center / cover no-repeat;
   pointer-events: none;
 }
 
