@@ -45,3 +45,11 @@
   max-height: none !important;
   margin: 12px auto 24px !important;
 }
+
+/* Horário escolhido com a mesma cor do dia escolhido e do botão de confirmar. */
+#root#root .home.home--client-panel .booking-modal__content .booking-times button.booking-time.booking-time--selected {
+  border-color: #e5cfd3 !important;
+  background: #edd5d9 !important;
+  background-image: none !important;
+  color: #805a64 !important;
+}
