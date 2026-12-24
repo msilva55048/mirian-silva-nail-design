@@ -1,5 +1,6 @@
 import {useEffect, useState} from "react";
 import {supabase} from "../../../lib/supabase";
+import {fetchMyBirthDate, maskBirthDate, parseBirthDate, saveMyBirthDate} from "../birthDate";
 
 const SNOOZE_DAYS = 7;
 const snoozeKey = (userId: string) => `whatsapp-consent-snooze:${userId}`;
@@ -12,40 +13,53 @@ function isSnoozed(userId: string) {
     }
 }
 
-/** Pede à cliente autorização para receber mensagens dos seus horários no WhatsApp. */
+type Pending = {userId: string; consent: boolean; birthDate: boolean};
+
+/** Pede a autorização do WhatsApp e a data de nascimento, só o que ainda faltar. */
 export function WhatsAppConsentModal({userId}: {userId: string}) {
-    const [askingUserId, setAskingUserId] = useState<string | null>(null);
+    const [pending, setPending] = useState<Pending | null>(null);
+    const [birthDraft, setBirthDraft] = useState("");
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState("");
 
     useEffect(() => {
         let active = true;
         if (isSnoozed(userId)) return;
-        void supabase.rpc("should_ask_whatsapp_opt_in").then(({data, error: rpcError}) => {
-            if (active && !rpcError && data === true) setAskingUserId(userId);
+        void Promise.all([supabase.rpc("should_ask_whatsapp_opt_in"), fetchMyBirthDate()]).then(([ask, birth]) => {
+            const consent = !ask.error && ask.data === true;
+            const birthDate = birth === null;
+            if (active && (consent || birthDate)) setPending({userId, consent, birthDate});
         });
         return () => { active = false; };
     }, [userId]);
 
-    if (askingUserId !== userId) return null;
+    if (!pending || pending.userId !== userId) return null;
+    const {consent, birthDate} = pending;
 
     function postpone() {
         try {
             localStorage.setItem(snoozeKey(userId), String(Date.now() + SNOOZE_DAYS * 86_400_000));
         } catch { /* sem armazenamento: o aviso volta na próxima visita */ }
-        setAskingUserId(null);
+        setPending(null);
     }
 
-    async function accept() {
-        setSaving(true);
-        setError("");
-        const {data, error: rpcError} = await supabase.rpc("accept_whatsapp_reminders");
-        setSaving(false);
-        if (rpcError || data !== true) {
-            setError("Não foi possível salvar agora. Tente novamente.");
+    async function confirm() {
+        const iso = birthDate ? parseBirthDate(birthDraft) : null;
+        // Com autorização pendente a data é opcional; sozinha, é o que está sendo pedido.
+        if (birthDate && !iso && (birthDraft || !consent)) {
+            setError("Digite a data completa, por exemplo 05/03/1970.");
             return;
         }
-        setAskingUserId(null);
+        setSaving(true);
+        setError("");
+        let saved = iso ? await saveMyBirthDate(iso) : true;
+        if (saved && consent) {
+            const {data, error: rpcError} = await supabase.rpc("accept_whatsapp_reminders");
+            saved = !rpcError && data === true;
+        }
+        setSaving(false);
+        if (saved) setPending(null);
+        else setError("Não foi possível salvar agora. Tente novamente.");
     }
 
     return (
@@ -57,11 +71,18 @@ export function WhatsAppConsentModal({userId}: {userId: string}) {
                     <button type="button" className="client-reminder-modal__close" aria-label="Fechar aviso" onClick={postpone}>×</button>
                 </header>
                 <div className="client-reminder-modal__body">
-                    <h1 id="whatsapp-consent-title">Seus horários pelo WhatsApp</h1>
-                    <p>Quer receber no WhatsApp as confirmações e os avisos dos seus agendamentos?</p>
-                    <p>Se quiser parar de receber, é só avisar a Mirian.</p>
+                    <h1 id="whatsapp-consent-title">{consent ? "Seus horários pelo WhatsApp" : "Quando é o seu aniversário?"}</h1>
+                    {consent && <>
+                        <p>Quer receber no WhatsApp as confirmações, os avisos dos seus agendamentos e uma mensagem no seu aniversário?</p>
+                        <p>Se quiser parar de receber, é só avisar a Mirian.</p>
+                    </>}
+                    {birthDate && <>
+                        <p><label htmlFor="consent-birth-date">Sua data de nascimento</label></p>
+                        <input id="consent-birth-date" type="text" inputMode="numeric" autoComplete="bday" placeholder="dd/mm/aaaa" value={birthDraft} onChange={(event) => { setBirthDraft(maskBirthDate(event.target.value)); setError(""); }} style={{font: "inherit", fontSize: "1.1rem", padding: "12px 14px", borderRadius: 14, border: "1px solid #dca997", width: "100%", boxSizing: "border-box", marginBottom: 8}} />
+                        <p><small>Confira antes de salvar: depois, só a Mirian pode mudar.</small></p>
+                    </>}
                     {error && <p className="client-auth-message is-error">{error}</p>}
-                    <button type="button" className="client-reminder-modal__action" disabled={saving} onClick={() => void accept()}>{saving ? "Salvando..." : "Quero receber"}</button>
+                    <button type="button" className="client-reminder-modal__action" disabled={saving} onClick={() => void confirm()}>{saving ? "Salvando..." : consent ? "Quero receber" : "Salvar"}</button>
                     <button type="button" className="client-reminder-modal__action" style={{marginLeft: 10, background: "transparent"}} disabled={saving} onClick={postpone}>Agora não</button>
                 </div>
             </section>

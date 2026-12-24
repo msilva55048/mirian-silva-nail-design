@@ -4,6 +4,7 @@ import ProfilePhoto from "../../shared/ProfilePhoto";
 import {ServicePicker} from "../../shared/ServicePicker";
 import {isClientBookingDateBlocked} from "../bookingDateRules";
 import {type PublicSiteModel} from "../hooks/usePublicSite";
+import {BirthDateProfileField} from "./BirthDateProfileField";
 
 /** Agendamentos, lista de espera e indicações. */
 export function ClientAccountPage({site}: {site: PublicSiteModel}) {
@@ -36,6 +37,7 @@ export function ClientAccountPage({site}: {site: PublicSiteModel}) {
                                 <div><span>Nome</span><strong>{clientProfile.full_name}</strong></div>
                                 <div><span>Telefone</span><strong>{formatBrazilianPhone(clientProfile.phone)}</strong></div>
                                 <div><span>E-mail</span><strong>{clientProfile.email || clientUserEmail}</strong></div>
+                                <BirthDateProfileField key={clientProfile.id} />
                                 <div className="client-push-settings"><strong>Notificações push</strong><span>{clientPushState === "active" ? "Ativadas" : clientPushState === "ios-home-screen" ? "Adicione à Tela de Início para ativar" : clientPushState === "unsupported" ? "Indisponíveis neste navegador" : clientPushState === "blocked" ? "Bloqueadas no navegador" : "Desativadas"}</span><button type="button" onClick={() => { if (clientPushState !== "loading") void toggleClientPush(); }}>{clientPushState === "active" ? "Desativar" : "Ativar"}</button></div>
                             </div>
                             )}
