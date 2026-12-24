@@ -65,9 +65,9 @@ html:has(.home--client-panel) #root {
   overscroll-behavior: none;
 }
 
-/* O menu fica fixo no alto: um pouco mais fechado para o que passa por trás não atrapalhar a leitura. */
+/* O menu principal usa a mesma transparência dos cards de serviço. */
 #root#root .home.home--client-panel .client-logged-header {
-  background: rgba(255, 255, 255, .72) !important;
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
+  background: rgba(255, 255, 255, .42) !important;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
