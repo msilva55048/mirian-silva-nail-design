@@ -10,7 +10,7 @@ import {adminEnhancementStyles} from "./styles/adminEnhancementStyles";
 import {adminServiceManagerStyles} from "./styles/adminServiceManagerStyles";
 import {adminStyles} from "./styles/adminStyles";
 import {AdminHeader} from "./views/AdminHeader";
-import {AdminNotificationsModal} from "./views/AdminNotificationsModal";
+import {AdminNotificationsView} from "./views/AdminNotificationsView";
 import {AgendaView} from "./views/AgendaView";
 import {BlocksView} from "./views/BlocksView";
 import {ClientEditorFlow} from "./views/ClientEditorFlow";
@@ -64,8 +64,6 @@ export function AdminPanel() {
             <section className="admin-panel">
                 <AdminHeader admin={admin}/>
 
-                <AdminNotificationsModal admin={admin}/>
-
                 <div
                     id="admin-active-content"
                     className="admin-active-content-anchor"
@@ -79,7 +77,9 @@ export function AdminPanel() {
                 {panelError && <p className="admin-panel__error">{panelError}</p>}
                 {panelSuccess && <p className="admin-panel__success">{panelSuccess}</p>}
 
-                {adminView === "month" ? (
+                {adminView === "notifications" ? (
+                    <AdminNotificationsView admin={admin}/>
+                ) : adminView === "month" ? (
                     <MonthView admin={admin}/>
                 ) : adminView === "finance" ? (
                     <FinanceView admin={admin}/>

@@ -9,14 +9,11 @@ const adminPush = await readFile(new URL("../src/lib/adminPush.ts", import.meta.
 const clientPush = await readFile(new URL("../src/lib/clientPush.ts", import.meta.url), "utf8");
 const edgePush = await readFile(new URL("../supabase/functions/admin-web-push/index.ts", import.meta.url), "utf8");
 
-test("sino ADM abre a Central sem alterar subscription", () => {
-  assert.match(app, /onClick=\{openAdminNotifications\}[\s\S]*?aria-label="Abrir Central de Notificações"/);
-  assert.match(app, /adminNotificationsTriggerRef[\s\S]*?setShowAdminNotifications\(true\)/);
+test("sino ADM abre a página de notificações sem alterar subscription", () => {
+  assert.match(app, /openAdminDashboardView\("notifications"\); openAdminNotifications\(\);[\s\S]*?aria-label="Abrir Central de Notificações"/);
   assert.match(app, /function openAdminNotifications\(\)[\s\S]*?getAdminPushState\(\)/);
-  assert.match(app, /role="dialog" aria-modal="true" aria-labelledby="admin-notifications-title"/);
-  assert.match(app, /aria-label="Fechar Central de Notificações"/);
-  assert.match(app, /event\.key !== "Escape"/);
-  assert.match(app, /Nenhuma notificação por enquanto\./);
+  assert.match(app, /adminView === "notifications" \? \(\s*<AdminNotificationsView/);
+  assert.doesNotMatch(app, /aria-labelledby="admin-notifications-title" role="dialog"|AdminNotificationsModal/);
 });
 
 test("Central usa shell modal compartilhado e mantém seus cards dourados e responsivos", () => {

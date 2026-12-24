@@ -13,7 +13,8 @@ export type AdminDashboardView =
         | "finance"
         | "schedule"
         | "settings"
-        | "blocks";
+        | "blocks"
+        | "notifications";
 
 /** Troca de tela no painel. */
 export function useAdminNavigation(admin: AdminSessionState & AdminAgendaState & ManualBookingState) {
@@ -25,7 +26,7 @@ export function useAdminNavigation(admin: AdminSessionState & AdminAgendaState &
 
     function openAdminDashboardView(view: AdminDashboardView) {
         if (isSavingManualAppointment) return;
-        if (view === "waiting") {
+        if (view === "waiting" || view === "notifications") {
             setShowManualForm(false);
             setSelectedManualClient(null);
             setManualClientSearch("");

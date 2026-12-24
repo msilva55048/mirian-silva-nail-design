@@ -7,7 +7,7 @@ import {
     type ReferralSummary,
 } from "../types";
 
-export type ClientAccountSection = "profile" | "appointments" | "referral" | "waitlist";
+export type ClientAccountSection = "profile" | "appointments" | "referral" | "waitlist" | "notifications";
 
 /** Conta da cliente: sessão, perfil, agendamentos e indicações. */
 export function useClientSessionState() {

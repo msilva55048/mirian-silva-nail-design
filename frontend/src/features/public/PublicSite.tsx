@@ -10,6 +10,7 @@ import {ClientAccountPage} from "./views/ClientAccountPage";
 import {ClientAuthModal} from "./views/ClientAuthModal";
 import {ClientHeader} from "./views/ClientHeader";
 import {ClientHome} from "./views/ClientHome";
+import {ClientNotificationsPage} from "./views/ClientNotificationsPage";
 import {ClientProfileEditorModal} from "./views/ClientProfileEditorModal";
 import {LandingHero} from "./views/LandingHero";
 import {OpportunityModal} from "./views/OpportunityModal";
@@ -71,6 +72,8 @@ export function PublicSite() {
             <PasswordRecoveryResetModal site={site}/>
 
             <ClientAccountPage site={site}/>
+
+            <ClientNotificationsPage site={site}/>
 
             <ClientProfileEditorModal site={site}/>
         </main>

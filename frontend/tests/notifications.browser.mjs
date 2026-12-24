@@ -45,7 +45,7 @@ try {
             if(name==='token')return json({access_token:jwt,refresh_token:'test-only',expires_in:3600,user});
             if(name==='get_my_client_profile')return json([{id:'22222222-2222-4222-8222-222222222222',full_name:'Cliente Teste',phone:'48999999999',email:user.email,user_id:user.id}]);
             if(name==='client_notifications')return json(notifications);
-            if(name==='mark_all_client_notifications_read'){notifications[0].read_at=new Date().toISOString();return json(null);}
+            if(name==='mark_client_notification_read'){notifications[0].read_at=new Date().toISOString();return json(null);}
             if(name===`${scope}-web-push`){const {action}=request.postDataJSON();if(action==='subscribe')registered=true;if(action==='unsubscribe')registered=false;return json({registered,ok:true});}
             if(name==='services')return json([{id:1,name:'Gel',description:'Teste',duration_minutes:90,price_cents:7000,display_order:1}]);
             return json([]);
@@ -57,14 +57,20 @@ try {
         await bell.waitFor({state:'visible'});
         assert.equal(await page.evaluate(()=>window.pushFixture.requests),0);
         await bell.click();
-        const dialog=page.getByRole('dialog',{name:'Notificações',exact:true});
-        await dialog.waitFor();
-        if(scope==='client'){
-            await dialog.getByText('Confirmação de teste',{exact:true}).waitFor();
-            assert.equal(await bell.locator('.client-notification-badge').innerText(),'1');
-            await dialog.getByRole('button',{name:'Marcar todas como lidas'}).click();
-            await page.waitForFunction(()=>!document.querySelector('.client-notification-badge'));
+        const dialog=page.locator(scope==='admin'?'.admin-notifications-page':'.client-account-page-card');
+        await dialog.getByRole('heading',{name:'Notificações',exact:true}).waitFor();
+        assert.equal(await page.getByRole('dialog',{name:'Notificações'}).count(),0);
+        const titles=scope==='admin'?['Indicações','Lista de espera']:['Indicações','Agendamentos','Lista de espera'];
+        assert.equal(await dialog.locator('.notification-card').count(),titles.length);
+        assert.equal(await dialog.locator('.notification-card__body').count(),0);
+        await page.screenshot({path:`${artifacts}/${scope}-${width}-fechado.png`,fullPage:true});
+        for(const title of titles){
+            const card=dialog.getByRole('button',{name:new RegExp(`^${title}`)});
+            await card.click();assert.equal(await dialog.locator('.notification-card__body').count(),1);
+            await page.screenshot({path:`${artifacts}/${scope}-${width}-${title.split(' ')[0]}.png`,fullPage:true});
+            await card.click();assert.equal(await dialog.locator('.notification-card__body').count(),0);
         }
+        if(scope==='client')await page.waitForFunction(()=>!document.querySelector('.client-notification-badge'));
         const toggle=dialog.getByRole('switch');
         await toggle.click();
         await page.waitForFunction(()=>document.querySelector('[role="switch"]')?.getAttribute('aria-checked')==='true');
@@ -78,6 +84,7 @@ try {
         await page.evaluate(()=>window.pushFixture.denied=true);
         await dialog.getByRole('switch').click();
         await dialog.getByText(/permissão.*não foi concedida|Permissão.*bloqueada/i).first().waitFor();
+        await page.waitForTimeout(200);
         assert.equal(await dialog.getByRole('switch').getAttribute('aria-checked'),'false');
         assert.deepEqual(errors,[]);
         results.push({scope,width,bell:true,central:true,permissionGranted:true,permissionDenied:true,syntheticSubscription:true,errors});

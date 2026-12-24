@@ -4,7 +4,7 @@ import {type AdminPanelModel} from "../hooks/useAdminPanel";
 export function AdminHeader({admin}: {admin: AdminPanelModel}) {
     const {
         adminNotificationsTriggerRef, adminPushState, adminView, handleLogout, isUpdatingAdminPush,
-        openAdminDashboardView, openAdminNotifications, showAdminNotifications,
+        openAdminDashboardView, openAdminNotifications,
     } = admin;
 
     return (
@@ -17,12 +17,11 @@ export function AdminHeader({admin}: {admin: AdminPanelModel}) {
                         ref={adminNotificationsTriggerRef}
                         className={`admin-secondary-button admin-push-button${adminPushState === "enabled" ? " is-push-enabled" : ""}`}
                         type="button"
-                        onClick={openAdminNotifications}
+                        onClick={() => { openAdminDashboardView("notifications"); openAdminNotifications(); }}
                         aria-label="Abrir Central de Notificações"
                         title={adminPushState === "enabled" ? "Notificações ADM ativadas — abrir Central de Notificações" : "Abrir Central de Notificações"}
                         aria-busy={adminPushState === "loading" || isUpdatingAdminPush}
-                        aria-haspopup="dialog"
-                        aria-expanded={showAdminNotifications}
+                        aria-current={adminView === "notifications" ? "page" : undefined}
                     >
                         {adminPushState === "loading" ? "…" : adminPushState === "blocked" || adminPushState === "unsupported" || adminPushState === "configuration-error" ? "🔕" : "🔔"}
                     </button>

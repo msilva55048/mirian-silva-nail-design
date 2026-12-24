@@ -22,10 +22,8 @@ export function useAdminSessionState() {
     const [adminPushState, setAdminPushState] = useState<AdminPushState>("loading");
     const [isUpdatingAdminPush, setIsUpdatingAdminPush] = useState(false);
     const [adminPushMessage, setAdminPushMessage] = useState("");
-    const [showAdminNotifications, setShowAdminNotifications] = useState(false);
     const authBootstrapRef = useRef({sessionRead: false, initialEventSeen: false});
     const adminNotificationsTriggerRef = useRef<HTMLButtonElement | null>(null);
-    const adminNotificationsCloseRef = useRef<HTMLButtonElement | null>(null);
     const [appointments, setAppointments] = useState<AdminAppointment[]>([]);
     const [adminBlocks, setAdminBlocks] = useState<AdminScheduleBlock[]>([]);
     const [adminServices, setAdminServices] = useState<AdminServiceSetting[]>([]);
@@ -39,7 +37,7 @@ export function useAdminSessionState() {
     const hasLoadedAdminReferralsRef = useRef(false);
 
     const [adminView, setAdminView] = useState<
-        "agenda" | "week" | "month" | "new" | "waiting" | "clients" | "finance" | "schedule" | "settings" | "blocks"
+        "agenda" | "week" | "month" | "new" | "waiting" | "clients" | "finance" | "schedule" | "settings" | "blocks" | "notifications"
     >("agenda");
 
     const [adminClientProfiles, setAdminClientProfiles] = useState<ClientProfile[]>([]);
@@ -47,7 +45,7 @@ export function useAdminSessionState() {
     const [adminTimeOverrides, setAdminTimeOverrides] = useState<ScheduleTimeOverride[]>([]);
 
     return {
-        adminBlocks, adminClientProfiles, adminNotificationsCloseRef, adminNotificationsTriggerRef, adminNow,
+        adminBlocks, adminClientProfiles, adminNotificationsTriggerRef, adminNow,
         adminPushMessage, adminPushState, adminReferrals, adminReferralsError, adminServices,
         adminTimeOverrides, adminView, appointments, authBootstrapRef, email, hasLoadedAdminReferralsRef,
         isAuthenticated, isCheckingSession, isLoading, isLoadingAdminReferrals, isLoggingIn,
@@ -56,8 +54,7 @@ export function useAdminSessionState() {
         setAdminReferralsError, setAdminServices, setAdminTimeOverrides, setAdminView, setAppointments,
         setEmail, setIsAuthenticated, setIsCheckingSession, setIsLoading, setIsLoadingAdminReferrals,
         setIsLoggingIn, setIsUpdatingAdminPush, setLoginError, setNotificationClock, setPanelError,
-        setPanelSuccess, setPassword, setShowAdminBackToTop, setShowAdminNotifications, showAdminBackToTop,
-        showAdminNotifications,
+        setPanelSuccess, setPassword, setShowAdminBackToTop, showAdminBackToTop,
     };
 }
 

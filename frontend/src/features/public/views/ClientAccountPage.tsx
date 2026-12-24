@@ -21,7 +21,7 @@ export function ClientAccountPage({site}: {site: PublicSiteModel}) {
     } = site;
 
     return (
-        showClientAccount && clientUserId && !hasOpportunityDeepLink && (
+        showClientAccount && clientUserId && !hasOpportunityDeepLink && clientAccountSection !== "notifications" && (
             <div className="client-account-page-shell">
                 <section className={`client-modal client-modal--account client-account-page-card${clientAccountSection === "referral" ? " client-modal--referral" : clientAccountSection === "appointments" ? " client-modal--appointments" : clientAccountSection === "profile" ? " client-modal--profile" : " client-modal--waitlist"}`}>
                     <span className="client-modal__eyebrow">{clientAccountSection === "referral" ? "Programa de indicação" : clientAccountSection === "appointments" ? "Área da cliente" : clientAccountSection === "profile" ? "Minha conta" : "Meus horários"}</span>

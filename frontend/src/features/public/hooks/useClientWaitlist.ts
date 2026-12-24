@@ -60,7 +60,7 @@ export function useClientWaitlist(site: ClientSessionState & ClientWaitlistState
     }
 
     useEffect(() => {
-        if (!clientProfile || clientAccountSection !== "waitlist") return;
+        if (!clientProfile || (clientAccountSection !== "waitlist" && clientAccountSection !== "notifications")) return;
         void loadClientWaitlistRequests();
         const channel = supabase.channel(`client-waitlist-${clientProfile.id}`)
             .on("postgres_changes", {event: "*", schema: "public", table: "waiting_list_requests", filter: `client_id=eq.${clientProfile.id}`}, () => void loadClientWaitlistRequests())

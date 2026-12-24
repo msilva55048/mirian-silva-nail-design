@@ -16,9 +16,9 @@ import {type ClientNotification} from "../types";
 /** Central de notificações e ativação do push. */
 export function useClientNotifications(site: ClientSessionState & ClientNotificationsState) {
     const {
-        clientNotifications, clientProfile, clientPushState, setClientAccountSection, setClientHomeActive,
-        setClientNotifications, setClientPushError, setClientPushState, setShowClientAccount,
-        setShowClientNotifications, setShowIosPushGuide,
+        clientNotifications, clientProfile, clientPushState, 
+        setClientNotifications, setClientPushError, setClientPushState, 
+        setShowIosPushGuide,
     } = site;
 
     const unreadClientNotificationCount = clientNotifications.filter((item) => !item.read_at).length;
@@ -70,21 +70,6 @@ export function useClientNotifications(site: ClientSessionState & ClientNotifica
         setClientNotifications((current) => current.map((item) => item.id === notification.id ? {...item, read_at: new Date().toISOString()} : item));
     }
 
-    async function markAllClientNotificationsRead() {
-        await supabase.rpc("mark_all_client_notifications_read");
-        setClientNotifications((current) => current.map((item) => item.read_at ? item : {...item, read_at: new Date().toISOString()}));
-    }
-
-    function openClientNotification(notification: ClientNotification) {
-        void markClientNotificationRead(notification);
-        if (notification.type.startsWith("appointment-")) setClientAccountSection("appointments");
-        else if (notification.type.startsWith("referral-")) setClientAccountSection("referral");
-        else if (notification.type === "waitlist-opportunity") setClientAccountSection("waitlist");
-        setClientHomeActive(false);
-        setShowClientNotifications(false);
-        setShowClientAccount(true);
-    }
-
     async function toggleClientPush() {
         if (clientPushState === "loading") return;
         setClientPushError("");
@@ -100,7 +85,7 @@ export function useClientNotifications(site: ClientSessionState & ClientNotifica
     }
 
     return {
-        markAllClientNotificationsRead, openClientNotification, toggleClientPush, unreadClientNotificationCount,
+        markClientNotificationRead, toggleClientPush, unreadClientNotificationCount,
     };
 }
 

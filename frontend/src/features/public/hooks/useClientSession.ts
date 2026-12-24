@@ -22,7 +22,7 @@ export function useClientSession(site: ClientSessionState & ClientFormsState & B
     } = site;
 
     useEffect(() => {
-        if (!clientProfileId || clientAccountSection !== "appointments") return;
+        if (!clientProfileId || (clientAccountSection !== "appointments" && clientAccountSection !== "notifications")) return;
         let active = true;
         let revision = 0;
         const refresh = () => {

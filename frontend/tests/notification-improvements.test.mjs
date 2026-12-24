@@ -56,7 +56,8 @@ test("uso da recompensa gera notificação somente na transição reserved para 
     assert.match(migration, /referral-reward-used:' \|\| new\.referral_reward_id/);
 });
 
-test("a Central já roteia os novos tipos para as áreas existentes", () => {
-    assert.match(app, /notification\.type === "waitlist-opportunity"/);
-    assert.match(app, /notification\.type\.startsWith\("referral-"\)/);
+test("a Central separa os avisos por card, fechado até a cliente tocar", () => {
+    assert.match(app, /notice\.type\.startsWith\("waitlist-"\)/);
+    assert.match(app, /notice\.type\.startsWith\("referral-"\)/);
+    for (const title of ["Indicações", "Agendamentos", "Lista de espera"]) assert.ok(app.includes(`card("${title}"`), title);
 });

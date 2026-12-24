@@ -1,4 +1,3 @@
-import {useEffect} from "react";
 import {type AdminPushState, disableAdminPush, enableAdminPush, getAdminPushState} from "../../../lib/adminPush";
 import {supabase} from "../../../lib/supabase";
 import {type AdminSessionState} from "../state/useAdminSessionState";
@@ -7,9 +6,8 @@ import {type AdminReferral} from "../types";
 /** Central de notificações do painel. */
 export function useAdminNotifications(admin: AdminSessionState) {
     const {
-        adminNotificationsCloseRef, adminNotificationsTriggerRef, adminPushState, isAuthenticated,
-        isUpdatingAdminPush, setAdminPushMessage, setAdminPushState, setAdminReferrals, setAdminReferralsError,
-        setIsUpdatingAdminPush, setShowAdminNotifications, showAdminNotifications,
+        adminPushState, isAuthenticated, isUpdatingAdminPush, setAdminPushMessage, setAdminPushState,
+        setAdminReferrals, setAdminReferralsError, setIsUpdatingAdminPush,
     } = admin;
 
     async function toggleAdminPush() {
@@ -50,27 +48,7 @@ export function useAdminNotifications(admin: AdminSessionState) {
         }
     }
 
-    useEffect(() => {
-        if (!showAdminNotifications) return;
-        adminNotificationsCloseRef.current?.focus();
-        function handleEscape(event: KeyboardEvent) {
-            if (event.key !== "Escape") return;
-            setShowAdminNotifications(false);
-            adminNotificationsTriggerRef.current?.focus();
-        }
-        window.addEventListener("keydown", handleEscape);
-        return () => {
-            window.removeEventListener("keydown", handleEscape);
-        };
-    }, [showAdminNotifications, adminNotificationsCloseRef, adminNotificationsTriggerRef, setShowAdminNotifications]);
-
-    function closeAdminNotifications() {
-        setShowAdminNotifications(false);
-        adminNotificationsTriggerRef.current?.focus();
-    }
-
     function openAdminNotifications() {
-        setShowAdminNotifications(true);
         if (isAuthenticated) {
             void supabase.rpc("get_admin_referrals").then(({data, error}) => {
                 if (error) {
@@ -97,7 +75,7 @@ export function useAdminNotifications(admin: AdminSessionState) {
     }
 
     return {
-        closeAdminNotifications, openAdminNotifications, toggleAdminPush,
+        openAdminNotifications, toggleAdminPush,
     };
 }
 
