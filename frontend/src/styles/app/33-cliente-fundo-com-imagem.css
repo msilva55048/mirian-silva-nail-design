@@ -45,3 +45,22 @@ body:has(.home--client-panel) #root { background: transparent !important; }
   -webkit-backdrop-filter: blur(10px);
   backdrop-filter: blur(10px);
 }
+
+/* A página em si não rola: só o conteúdo rola, por cima da imagem. Assim a barra do navegador
+   não aparece/some e o "elástico" do celular não arrasta o fundo. */
+html:has(.home--client-panel),
+html:has(.home--client-panel) body,
+html:has(.home--client-panel) #root {
+  height: 100dvh;
+  min-height: 0 !important;
+  overflow: hidden !important;
+  overscroll-behavior: none;
+}
+
+#root#root .home.home--client-panel {
+  height: 100dvh;
+  min-height: 0 !important;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: none;
+}
