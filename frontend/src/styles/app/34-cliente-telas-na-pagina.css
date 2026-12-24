@@ -30,3 +30,9 @@
   position: relative !important;
   top: auto !important;
 }
+
+/* Editar perfil vem logo abaixo do menu, sem sobrar um vão do tamanho da tela. */
+#root#root .home.home--client-panel:has(> .client-profile-editor-page) .client-logged-page {
+  min-height: 0 !important;
+  padding-bottom: 0 !important;
+}
