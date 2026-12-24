@@ -41,9 +41,9 @@ body:has(.home--client-panel) #root { background: transparent !important; }
 }
 
 #root#root .home--client-panel :is(.booking-modal__content, .client-modal:not(.client-account-page-card)) {
-  background: rgba(255, 255, 255, .66) !important;
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
+  background: rgba(255, 255, 255, .42) !important;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 
 /* A página em si não rola: só o conteúdo rola, por cima da imagem. Assim a barra do navegador
