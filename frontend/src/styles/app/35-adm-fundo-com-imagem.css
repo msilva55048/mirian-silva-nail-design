@@ -1,0 +1,53 @@
+/* Painel ADM: a mesma foto da área da cliente aparece só entre os cards, que ficam como estavam. */
+html:has(.admin-dashboard-shell) { background: #f6eee8; }
+html:has(.admin-dashboard-shell) body,
+html:has(.admin-dashboard-shell) #root {
+  height: 100dvh;
+  min-height: 0 !important;
+  overflow: hidden !important;
+  overscroll-behavior: none;
+  background: transparent !important;
+}
+
+/* Só o conteúdo rola; a foto fica parada atrás. */
+#root#root .admin-page:has(.admin-dashboard-shell) {
+  height: 100dvh;
+  min-height: 0 !important;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: none;
+  background: transparent !important;
+}
+
+.admin-page:has(.admin-dashboard-shell)::before {
+  content: "";
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100vh;
+  height: 100lvh;
+  z-index: -1;
+  background: #f6eee8 url("/fundo-cliente.jpg") center / cover no-repeat;
+  pointer-events: none;
+}
+
+/* Cards do ADM com a mesma transparência dos cards da cliente. */
+#root#root .admin-page:has(.admin-dashboard-shell) :is(.admin-dashboard-shell, .admin-manual-month-calendar, .admin-available-times-panel, .admin-card-list, .admin-message-center, .admin-schedule-overview-card, .admin-new-appointment, .admin-block-calendar-card, .admin-block-day-list, .admin-clients__list-panel, .admin-finance-services-card, .admin-service-list-section, .admin-content-section, .admin-waiting-list__requests, .notification-card, .client-notification-push-control) {
+  background: rgba(255, 255, 255, .88) !important;
+}
+
+/* Blocos dentro dos cards. Os que têm cor própria (bloqueio pessoal, cancelado) continuam como estavam. */
+#root#root .admin-page:has(.admin-dashboard-shell) :is(.admin-empty, .admin-manual-booking__section, .admin-service-card, .admin-client-card, .admin-finance-metric, .admin-message-item, .admin-waiting-list__request, .admin-schedule-entry-card, .admin-booking-card:not(.is-cancelled, .admin-block-card)) {
+  background-color: rgba(255, 255, 255, .85) !important;
+}
+
+/* Lista de espera e Notificações viram cards: cantos arredondados e respiro nas bordas. */
+#root#root .admin-page:has(.admin-dashboard-shell) .admin-content-section {
+  border-radius: 20px;
+}
+
+#root#root .admin-page:has(.admin-dashboard-shell) .admin-content-section:is(.admin-notifications-page, :has(.admin-waiting-list__requests)) {
+  box-sizing: border-box;
+  padding: 16px !important;
+}

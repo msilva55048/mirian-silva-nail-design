@@ -25,14 +25,14 @@ body:has(.home--client-panel) #root { background: transparent !important; }
 }
 
 #root#root .home--client-panel :is(.client-logged-header, .client-next-appointment, .service-card, .client-profile-dashboard__summary, .client-profile-dashboard__details, .client-account-page-card.client-account-page-card) {
-  background: rgba(255, 255, 255, .42) !important;
+  background: rgba(255, 255, 255, .88) !important;
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
 
 /* Blocos dentro dos cards: um pouco mais opacos para o texto continuar legível. */
 #root#root .home--client-panel :is(.notification-card, .client-notification-push-control, .client-account__appointment, .client-waitlist-request, .client-account__empty, .client-account__referral-summary, .client-month-calendar, .client-account__profile > div) {
-  background-color: rgba(255, 255, 255, .4) !important;
+  background-color: rgba(255, 255, 255, .85) !important;
 }
 
 /* Cards que abrem por cima (escolher data e horário, editar perfil e avisos). */
@@ -41,7 +41,7 @@ body:has(.home--client-panel) #root { background: transparent !important; }
 }
 
 #root#root .home--client-panel :is(.booking-modal__content, .client-modal:not(.client-account-page-card)) {
-  background: rgba(255, 255, 255, .42) !important;
+  background: rgba(255, 255, 255, .88) !important;
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
@@ -67,7 +67,7 @@ html:has(.home--client-panel) #root {
 
 /* O menu principal usa a mesma transparência dos cards de serviço. */
 #root#root .home.home--client-panel .client-logged-header {
-  background: rgba(255, 255, 255, .42) !important;
+  background: rgba(255, 255, 255, .88) !important;
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }

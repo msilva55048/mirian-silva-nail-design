@@ -66,17 +66,19 @@ export function useAdminSession(admin: AdminSessionState & ManualBookingState & 
 
     useEffect(() => {
         function updateBackToTopVisibility() {
-            setShowAdminBackToTop(window.scrollY > 320);
+            setShowAdminBackToTop(Math.max(window.scrollY, document.querySelector(".admin-page")?.scrollTop ?? 0) > 320);
         }
 
         updateBackToTopVisibility();
 
+        // No painel quem rola é o conteúdo (.admin-page), por isso a escuta em captura.
         window.addEventListener("scroll", updateBackToTopVisibility, {
             passive: true,
+            capture: true,
         });
 
         return () => {
-            window.removeEventListener("scroll", updateBackToTopVisibility);
+            window.removeEventListener("scroll", updateBackToTopVisibility, {capture: true});
         };
     }, [setShowAdminBackToTop]);
 
@@ -306,6 +308,7 @@ export function useAdminSession(admin: AdminSessionState & ManualBookingState & 
     }
 
     function scrollAdminToTop() {
+        document.querySelector(".admin-page")?.scrollTo({top: 0, behavior: "smooth"});
         window.scrollTo({
             top: 0,
             behavior: "smooth",
