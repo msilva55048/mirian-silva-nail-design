@@ -21,10 +21,10 @@ export function ClientNotificationsPage({site}: {site: PublicSiteModel}) {
     const appointmentNotices = clientNotifications.filter((notice) => !referralNotices.includes(notice) && !waitlistNotices.includes(notice));
     const activeRequests = clientWaitlistRequests.filter((request) => request.status === "active");
 
-    const card = (title: string, notices: typeof clientNotifications, content: ReactNode) => (
+    const card = (title: string, notices: typeof clientNotifications, content: ReactNode, showNotices = true) => (
         <NotificationCard title={title} hasUnread={notices.some((notice) => !notice.read_at)} onOpen={() => notices.forEach((notice) => void markClientNotificationRead(notice))}>
             {content}
-            {notices.length > 0 && <>
+            {showNotices && notices.length > 0 && <>
                 <h4>Avisos</h4>
                 {notices.map((notice) => <article className="notification-card__notice" key={notice.id}><strong>{notice.title}</strong><p>{notice.message}</p><small>{new Date(notice.created_at).toLocaleString("pt-BR", {timeZone: "America/Sao_Paulo"})}</small></article>)}
             </>}
@@ -48,7 +48,7 @@ export function ClientNotificationsPage({site}: {site: PublicSiteModel}) {
 
                 {card("Agendamentos", appointmentNotices, clientAppointments.length
                     ? clientAppointments.slice(0, 10).map((appointment) => <article key={appointment.id} className="referral-state-card__item"><strong>{appointment.service_name}</strong><span>{formatClientAppointmentDate(appointment.appointment_date)}{!appointment.completion_recorded_without_time && <> às {String(appointment.start_time).slice(0, 5)}</>}</span><span className={`client-account__status status-${getClientAppointmentDisplayStatus(appointment).className}`}>{getClientAppointmentDisplayStatus(appointment).label}</span></article>)
-                    : <p>Você ainda não possui agendamentos.</p>)}
+                    : <p>Você ainda não possui agendamentos.</p>, false)}
 
                 {card("Lista de espera", waitlistNotices, <>
                     {clientWaitlistError && <p className="client-auth-message is-error">{clientWaitlistError}</p>}
