@@ -1,0 +1,73 @@
+/* Área da cliente: a imagem da entrada fica ao fundo e os cards ficam meio transparentes. */
+html:has(.home--client-panel) { background: #f6eee8; }
+body:has(.home--client-panel),
+body:has(.home--client-panel) #root { background: transparent !important; }
+
+/* Camada fixa em vez de background-attachment, que o iPhone não respeita.
+   Altura 100lvh: não muda quando a barra do navegador aparece ou some, então a imagem não se mexe. */
+.home.home--client-panel::before {
+  content: "";
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100vh;
+  height: 100lvh;
+  z-index: -1;
+  background: #f6eee8 url("/fundo-cliente.jpg") center / cover no-repeat;
+  pointer-events: none;
+}
+
+#root#root .home.home--client-panel,
+#root#root .home.home--client-panel .client-logged-page,
+#root#root .home.home--client-panel .client-logged-page .services {
+  background: transparent !important;
+}
+
+#root#root .home--client-panel :is(.client-logged-header, .client-next-appointment, .service-card, .client-profile-dashboard__summary, .client-profile-dashboard__details, .client-account-page-card.client-account-page-card) {
+  background: rgba(255, 255, 255, .42) !important;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+/* Blocos dentro dos cards: um pouco mais opacos para o texto continuar legível. */
+#root#root .home--client-panel :is(.notification-card, .client-notification-push-control, .client-account__appointment, .client-waitlist-request, .client-account__empty, .client-account__referral-summary, .client-month-calendar, .client-account__profile > div) {
+  background-color: rgba(255, 255, 255, .4) !important;
+}
+
+/* Cards que abrem por cima (escolher data e horário, editar perfil e avisos). */
+#root#root .home--client-panel :is(.booking-modal, .client-modal-backdrop) {
+  background: rgba(48, 39, 42, .16) !important;
+}
+
+#root#root .home--client-panel :is(.booking-modal__content, .client-modal:not(.client-account-page-card)) {
+  background: rgba(255, 255, 255, .42) !important;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+/* A página em si não rola: só o conteúdo rola, por cima da imagem. Assim a barra do navegador
+   não aparece/some e o "elástico" do celular não arrasta o fundo. */
+html:has(.home--client-panel),
+html:has(.home--client-panel) body,
+html:has(.home--client-panel) #root {
+  height: 100dvh;
+  min-height: 0 !important;
+  overflow: hidden !important;
+  overscroll-behavior: none;
+}
+
+#root#root .home.home--client-panel {
+  height: 100dvh;
+  min-height: 0 !important;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: none;
+}
+
+/* O menu principal usa a mesma transparência dos cards de serviço. */
+#root#root .home.home--client-panel .client-logged-header {
+  background: rgba(255, 255, 255, .42) !important;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}

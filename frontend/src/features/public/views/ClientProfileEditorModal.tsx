@@ -1,3 +1,4 @@
+import {useEffect} from "react";
 import {formatBrazilianPhone} from "../../../shared/domain";
 import {type PublicSiteModel} from "../hooks/usePublicSite";
 
@@ -11,16 +12,14 @@ export function ClientProfileEditorModal({site}: {site: PublicSiteModel}) {
         showProfileEditPassword,
     } = site;
 
+    // A edição abre dentro da página: leva a tela para o começo dela.
+    useEffect(() => {
+        if (showClientProfileEditor) document.querySelector(".home--client-panel")?.scrollTo({top: 0});
+    }, [showClientProfileEditor]);
+
     return (
         showClientProfileEditor && clientProfile && (
-            <div
-                className="client-modal-backdrop"
-                onMouseDown={(event) => {
-                    if (event.target === event.currentTarget) {
-                        closeClientProfileEditor();
-                    }
-                }}
-            >
+            <div className="client-modal-backdrop client-profile-editor-page">
                 <section className="client-modal client-profile-editor">
                     <button
                         className="client-modal__close"

@@ -1,3 +1,4 @@
+import {useEffect} from "react";
 import {parseLocalDate} from "../../../shared/calendar";
 import {formatCurrency} from "../../../shared/domain";
 import {isClientBookingDateBlocked} from "../bookingDateRules";
@@ -13,6 +14,11 @@ export function BookingModal({site}: {site: PublicSiteModel}) {
         selectedServiceDiscountedPriceCents, selectedTime, setBookingError, setSelectedTime, showMonthCalendar,
         today, visibleWeekDates, weekReferenceDate,
     } = site;
+
+    // A escolha abre dentro da página: leva a tela para o começo dela.
+    useEffect(() => {
+        if (bookingStep === 2) document.querySelector(".home--client-panel")?.scrollTo({top: 0});
+    }, [bookingStep]);
 
     return (
         bookingStep === 2 && <div className="booking-modal">

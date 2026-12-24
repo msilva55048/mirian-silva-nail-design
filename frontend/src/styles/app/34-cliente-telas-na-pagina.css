@@ -1,0 +1,55 @@
+/* Área da cliente: escolher horário, editar perfil e o aviso do iPhone abrem na própria página. */
+#root#root .home--client-panel :is(.booking-modal, .client-profile-editor-page, .client-logged-header > .client-modal-backdrop) {
+  position: static;
+  inset: auto;
+  z-index: auto;
+  display: block;
+  padding: 0;
+  overflow: visible;
+  background: transparent !important;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+#root#root .home--client-panel :is(.booking-modal__content, .client-profile-editor-page > .client-modal, .client-logged-header > .client-modal-backdrop > .client-modal) {
+  width: min(480px, calc(100% - 24px));
+  max-height: none;
+  margin: 12px auto 24px;
+  overflow: visible;
+}
+
+/* Enquanto uma dessas telas está aberta, o conteúdo anterior sai do lugar. */
+#root#root .home--client-panel .client-logged-page:has(> .booking-modal) > :not(.client-logged-header, .booking-modal, style),
+#root#root .home--client-panel:has(> .client-profile-editor-page) .client-logged-page > :not(.client-logged-header, style),
+#root#root .home--client-panel:has(.booking-modal, > .client-profile-editor-page) > .client-account-page-shell {
+  display: none;
+}
+
+/* O menu principal rola junto com a página: nada passa por trás dele. */
+#root#root .home.home--client-panel .client-logged-page .client-logged-header {
+  position: relative !important;
+  top: auto !important;
+}
+
+/* Editar perfil vem logo abaixo do menu, sem sobrar um vão do tamanho da tela. */
+#root#root .home.home--client-panel:has(> .client-profile-editor-page) .client-logged-page {
+  min-height: 0 !important;
+  padding-bottom: 0 !important;
+}
+
+/* Mesma largura do menu, sem encostar nas bordas do celular. */
+#root#root .home.home--client-panel > .client-profile-editor-page > .client-modal.client-profile-editor {
+  box-sizing: border-box !important;
+  width: min(480px, calc(100% - 32px)) !important;
+  max-width: none !important;
+  max-height: none !important;
+  margin: 12px auto 24px !important;
+}
+
+/* Horário escolhido com a mesma cor do dia escolhido e do botão de confirmar. */
+#root#root .home.home--client-panel .booking-modal__content .booking-times button.booking-time.booking-time--selected {
+  border-color: #e5cfd3 !important;
+  background: #edd5d9 !important;
+  background-image: none !important;
+  color: #805a64 !important;
+}

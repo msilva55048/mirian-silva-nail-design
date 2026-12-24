@@ -4,9 +4,15 @@ import {type PublicSiteModel} from "../hooks/usePublicSite";
 export function ClientHeader({site}: {site: PublicSiteModel}) {
     const {
         clientAccountSection, clientProfile, clientPushError, closeClientAccountModal, isClientHomeVisible,
-        loadReferralSummary, openClientAppointments, setClientAccountSection, setClientHomeActive,
-        setShowClientAccount, setShowIosPushGuide, showIosPushGuide, unreadClientNotificationCount,
+        bookingStep, closeBooking, closeClientProfileEditor, loadReferralSummary, openClientAppointments, setClientAccountSection, setClientHomeActive,
+        setShowClientAccount, setShowIosPushGuide, showClientProfileEditor, showIosPushGuide, unreadClientNotificationCount,
     } = site;
+
+    // Tocar no menu sai da tela que estiver aberta antes de ir para a outra.
+    function leaveOpenScreen() {
+        if (bookingStep !== 1) closeBooking();
+        if (showClientProfileEditor) closeClientProfileEditor();
+    }
 
     return (
         <header className="client-logged-header">
@@ -19,7 +25,7 @@ export function ClientHeader({site}: {site: PublicSiteModel}) {
                 </div>
               </div>
 
-              <div className="client-logged-header__actions">
+              <div className="client-logged-header__actions" onClickCapture={leaveOpenScreen}>
                 <button
                     className="client-push-bell"
                     type="button"
@@ -36,7 +42,7 @@ export function ClientHeader({site}: {site: PublicSiteModel}) {
                 </button>
               </div>
             </div>
-            <nav className="client-account-nav" aria-label="Área da cliente">
+            <nav className="client-account-nav" aria-label="Área da cliente" onClickCapture={leaveOpenScreen}>
                 <button
                     className={isClientHomeVisible ? "is-active" : ""}
                     type="button"
