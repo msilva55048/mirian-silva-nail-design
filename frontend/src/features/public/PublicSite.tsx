@@ -16,12 +16,13 @@ import {OpportunityModal} from "./views/OpportunityModal";
 import {PasswordRecoveryRequestModal} from "./views/PasswordRecoveryRequestModal";
 import {PasswordRecoveryResetModal} from "./views/PasswordRecoveryResetModal";
 import {ReminderModal} from "./views/ReminderModal";
+import {WhatsAppConsentModal} from "./views/WhatsAppConsentModal";
 
 export function PublicSite() {
     const site = usePublicSite();
     const {
         clientAccountSection, clientOpportunityError, clientOpportunityLoading, clientProfile, clientUserId,
-        isClientHomeVisible, opportunityDeepLinkId,
+        isClientHomeVisible, opportunityDeepLinkId, shouldShowReminderModal,
     } = site;
 
     return (
@@ -47,6 +48,11 @@ export function PublicSite() {
                     <ClientHome site={site}/>
 
                     <BookingModal site={site}/>
+
+                    {/* Só na tela inicial, sem disputar espaço com o lembrete ou um aviso de vaga. */}
+                    {isClientHomeVisible && !shouldShowReminderModal && !opportunityDeepLinkId && (
+                        <WhatsAppConsentModal userId={clientUserId}/>
+                    )}
 
                 </div>
 
