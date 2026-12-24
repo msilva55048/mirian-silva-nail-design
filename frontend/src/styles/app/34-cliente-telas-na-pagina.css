@@ -36,3 +36,12 @@
   min-height: 0 !important;
   padding-bottom: 0 !important;
 }
+
+/* Mesma largura do menu, sem encostar nas bordas do celular. */
+#root#root .home.home--client-panel > .client-profile-editor-page > .client-modal.client-profile-editor {
+  box-sizing: border-box !important;
+  width: min(480px, calc(100% - 32px)) !important;
+  max-width: none !important;
+  max-height: none !important;
+  margin: 12px auto 24px !important;
+}
