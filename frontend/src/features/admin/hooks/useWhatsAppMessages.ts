@@ -1,4 +1,4 @@
-import {type MouseEvent, useCallback, useMemo} from "react";
+import {type MouseEvent, useCallback, useEffect, useMemo, useState} from "react";
 import {supabase} from "../../../lib/supabase";
 import {type AdminSessionState} from "../state/useAdminSessionState";
 import {type AdminAppointment} from "../types";
@@ -10,6 +10,16 @@ export function useWhatsAppMessages(admin: AdminSessionState) {
     const {
         appointments, notificationClock, setAppointments, setPanelError,
     } = admin;
+
+    // Confirmações que o robô envia sozinho saem da lista manual. Sem robô no ar, a lista vem vazia.
+    const [robotAppointments, setRobotAppointments] = useState<ReadonlySet<string>>(() => new Set<string>());
+    useEffect(() => {
+        let active = true;
+        void supabase.rpc("admin_whatsapp_robot_appointments").then(({data, error}) => {
+            if (active) setRobotAppointments(new Set<string>(!error && Array.isArray(data) ? data as string[] : []));
+        });
+        return () => { active = false; };
+    }, [appointments, notificationClock]);
 
     function getNotificationKey(appointmentId: string, type: WhatsAppNotificationType) {
         return `${appointmentId}:${type}`;
@@ -86,6 +96,7 @@ export function useWhatsAppMessages(admin: AdminSessionState) {
 
     const getDueNotificationTypes = useCallback((appointment: AdminAppointment) => {
         if (!["pending", "confirmed"].includes(appointment.status)) return [] as WhatsAppNotificationType[];
+        if (robotAppointments.has(appointment.id)) return [] as WhatsAppNotificationType[];
 
         const appointmentTime = getAppointmentDateTime(appointment).getTime();
         const [year, month, day] = appointment.appointment_date.split("-").map(Number);
@@ -100,7 +111,7 @@ export function useWhatsAppMessages(admin: AdminSessionState) {
         // As confirmações ficam disponíveis às 6h do dia anterior,
         // independentemente do horário marcado.
         return types;
-    }, [notificationClock]);
+    }, [notificationClock, robotAppointments]);
 
     const pendingWhatsAppNotifications = useMemo(() => {
         return appointments

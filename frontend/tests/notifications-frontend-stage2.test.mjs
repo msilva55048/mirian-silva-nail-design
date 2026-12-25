@@ -147,10 +147,11 @@ test("classificação temporal preserva limites, status, deduplicação e ordena
         item("day-after", "confirmed", "2026-10-16", "07:00:00"),
         item("sent", "confirmed", "2026-10-15", "09:00:00", "2026-10-14T06:10:00Z"),
         item("cancelled", "cancelled", "2026-10-15", "11:00:00"),
+        item("robot", "confirmed", "2026-10-15", "15:00:00"),
         item("completed", "completed", "2026-10-15", "13:00:00"),
     ];
     const pendingAt = (clock) => {
-        const due = compileExpression(declaration("getDueNotificationTypes"), ["useCallback", "notificationClock", "getAppointmentDateTime"], [(callback) => callback, new Date(clock).getTime(), at]);
+        const due = compileExpression(declaration("getDueNotificationTypes"), ["useCallback", "notificationClock", "getAppointmentDateTime", "robotAppointments"], [(callback) => callback, new Date(clock).getTime(), at, new Set(["robot"])]);
         const memo = declaration("pendingWhatsAppNotifications");
         assert.ok(ts.isCallExpression(memo));
         return compileExpression(memo.arguments[0], ["appointments", "getDueNotificationTypes", "getNotificationKey", "getAppointmentDateTime"], [

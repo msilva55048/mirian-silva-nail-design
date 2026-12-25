@@ -5,3 +5,6 @@ verify_jwt = false
 
 [functions.admin-reset-client-password]
 verify_jwt = true
+
+[functions.whatsapp-robot]
+verify_jwt = false
