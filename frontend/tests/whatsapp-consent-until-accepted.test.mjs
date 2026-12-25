@@ -26,8 +26,9 @@ test("o aviso aparece até a cliente aceitar o texto atual", async () => {
     await db.close();
 });
 
-test("fechar o aviso de autorização não o esconde na próxima entrada", () => {
+test("o aviso volta em toda entrada enquanto faltar o aceite ou o aniversário", () => {
     const modal = read("src/features/public/views/WhatsAppConsentModal.tsx");
-    assert.match(modal, /if \(!consent\) try \{\s*localStorage\.setItem/);
-    assert.doesNotMatch(modal, /if \(isSnoozed\(userId\)\) return/);
+    assert.doesNotMatch(modal, /localStorage|snooze/i);
+    assert.match(modal, /const birthDate = birth === null;/);
+    assert.match(modal, /if \(active && \(consent \|\| birthDate\)\) setPending/);
 });

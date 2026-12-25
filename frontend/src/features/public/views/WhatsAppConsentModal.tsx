@@ -2,22 +2,11 @@ import {useEffect, useState} from "react";
 import {supabase} from "../../../lib/supabase";
 import {fetchMyBirthDate, maskBirthDate, parseBirthDate, saveMyBirthDate} from "../birthDate";
 
-const SNOOZE_DAYS = 7;
-const snoozeKey = (userId: string) => `whatsapp-consent-snooze:${userId}`;
-
-function isSnoozed(userId: string) {
-    try {
-        return Number(localStorage.getItem(snoozeKey(userId))) > Date.now();
-    } catch {
-        return false;
-    }
-}
-
 type Pending = {userId: string; consent: boolean; birthDate: boolean};
 
 /**
  * Pede a autorização do WhatsApp e a data de nascimento, só o que ainda faltar.
- * A autorização volta a cada entrada até a cliente aceitar; só o pedido da data, sozinho, espera uns dias.
+ * Volta em toda entrada enquanto faltar o aceite ou a data; fechar só esconde até a próxima.
  */
 export function WhatsAppConsentModal({userId}: {userId: string}) {
     const [pending, setPending] = useState<Pending | null>(null);
@@ -29,7 +18,7 @@ export function WhatsAppConsentModal({userId}: {userId: string}) {
         let active = true;
         void Promise.all([supabase.rpc("should_ask_whatsapp_opt_in"), fetchMyBirthDate()]).then(([ask, birth]) => {
             const consent = !ask.error && ask.data === true;
-            const birthDate = birth === null && (consent || !isSnoozed(userId));
+            const birthDate = birth === null;
             if (active && (consent || birthDate)) setPending({userId, consent, birthDate});
         });
         return () => { active = false; };
@@ -39,9 +28,6 @@ export function WhatsAppConsentModal({userId}: {userId: string}) {
     const {consent, birthDate} = pending;
 
     function postpone() {
-        if (!consent) try {
-            localStorage.setItem(snoozeKey(userId), String(Date.now() + SNOOZE_DAYS * 86_400_000));
-        } catch { /* sem armazenamento: o aviso volta na próxima visita */ }
         setPending(null);
     }
 
