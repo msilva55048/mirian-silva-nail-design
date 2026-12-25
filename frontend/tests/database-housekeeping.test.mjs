@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { PGlite } from "@electric-sql/pglite";
 
-const sql = readFileSync(new URL("../supabase/migrations/20261225214000_database_housekeeping.sql", import.meta.url), "utf8");
+const sql = readFileSync(new URL("../supabase/migrations/20261225213836_database_housekeeping.sql", import.meta.url), "utf8");
 
 test("arrumação do banco mantém a unicidade e os gatilhos", async () => {
   const db = new PGlite();
