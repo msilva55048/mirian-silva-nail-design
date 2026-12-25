@@ -14,7 +14,7 @@ import {
     getAgendaDurationMinutes,
     getClientBookingStartContext,
 } from "../../../shared/dynamicSchedule";
-import {useCloseOverlayOnBrowserBack} from "../../../shared/hooks/useCloseOverlayOnBrowserBack";
+import {useBackNavigation} from "../../../shared/backNavigation";
 import {isClientBookingDateBlocked} from "../bookingDateRules";
 import {type BookingState} from "../state/useBookingState";
 import {type ClientFormsState} from "../state/useClientFormsState";
@@ -85,24 +85,14 @@ export function useBooking(site: ClientSessionState & ClientFormsState & ClientN
     const isClientHomeVisible = clientHomeActive ||
         (clientAccountSection !== "profile" && !showClientAccount && bookingStep === 1);
 
-    const publicOverlayKey =
-        bookingStep !== 1 ||
-        showClientAuth ||
-        showPasswordRecoveryRequest ||
-        showPasswordRecoveryReset ||
-        showClientAccount ||
-        showClientProfileEditor
-            ? "public-overlay"
-            : null;
+    // Voltar fecha o que está por cima, depois vai para o início e só então sai do site.
+    const isAwayFromHome = Boolean(clientProfile) && (!isClientHomeVisible || showClientAccount);
+    const hasOverlay = bookingStep !== 1 || showClientAuth || showPasswordRecoveryRequest ||
+        showPasswordRecoveryReset || showClientProfileEditor;
 
-    useCloseOverlayOnBrowserBack(publicOverlayKey, () => {
+    useBackNavigation(Number(isAwayFromHome) + Number(hasOverlay), () => {
         if (showClientProfileEditor) {
             closeClientProfileEditor();
-            return;
-        }
-
-        if (showClientAccount) {
-            closeClientAccountModal();
             return;
         }
 
@@ -132,9 +122,12 @@ export function useBooking(site: ClientSessionState & ClientFormsState & ClientN
 
         if (bookingStep !== 1) {
             closeBooking();
-            // O "voltar" do celular já consumiu a entrada do histórico: vai para o início.
-            if (editingClientAppointment) closeClientAccountModal();
+            // Quem começou a troca pelo início volta para ele, não para a lista de agendamentos.
+            if (editingClientAppointment && clientHomeActive) closeClientAccountModal();
+            return;
         }
+
+        if (isAwayFromHome) closeClientAccountModal();
     });
 
     async function confirmBooking() {

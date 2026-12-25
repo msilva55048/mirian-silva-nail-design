@@ -51,7 +51,8 @@ export function useClientAuth(site: ClientSessionState & ClientFormsState & Clie
             return;
         }
 
-        window.location.assign("/admin");
+        // Sem deixar a página de entrada no histórico: voltar do início do painel sai do site.
+        window.location.replace("/admin");
     }
 
     async function submitClientAuth(event: React.FormEvent<HTMLFormElement>) {

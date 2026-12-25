@@ -1,5 +1,6 @@
 import {useAdminAgendaState} from "../state/useAdminAgendaState";
 import {useAdminAgenda} from "./useAdminAgenda";
+import {useAdminBack} from "./useAdminBack";
 import {useAdminClientsState} from "../state/useAdminClientsState";
 import {useAdminFinance} from "./useAdminFinance";
 import {useAdminNavigation} from "./useAdminNavigation";
@@ -53,6 +54,7 @@ export function useAdminPanel() {
     const blocks = useScheduleBlocks({...sessionState, ...scheduleState});
     const services = useServiceSettings({...sessionState, ...servicesState});
     const navigation = useAdminNavigation({...sessionState, ...agendaState, ...manualState});
+    useAdminBack({...sessionState, ...editorState, ...clientsState, ...history, ...navigation});
     const editorView = useAppointmentEditorView({...editorState, ...editor});
     const cards = useAgendaCards({...sessionState, ...editorState, ...scheduleState, ...editor, ...clientList, ...finance, ...messages, ...blocks, ...editorView});
 

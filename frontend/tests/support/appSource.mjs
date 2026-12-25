@@ -14,7 +14,7 @@ function area(name, extra) {
 
 export const appSource = [
     read("App.tsx"),
-    ...["platform", "calendar", "accessMode", "signupErrors", "hooks/useCloseOverlayOnBrowserBack"].map((file) => read(`shared/${file}.ts`)),
+    ...["platform", "calendar", "accessMode", "signupErrors", "backNavigation"].map((file) => read(`shared/${file}.ts`)),
     ...area("public", ["publicStartup.ts", "types.ts", "referralCode.ts", "PublicSite.tsx"]),
     ...area("admin", ["scheduleConfig.ts", "clientReactivation.ts", "AdminPanel.tsx"]),
 ].join("\n").replace(/^export (?=(?:async )?function |const |type )/gm, "");

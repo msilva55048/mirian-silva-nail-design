@@ -1,6 +1,5 @@
 import {useEffect} from "react";
 import {supabase} from "../../../lib/supabase";
-import {useCloseOverlayOnBrowserBack} from "../../../shared/hooks/useCloseOverlayOnBrowserBack";
 import {type AdminAgendaState} from "../state/useAdminAgendaState";
 import {type AdminClientsState} from "../state/useAdminClientsState";
 import {type AdminSessionState} from "../state/useAdminSessionState";
@@ -12,14 +11,14 @@ import {type AppointmentEditor} from "./useAppointmentEditor";
 /** Histórico da cliente, senha e volta do celular. */
 export function useClientHistory(admin: AdminSessionState & AdminAgendaState & AppointmentEditorState & AdminClientsState & AdminSession & AppointmentEditor) {
     const {
-        adminClientProfiles, clearNailRecordsForSelectionChange, editingClient, isSavingPasswordReset,
+        adminClientProfiles, clearNailRecordsForSelectionChange, editingClient,
         openAppointmentDetails, passwordResetAuthorized, passwordResetClient, passwordResetConfirmation,
         passwordResetPassword, selectedAdminAppointment, selectedClient, setAdminView, setAgendaDate,
-        setAppointmentConfirmation, setAppointmentSearch, setEditingClient, setIsSavingPasswordReset,
+        setAppointmentConfirmation, setAppointmentSearch, setIsSavingPasswordReset,
         setNailRecordError, setNailRecordFiles, setNailRecordNotes, setNailRecordSuccess,
         setPasswordResetAuthorized, setPasswordResetClient, setPasswordResetConfirmation, setPasswordResetError,
         setPasswordResetPassword, setPasswordResetSuccess, setPasswordResetVisible,
-        setPendingAppointmentNavigationId, setSelectedAdminAppointment, setSelectedClient,
+        setPendingAppointmentNavigationId, setSelectedClient,
         setShowNailRecordForm, swapFirstClient, swapStep,
     } = admin;
 
@@ -110,30 +109,6 @@ export function useClientHistory(admin: AdminSessionState & AdminAgendaState & A
         setSelectedClient(null);
         setAppointmentConfirmation(null);
     }
-
-    const adminOverlayKey = selectedAdminAppointment || selectedClient || editingClient || passwordResetClient
-        ? "admin-overlay"
-        : null;
-
-    useCloseOverlayOnBrowserBack(adminOverlayKey, () => {
-        if (passwordResetClient) {
-            if (!isSavingPasswordReset) setPasswordResetClient(null);
-            return;
-        }
-        if (editingClient) {
-            setEditingClient(null);
-            return;
-        }
-
-        if (selectedClient) {
-            closeClientHistory();
-            return;
-        }
-
-        if (selectedAdminAppointment) {
-            setSelectedAdminAppointment(null);
-        }
-    });
 
     return {
         closeClientHistory, openAppointmentFromClientHistory, openClientHistory, openNailRecordForClient,
