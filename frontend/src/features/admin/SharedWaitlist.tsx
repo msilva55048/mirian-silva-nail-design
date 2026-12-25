@@ -51,8 +51,9 @@ export function SharedWaitlist({profiles, services, onBook, onGetAvailableTimes}
     // load() só muda o estado depois da resposta do banco, não durante o efeito.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void load();
-    const channel = supabase.channel("shared-waitlist-admin").on("postgres_changes", {event: "*", schema: "public", table: "waiting_list_requests"}, () => void load()).subscribe();
-    return () => { void supabase.removeChannel(channel); };
+    // A tabela não é lida direto pelo navegador, então o aviso em tempo real não chega: relê de tempos em tempos.
+    const timer = window.setInterval(() => { if (document.visibilityState === "visible") void load(); }, 30_000);
+    return () => window.clearInterval(timer);
   }, [load]);
 
   // Agendamento criado, trocado ou cancelado muda as vagas que casam com a lista.

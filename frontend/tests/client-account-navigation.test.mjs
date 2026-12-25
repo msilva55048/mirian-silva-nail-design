@@ -28,7 +28,7 @@ test('perfil, logout e indicação reutilizam os fluxos existentes', () => {
 test('lista de espera compartilhada usa RPCs autenticadas e não carrega registros legados', () => {
   assert.match(source, /create_my_waitlist_request/);
   assert.match(source, /get_my_waitlist_requests/);
-  assert.match(source, /waiting_list_requests/);
+  assert.doesNotMatch(source, /from\("waiting_list_requests"\)/);
   assert.doesNotMatch(sharedWaitlist, /Registros antigos|legacyEntries/);
   assert.doesNotMatch(source, /useWaitingList|waitingList\.entries/);
 });

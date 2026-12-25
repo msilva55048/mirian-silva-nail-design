@@ -27,7 +27,7 @@ test('Admin usa as mesmas solicitações e RPCs administrativas', () => {
   assert.match(admin, /admin_list_waitlist_requests", \{p_include_history: false\}/);
   assert.match(admin, /admin_create_waitlist_request/);
   assert.match(admin, /admin_cancel_waitlist_request/);
-  assert.match(admin, /waiting_list_requests/);
+  assert.doesNotMatch(admin, /from\("waiting_list_requests"\)/);
   assert.match(admin, /admin-waiting-list__form-card/);
   assert.match(admin, /admin-manual-month-calendar/);
 });

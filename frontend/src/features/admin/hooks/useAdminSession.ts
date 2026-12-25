@@ -246,10 +246,7 @@ export function useAdminSession(admin: AdminSessionState & ManualBookingState & 
                 reloadSoon,
             )
             .subscribe();
-        const blocksChannel = supabase.channel("admin-schedule-blocks-updates")
-            .on("postgres_changes", {event: "*", schema: "public", table: "schedule_blocks"}, reloadSoon)
-            .subscribe();
-        // As mudanças chegam na hora pelos canais acima; esta leitura é só uma garantia.
+        // Os canais acima avisam na hora; bloqueios de horário não têm aviso e chegam por esta releitura.
         const refresh = () => { if (document.visibilityState === "visible") void loadAdminData(); };
         const refreshTimer = window.setInterval(refresh, 120000);
         window.addEventListener("focus", refresh);
@@ -259,7 +256,6 @@ export function useAdminSession(admin: AdminSessionState & ManualBookingState & 
             void supabase.removeChannel(appointmentsChannel);
             void supabase.removeChannel(clientProfilesChannel);
             void supabase.removeChannel(timeOverridesChannel);
-            void supabase.removeChannel(blocksChannel);
             latestLoad += 1;
             window.clearTimeout(pendingReload);
             window.clearInterval(refreshTimer);

@@ -64,13 +64,12 @@ export function useClientWaitlist(site: ClientSessionState & ClientWaitlistState
     useEffect(() => {
         if (!clientProfile || (clientAccountSection !== "waitlist" && clientAccountSection !== "notifications")) return;
         void loadClientWaitlistRequests();
-        const channel = supabase.channel(`client-waitlist-${clientProfile.id}`)
-            .on("postgres_changes", {event: "*", schema: "public", table: "waiting_list_requests", filter: `client_id=eq.${clientProfile.id}`}, () => void loadClientWaitlistRequests())
-            .subscribe();
         const refresh = () => { if (document.visibilityState === "visible") void loadClientWaitlistRequests(); };
+        // A tabela não é lida direto pelo navegador, então o aviso em tempo real não chega: relê de tempos em tempos.
+        const timer = window.setInterval(refresh, 30_000);
         window.addEventListener("focus", refresh);
         document.addEventListener("visibilitychange", refresh);
-        return () => { void supabase.removeChannel(channel); window.removeEventListener("focus", refresh); document.removeEventListener("visibilitychange", refresh); };
+        return () => { window.clearInterval(timer); window.removeEventListener("focus", refresh); document.removeEventListener("visibilitychange", refresh); };
     }, [clientProfile, clientAccountSection]);
 
     return {

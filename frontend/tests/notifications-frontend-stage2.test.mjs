@@ -43,12 +43,12 @@ function extractClientNotificationEffect(clientProfile, supabase, setClientNotif
     return compileExpression(effect.arguments[0], ["clientProfile", "supabase", "setClientNotifications"], [clientProfile, supabase, setClientNotifications]);
 }
 
-function extractSharedWaitlistEffect(load, supabase) {
+function extractSharedWaitlistEffect(load, window, document) {
     const sourceFile = parse(sharedWaitlist, "SharedWaitlist.tsx");
     const effect = findNode(sourceFile, (node) => ts.isCallExpression(node)
         && ts.isIdentifier(node.expression) && node.expression.text === "useEffect"
-        && node.getText().includes("shared-waitlist-admin"));
-    return compileExpression(effect.arguments[0], ["load", "supabase"], [load, supabase]);
+        && node.getText().includes("setInterval"));
+    return compileExpression(effect.arguments[0], ["load", "window", "document"], [load, window, document]);
 }
 
 test("efeito da Central carrega, atualiza por Realtime e ignora resposta após cleanup", async () => {
@@ -108,26 +108,21 @@ test("efeito da Central atualiza após evento Realtime para a cliente autenticad
     assert.deepEqual(updates, [[{id: "initial"}], [{id: "realtime"}]]);
 });
 
-test("efeito Realtime da lista compartilhada mantém carga inicial, atualização e remoção do canal", async () => {
-    const pending = deferred();
-    let realtime;
-    let removed = false;
+test("lista compartilhada carrega, relê enquanto a tela está visível e para ao sair", () => {
+    let tick;
+    let cleared = false;
     const loads = [];
-    const supabase = {
-        channel(name) { assert.equal(name, "shared-waitlist-admin"); return {
-            on(_event, filter, callback) { assert.equal(filter.table, "waiting_list_requests"); realtime = callback; return this; },
-            subscribe() { return this; },
-        }; },
-        async removeChannel() { removed = true; },
-    };
-    const load = () => { loads.push("called"); return pending.promise; };
-    const cleanup = extractSharedWaitlistEffect(load, supabase)();
-    assert.deepEqual(loads, ["called"]);
-    realtime();
-    assert.deepEqual(loads, ["called", "called"]);
+    const document = {visibilityState: "visible"};
+    const window = {setInterval(callback) { tick = callback; return 7; }, clearInterval(id) { cleared = id === 7; }};
+    const cleanup = extractSharedWaitlistEffect(async () => { loads.push("called"); }, window, document)();
+    assert.equal(loads.length, 1);
+    tick();
+    assert.equal(loads.length, 2);
+    document.visibilityState = "hidden";
+    tick();
+    assert.equal(loads.length, 2);
     cleanup();
-    await new Promise((resolve) => setImmediate(resolve));
-    assert.equal(removed, true);
+    assert.equal(cleared, true);
 });
 
 test("sem perfil autenticado, a Central não mantém notificações anteriores", () => {
