@@ -8,13 +8,14 @@ type PushSubscriptionInput = {
 
 type PushEvent = {
     id: string;
-    event_type: "created" | "rescheduled" | "cancelled" | "client_registered";
+    event_type: "created" | "rescheduled" | "cancelled" | "client_registered" | "waitlist_match";
     client_name: string;
     service_name: string;
     old_date: string | null;
     old_time: string | null;
     new_date: string | null;
     new_time: string | null;
+    detail: string | null;
 };
 
 const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
@@ -63,6 +64,13 @@ function notificationFor(event: PushEvent) {
         return {
             title: "Nova cliente cadastrada",
             body: `${event.client_name} acabou de se cadastrar.`,
+        };
+    }
+
+    if (event.event_type === "waitlist_match") {
+        return {
+            title: "Vaga para a lista de espera",
+            body: `${event.client_name} quer ${event.service_name}. Horários livres: ${event.detail ?? "veja no painel"}.`,
         };
     }
 
@@ -174,7 +182,7 @@ async function deliverWebhook(body: Record<string, unknown>, headers: Record<str
         .update({status: "processing", attempts: 1, last_error: null})
         .eq("id", record.id)
         .eq("status", "pending")
-        .select("id, event_type, client_name, service_name, old_date, old_time, new_date, new_time")
+        .select("id, event_type, client_name, service_name, old_date, old_time, new_date, new_time, detail")
         .maybeSingle<PushEvent>();
 
     if (claimError) return json({error: claimError.message}, 500, headers);

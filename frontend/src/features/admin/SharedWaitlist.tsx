@@ -8,11 +8,13 @@ import {isClientBookingDateBlocked} from "../public/bookingDateRules";
 
 type Service = {id: number; name: string; duration_minutes: number; price_cents: number};
 type Request = {id: string; client_id: string; service_name_snapshot: string; selected_date: string; week_start?: string; week_end?: string; source: string; status: string};
+type Match = {request_id: string; slot_date: string; slot_time: string};
 type SelectedClient = {id: string; name: string; phone: string; email?: string | null};
 type Props = {profiles: ClientProfile[]; services: Service[]; onBook: (client: ClientProfile, service: string, date: string, time: string) => Promise<string | void>; onGetAvailableTimes: (client: ClientProfile, service: string, date: string) => Promise<string[]>};
 
 export function SharedWaitlist({profiles, services, onBook, onGetAvailableTimes}: Props) {
   const [requests, setRequests] = useState<Request[]>([]);
+  const [matches, setMatches] = useState<Match[]>([]);
   const [selectedClient, setSelectedClient] = useState<SelectedClient | null>(null);
   const [clientQuery, setClientQuery] = useState("");
   const [serviceId, setServiceId] = useState("");
@@ -35,6 +37,8 @@ export function SharedWaitlist({profiles, services, onBook, onGetAvailableTimes}
     const {data, error: loadError} = await supabase.rpc("admin_list_waitlist_requests", {p_include_history: false});
     if (loadError) setError("Não foi possível carregar a lista de espera.");
     else { setRequests((data ?? []) as Request[]); setError(""); }
+    const {data: found, error: matchError} = await supabase.rpc("admin_list_waitlist_matches");
+    setMatches(matchError ? [] : (found ?? []) as Match[]);
   }, []);
 
   useEffect(() => {
@@ -43,8 +47,14 @@ export function SharedWaitlist({profiles, services, onBook, onGetAvailableTimes}
     return () => { void supabase.removeChannel(channel); };
   }, [load]);
 
+  // Agendamento criado, trocado ou cancelado muda as vagas que casam com a lista.
+  useEffect(() => {
+    const channel = supabase.channel("shared-waitlist-agenda").on("postgres_changes", {event: "*", schema: "public", table: "appointments"}, () => void load()).subscribe();
+    return () => { void supabase.removeChannel(channel); };
+  }, [load]);
+
   const byId = useMemo(() => new Map(profiles.map((profile) => [profile.id, profile])), [profiles]);
-  const matches = useMemo(() => {
+  const clientMatches = useMemo(() => {
     const query = clientQuery.trim().toLocaleLowerCase("pt-BR");
     const digits = clientQuery.replace(/\D/g, "");
     if (!query) return [];
@@ -86,16 +96,20 @@ export function SharedWaitlist({profiles, services, onBook, onGetAvailableTimes}
     setBusyCancelId(null);
   }
 
-  async function openInvite(request: Request, profile: ClientProfile | undefined) {
+  async function openInvite(request: Request, profile: ClientProfile | undefined, slot?: Match) {
     if (!profile) return;
     setActiveInviteId(request.id);
-    setInviteDate(request.selected_date);
-    const date = new Date(`${request.selected_date}T12:00:00`);
+    const chosenDate = slot?.slot_date ?? request.selected_date;
+    setInviteDate(chosenDate);
+    const date = new Date(`${chosenDate}T12:00:00`);
     setInviteMonth(new Date(date.getFullYear(), date.getMonth(), 1));
     setInviteTime("");
     setError("");
     setLoadingInviteTimes(true);
-    setInviteTimes(await onGetAvailableTimes(profile, request.service_name_snapshot, request.selected_date));
+    const times = await onGetAvailableTimes(profile, request.service_name_snapshot, chosenDate);
+    setInviteTimes(times);
+    const slotTime = slot?.slot_time.slice(0, 5);
+    if (slotTime && times.includes(slotTime)) setInviteTime(slotTime);
     setLoadingInviteTimes(false);
   }
 
@@ -124,6 +138,11 @@ export function SharedWaitlist({profiles, services, onBook, onGetAvailableTimes}
     setBusyInviteId(null);
   }
 
+  function formatSlot(slot: Match) {
+    const day = new Date(`${slot.slot_date}T12:00:00`).toLocaleDateString("pt-BR", {weekday: "short", day: "2-digit", month: "2-digit"});
+    return `${day} às ${slot.slot_time.slice(0, 5)}`;
+  }
+
   function formatRequestDate(date: string) {
     return new Date(`${date}T12:00:00`).toLocaleDateString("pt-BR", {weekday: "long", day: "2-digit", month: "2-digit", year: "numeric"});
   }
@@ -140,7 +159,7 @@ export function SharedWaitlist({profiles, services, onBook, onGetAvailableTimes}
       <div className="admin-waiting-list__form-heading"><h4>Adicionar à lista de espera</h4><p>Escolha a cliente, o serviço e a data de preferência.</p></div>
       <div className="admin-waiting-list__form-grid">
         <div className="admin-waiting-list__client-field">
-          {!selectedClient ? <div className="admin-client-picker"><label htmlFor="shared-waitlist-client-input">Cliente</label><input id="shared-waitlist-client-input" value={clientQuery} placeholder="Buscar nome ou telefone" onChange={(event) => { setClientQuery(event.target.value); setSelectedClient(null); }} />{matches.length > 0 && <div className="admin-client-picker__results" role="listbox">{matches.map((profile) => <button type="button" role="option" key={profile.id} onPointerDown={(event) => {event.preventDefault(); selectClient(profile);}} onClick={() => selectClient(profile)}><span className="admin-client-picker__avatar">{profile.full_name.split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase()}</span><span><strong>{profile.full_name}</strong><small>{profile.phone}{profile.email ? ` • ${profile.email}` : ""}</small></span></button>)}</div>}</div> : <SelectedClientCard name={selectedClient.name} phone={selectedClient.phone} email={selectedClient.email} onChange={() => {setSelectedClient(null); setClientQuery("");}} />}
+          {!selectedClient ? <div className="admin-client-picker"><label htmlFor="shared-waitlist-client-input">Cliente</label><input id="shared-waitlist-client-input" value={clientQuery} placeholder="Buscar nome ou telefone" onChange={(event) => { setClientQuery(event.target.value); setSelectedClient(null); }} />{clientMatches.length > 0 && <div className="admin-client-picker__results" role="listbox">{clientMatches.map((profile) => <button type="button" role="option" key={profile.id} onPointerDown={(event) => {event.preventDefault(); selectClient(profile);}} onClick={() => selectClient(profile)}><span className="admin-client-picker__avatar">{profile.full_name.split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase()}</span><span><strong>{profile.full_name}</strong><small>{profile.phone}{profile.email ? ` • ${profile.email}` : ""}</small></span></button>)}</div>}</div> : <SelectedClientCard name={selectedClient.name} phone={selectedClient.phone} email={selectedClient.email} onChange={() => {setSelectedClient(null); setClientQuery("");}} />}
         </div>
         <div className="admin-waiting-list__service-field"><ServicePicker variant="minimal" label="Serviço desejado" services={services} value={serviceId} onChange={setServiceId} /></div>
       </div>
@@ -158,10 +177,12 @@ export function SharedWaitlist({profiles, services, onBook, onGetAvailableTimes}
       {activeRequests.length === 0 ? <p className="admin-waiting-list__empty">Nenhuma cliente aguardando no momento.</p> : <div className="admin-waiting-list__entries">
         {activeRequests.map((request) => {
           const profile = byId.get(request.client_id);
+          const slots = matches.filter((match) => match.request_id === request.id);
           return <article className="admin-waiting-list__request" key={request.id}>
             <div className="admin-waiting-list__request-heading"><h5>{profile?.full_name ?? "Cliente"}</h5><span className="admin-waiting-list__status">Aguardando</span></div>
             <strong className="admin-waiting-list__service">{request.service_name_snapshot}</strong>
             <div className="admin-waiting-list__preferences"><span>{formatRequestDate(request.selected_date)}</span></div>
+            {profile && activeInviteId !== request.id && <div className="admin-waiting-list__invite-times admin-waiting-list__matches"><strong>Horários livres na semana pedida</strong>{slots.length ? slots.map((slot) => <button type="button" key={`${slot.slot_date}-${slot.slot_time}`} onClick={() => void openInvite(request, profile, slot)}>{formatSlot(slot)}</button>) : <span>Nenhum por enquanto.</span>}</div>}
             {activeInviteId === request.id && profile && <div className="admin-waiting-list__invite-flow">
               <div className="admin-waiting-list__calendar-heading"><strong>Escolha o dia</strong><span>{inviteDate ? formatRequestDate(inviteDate) : "Selecione uma data"}</span></div>
               <div className="admin-manual-month-calendar admin-month-calendar--same-size"><div className="admin-manual-month-calendar__header"><button type="button" aria-label="Mês anterior" onClick={() => setInviteMonth((value) => new Date(value.getFullYear(), value.getMonth() - 1, 1))}>‹</button><strong>{inviteMonth.toLocaleDateString("pt-BR", {month: "long", year: "numeric"})}</strong><button type="button" aria-label="Próximo mês" onClick={() => setInviteMonth((value) => new Date(value.getFullYear(), value.getMonth() + 1, 1))}>›</button></div><div className="admin-manual-month-calendar__weekdays">{["DOM", "SEG", "TER", "QUA", "QUI", "SEX", "SÁB"].map((day) => <span key={day}>{day}</span>)}</div><div className="admin-manual-month-calendar__grid">{Array.from({length: inviteMonth.getDay()}, (_, index) => <span className="is-empty" key={`invite-empty-${index}`} />)}{Array.from({length: new Date(inviteMonth.getFullYear(), inviteMonth.getMonth() + 1, 0).getDate()}, (_, index) => { const date = formatDateForInput(new Date(inviteMonth.getFullYear(), inviteMonth.getMonth(), index + 1)); const isPast = date < today; const isClosed = isClientBookingDateBlocked(date); const isSelected = inviteDate === date; return <button type="button" key={date} disabled={isPast || isClosed} aria-pressed={isSelected} className={[isSelected ? "is-selected" : "", isPast ? "is-past" : "", isClosed ? "is-blocked" : ""].filter(Boolean).join(" ")} onClick={() => void changeInviteDate(request, profile, date)}>{index + 1}</button>; })}</div></div>

@@ -1,0 +1,122 @@
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {test} from 'node:test';
+import {PGlite} from '@electric-sql/pglite';
+
+const sql = (name) => readFile(new URL(`../supabase/migrations/${name}`, import.meta.url), 'utf8');
+const CLIENT = '00000000-0000-4000-8000-0000000000c1';
+const ADMIN = '00000000-0000-4000-8000-0000000000a1';
+const NOW = "timestamptz '2027-01-01T12:00:00Z'"; // relógio fixo: sexta, 01/01/2027, 09:00 em São Paulo
+
+async function setup() {
+  const db = new PGlite();
+  await db.exec(`
+    create role anon; create role authenticated; create role service_role;
+    create schema auth;
+    create function auth.uid() returns uuid language sql as $$ select null::uuid $$;
+    create function public.is_mirian_admin() returns boolean language sql as $$ select false $$;
+    create function public.is_admin() returns boolean language sql as $$ select coalesce(current_setting('test.admin', true) = 'true', false) $$;
+    create table services(id bigint primary key, name text, duration_minutes integer, is_active boolean default true);
+    insert into services values (1,'Esmaltação em Gel com Blindagem',90,true),(3,'Reparo de Unha (Unitário)',20,true);
+    create table client_profiles(id uuid primary key, full_name text);
+    insert into client_profiles values ('${CLIENT}','Cliente Teste');
+    create table appointments(id uuid primary key default gen_random_uuid(), service_name text, appointment_date date, start_time time,
+      duration_minutes integer, status text default 'confirmed', waitlist_release_version bigint default 0);
+    create view occupied_appointments as select id, appointment_date, start_time, duration_minutes, status from appointments where status not in ('cancelled','no-show');
+    create table schedule_time_overrides(override_date date, start_time time, is_available boolean);
+    create table schedule_blocks(block_date date, start_time time, end_time time);
+    create table business_closures(start_date date, end_date date);
+    create function is_public_booking_holiday(p date) returns boolean language sql as $$ select p = date '2027-01-01' $$;
+    create table waiting_list_requests(id uuid primary key default gen_random_uuid(), client_id uuid, service_id bigint,
+      week_start date, week_end date, status text default 'active', updated_at timestamptz default now());
+    create table waitlist_opportunities(id uuid primary key default gen_random_uuid(), source_appointment_id uuid, release_event_version bigint,
+      service_id bigint, service_name_snapshot text, appointment_date date, start_time time, duration_minutes integer, status text,
+      expires_at timestamptz, updated_at timestamptz default now(), unique(source_appointment_id, release_event_version));
+    create table push_admin_config(singleton boolean primary key default true, admin_user_id uuid);
+    insert into push_admin_config values (true,'${ADMIN}');
+    create table appointment_push_events(id uuid primary key default gen_random_uuid(), appointment_id uuid not null, event_type text not null,
+      actor_user_id uuid not null, client_name text not null, service_name text not null, source_transaction_id bigint not null default txid_current(),
+      constraint appointment_push_events_event_type_check check (event_type in ('created')),
+      unique(appointment_id, event_type, source_transaction_id));
+    create function waitlist_released_slot_is_eligible(date, time, integer, uuid default null) returns boolean language sql as $$ select true $$;
+  `);
+  await db.exec(await sql('20261101120000_tuesday_2027_public_schedule_anchors.sql'));
+  const foundation = await sql('20261129180000_mirian_ai_foundation.sql');
+  const start = foundation.search(/create or replace function public\.list_client_available_starts/i);
+  const bodyEnd = foundation.indexOf('$$;', foundation.indexOf('$$', start) + 2) + 3;
+  await db.exec(foundation.slice(start, bodyEnd).replaceAll('now()', NOW));
+  await db.exec((await sql('20261224235824_waitlist_admin_matches.sql')).replaceAll('now()', NOW));
+  await db.exec(`create trigger release after insert or update of status, appointment_date, start_time on appointments
+    for each row execute function capture_waitlist_released_slot();`);
+  return db;
+}
+const rows = async (db, query, args) => (await db.query(query, args)).rows;
+const notify = async (db) => (await rows(db, 'select notify_admin_waitlist_matches() n'))[0].n;
+const fillWeek = (db) => db.exec("insert into schedule_blocks select date '2027-01-03' + n, '00:00', '23:59' from generate_series(0,6) n");
+const ask = (db, service = 1, from = '2027-01-03') => db.query(
+  'insert into waiting_list_requests(client_id,service_id,week_start,week_end) values ($1,$2,$3::date,$3::date+6)', [CLIENT, service, from]);
+
+test('vaga cancelada volta a ser registrada fora de uma troca, e a troca continua ignorada', async () => {
+  const db = await setup();
+  await db.exec("insert into appointments(service_name,appointment_date,start_time,duration_minutes) values ('Esmaltação em Gel com Blindagem','2027-01-06','09:00',90),('Esmaltação em Gel com Blindagem','2027-01-06','11:00',90)");
+  await db.exec("update appointments set status='cancelled' where start_time='09:00'");
+  assert.equal((await rows(db, "select 1 from waitlist_opportunities where status='open'")).length, 1);
+  await db.exec("begin; select set_config('app.admin_swap_appointments','on',true); update appointments set status='cancelled' where start_time='11:00'; commit;");
+  assert.equal((await rows(db, 'select 1 from waitlist_opportunities')).length, 1);
+  await db.close();
+});
+
+test('avisa a Mirian uma vez por vaga, conta vaga já livre e avisa de novo se ela reabrir', async () => {
+  const db = await setup();
+  await fillWeek(db);
+  await db.exec("delete from schedule_blocks where block_date='2027-01-06'; insert into schedule_blocks values ('2027-01-06','10:30','23:59'),('2027-01-06','00:00','09:00')");
+  await ask(db);
+  assert.equal(await notify(db), 1);
+  const [event] = await rows(db, 'select event_type, client_name, detail, actor_user_id from appointment_push_events');
+  assert.deepEqual(event, {event_type: 'waitlist_match', client_name: 'Cliente Teste', detail: '06/01 às 09:00', actor_user_id: ADMIN});
+  assert.equal(await notify(db), 0, 'não repete');
+  await db.exec("insert into appointments(service_name,appointment_date,start_time,duration_minutes) values ('Esmaltação em Gel Básica','2027-01-06','09:00',90)");
+  assert.equal(await notify(db), 0);
+  await db.exec("update appointments set status='cancelled'");
+  assert.equal(await notify(db), 1, 'serviço com nome antigo também libera a vaga');
+  await db.close();
+});
+
+test('muitas vagas viram um único aviso resumido', async () => {
+  const db = await setup();
+  await ask(db);
+  assert.equal(await notify(db), 1);
+  const [{detail}] = await rows(db, 'select detail from appointment_push_events');
+  assert.match(detail, /^04\/01 às 07:00, 04\/01 às 09:00, 04\/01 às 11:00, 04\/01 às 13:00 e mais \d+$/);
+  await db.close();
+});
+
+test('esmaltação só entra em âncora; reparo aceita horário dinâmico', async () => {
+  const db = await setup();
+  await db.exec("insert into appointments(service_name,appointment_date,start_time,duration_minutes) values ('Reparo de Unha (Unitário)','2027-01-06','17:00',20)");
+  await ask(db, 1); await ask(db, 3);
+  const at = async (service) => (await rows(db, "select slot_time::text t from waitlist_slot_matches() where slot_date='2027-01-06' and service_name like $1", [service])).map((r) => r.t.slice(0, 5));
+  assert.ok((await at('Reparo%')).includes('17:30'));
+  assert.ok((await rows(db, "select 1 from list_client_available_starts('2027-01-06','Esmaltação em Gel com Blindagem',90) where start_time='17:30'")).length === 1, 'a grade geral permitiria');
+  assert.deepEqual(await at('Esmalta%'), ['07:00', '09:00', '11:00', '13:00', '19:00']);
+  await db.close();
+});
+
+test('pedido vencido é encerrado sem aviso e só o ADM consulta as vagas', async () => {
+  const db = await setup();
+  await ask(db, 1, '2026-12-20');
+  assert.equal(await notify(db), 0);
+  assert.equal((await rows(db, 'select status from waiting_list_requests'))[0].status, 'expired');
+  await assert.rejects(db.query('select * from admin_list_waitlist_matches()'), /Acesso restrito/);
+  await db.exec("set test.admin='true'");
+  assert.equal((await rows(db, 'select * from admin_list_waitlist_matches()')).length, 0);
+  await db.close();
+});
+
+test('agendamento da rotina troca o aviso às clientes pelo aviso à Mirian', async () => {
+  const schedule = await sql('20261224235913_waitlist_admin_alerts_schedule.sql');
+  assert.match(schedule, /cron\.unschedule\(jobid\)[^;]*'waitlist-opportunity-push'/);
+  assert.match(schedule, /cron\.schedule\('waitlist-admin-alerts', '\*\/5 \* \* \* \*'/);
+  const edge = await readFile(new URL('../supabase/functions/admin-web-push/index.ts', import.meta.url), 'utf8');
+  assert.match(edge, /event_type === "waitlist_match"[\s\S]*Vaga para a lista de espera/);
+});
