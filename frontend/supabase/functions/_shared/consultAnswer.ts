@@ -4,6 +4,7 @@ import { soundKey } from "./nameSound.ts";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { addDays, fullDate, normalizeQuestion, type Period, todayInBrazil, weekdayDate } from "./consultPeriod.ts";
 import { parseConversation, type Query } from "./consultQuery.ts";
+import { waitlistWeekText } from "./waitlistTimes.ts";
 
 type Appointment = {
   id: string;
@@ -524,7 +525,7 @@ export async function answerConsult(
       if (!total) return `Ninguém na lista de espera${subject}${query.period ? ` ${periodText(query.period)}` : ""}.`;
       const items = requests.map((item) => {
         const date = String(item.selected_date ?? item.week_start ?? "");
-        return `${names.get(String(item.client_id)) ?? "Cliente sem nome"} — ${String(item.service_name_snapshot ?? "serviço não informado")}${date ? ` — ${weekdayDate(date)}` : ""}`;
+        return `${names.get(String(item.client_id)) ?? "Cliente sem nome"} — ${String(item.service_name_snapshot ?? "serviço não informado")}${date ? ` — ${waitlistWeekText(date)}` : ""} — ${Array.isArray(item.preferred_times) && item.preferred_times.length ? `pode às ${item.preferred_times.map((time) => String(time).slice(0, 5)).join(", ")}` : "horário não informado"}`;
       });
       return `${plural(total, "cliente", "clientes")} na lista de espera:\n${lines(items)}`;
     }

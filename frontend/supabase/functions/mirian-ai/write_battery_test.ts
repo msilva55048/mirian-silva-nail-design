@@ -137,10 +137,10 @@ for (const [index, name] of ["Maria Helena", "João", "Pedro Alves", "Luana", "S
 for (const verb of ["coloca", "colocar", "adiciona", "incluir", "bota", "põe"]) {
   for (const [index, [date, isoDate]] of DATES.slice(0, 6).entries()) {
     const [service, serviceName] = pick(SERVICES, index + verb.length);
-    add("espera", `${verb} a Carla na lista de espera ${date} ${service}`, { name: "create_waitlist_request", args: { client_id: "c3", selected_date: isoDate, service_id: services.find((item) => item.name === serviceName)!.id } });
+    add("espera", `${verb} a Carla na lista de espera ${date} ${service} às 17`, { name: "create_waitlist_request", args: { client_id: "c3", selected_date: isoDate, service_id: services.find((item) => item.name === serviceName)!.id } });
   }
 }
-add("espera", ["colocar a Ana Clara na lista de espera", "Qual serviço para Ana Clara Lima?", "manutenção de fibra", "Para qual dia?", "31 de dezembro"], { name: "create_waitlist_request", args: { client_id: "c2", service_id: 3, selected_date: "2026-12-31" } });
+add("espera", ["colocar a Ana Clara na lista de espera", "Qual serviço para Ana Clara Lima?", "manutenção de fibra", "Para qual dia?", "31 de dezembro", "Em quais horários Ana Clara Lima pode?", "17 e 19"], { name: "create_waitlist_request", args: { client_id: "c2", service_id: 3, selected_date: "2026-12-31" } });
 for (const verb of ["tira", "tirar", "remove", "retirar", "exclui", "cancela"]) add("sair da espera", `${verb} a Beatriz da lista de espera`, { name: "cancel_waitlist_request", args: { request_id: "w1" } });
 // Demais ações.
 for (const said of ["desbloqueia sexta", "desbloquear o dia 25", "libera o bloqueio de sexta", "cancela o bloqueio", "tira o bloqueio de sexta", "remove o bloqueio do dia 25", "desbloquear horário", "desbloqueie o horário do dia 25", "desbloqueio o horário do dia 25", "desbloquei o horário de sexta", "desbloqueei o dia 25", "destrave sexta"]) add("desbloquear", said, { name: "remove_schedule_block", args: { block_id: "b1" } });
@@ -202,8 +202,8 @@ add("fala solta", "dá baixa no pagamento da Márcia", { name: "set_appointment_
 add("fala solta", "cliente nova: Luana, 48 99999 1234", { name: "create_client", args: { full_name: "Luana", phone_digits: "48999991234" } });
 add("fala solta", "salva o contato da cliente Luana 48 99999 1234", { name: "create_client", args: { full_name: "Luana", phone_digits: "48999991234" } });
 add("fala solta", "tenho uma cliente nova, Luana, telefone 48 99999 1234", { name: "create_client", args: { full_name: "Luana", phone_digits: "48999991234" } });
-add("fala solta", "deixa a Carla na espera pra sexta, banho de gel", { name: "create_waitlist_request", args: { client_id: "c3", selected_date: "2026-12-25" } });
-add("fala solta", "a Carla quer entrar na lista de espera de banho de gel na sexta", { name: "create_waitlist_request", args: { client_id: "c3", selected_date: "2026-12-25" } });
+add("fala solta", "deixa a Carla na espera pra sexta às 17, banho de gel", { name: "create_waitlist_request", args: { client_id: "c3", selected_date: "2026-12-25" } });
+add("fala solta", "a Carla quer entrar na lista de espera de banho de gel na sexta de manhã", { name: "create_waitlist_request", args: { client_id: "c3", selected_date: "2026-12-25" } });
 
 runtime.test("bateria de escrita", async () => {
   const failures: string[] = [];

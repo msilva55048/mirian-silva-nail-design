@@ -392,6 +392,10 @@ export async function runMutationTool(
     const serviceId = intArg(args, "service_id", 1, 2_000_000);
     const date = textArg(args, "selected_date", 10);
     if (!isIsoDate(date)) throw new Error("Informe uma data válida.");
+    const times = args.preferred_times;
+    if (!Array.isArray(times) || !times.length || times.length > 24 || !times.every(isTime)) {
+      throw new Error("Informe em quais horários a cliente pode.");
+    }
     if (isAdmin) {
       const clientId = textArg(args, "client_id", 36);
       const { data, error } = await client.rpc(
@@ -400,6 +404,7 @@ export async function runMutationTool(
           p_client_id: clientId,
           p_service_id: serviceId,
           p_selected_date: date,
+          p_preferred_times: times,
         },
       );
       if (error) throw error;
@@ -408,6 +413,7 @@ export async function runMutationTool(
     const { data, error } = await client.rpc("create_my_waitlist_request", {
       p_service_id: serviceId,
       p_selected_date: date,
+      p_preferred_times: times,
     });
     if (error) throw error;
     return { result: { created: true, request: data } };

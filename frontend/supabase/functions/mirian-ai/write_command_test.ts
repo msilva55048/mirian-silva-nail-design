@@ -141,7 +141,7 @@ runtime.test("demais ações do painel", async () => {
   same(await plan("Cadastrar cliente nova. Maria. Telefone 489 9999 8888."), { full_name: "Maria", phone_digits: "48999998888" }, "nova não é nome");
   same(await plan("cadastrar cliente nova Maria telefone quatro oito nove nove nove nove nove oito oito oito oito"), { full_name: "Maria", phone_digits: "48999998888" }, "por extenso");
   same(await plan("cadastrar cliente nova Maria telefone 489, 9999, 8888"), { full_name: "Maria", phone_digits: "48999998888" }, "vírgulas");
-  same(await plan("coloca a Carla na lista de espera de banho de gel para sexta"), { name: "create_waitlist_request", client_id: "c3", service_id: 1, selected_date: "2026-12-25" }, "espera");
+  same(await plan("coloca a Carla na lista de espera de banho de gel para sexta às 17"), { name: "create_waitlist_request", client_id: "c3", service_id: 1, selected_date: "2026-12-25" }, "espera");
   same(await plan("tira a Carla da lista de espera"), { name: "cancel_waitlist_request", request_id: "w1" }, "sair da espera");
   same(await plan("desbloqueia sexta"), { name: "remove_schedule_block", block_id: "b1" }, "desbloquear");
   same(await plan("cancela o bloqueio de sexta"), { name: "remove_schedule_block", block_id: "b1" }, "cancelar bloqueio");

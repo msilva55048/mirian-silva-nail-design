@@ -6,6 +6,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { normalizeQuestion, takePeriod, todayInBrazil, weekdayDate } from "./consultPeriod.ts";
 import { detectExtra, planExtra } from "./writeActions.ts";
+import { asTimesAnswer } from "./waitlistTimes.ts";
 import { asCommand } from "./writePhrasing.ts";
 
 export type WritePlan = { name: string; args: Record<string, unknown> } | { clarification: string };
@@ -184,7 +185,15 @@ export async function planWrite(
   // Uma resposta curta ("banho de gel", "às 10") completa o último comando,
   // desde que a assistente tenha perguntado algo depois dele.
   const said = (content: string) => content.trim().endsWith("?") ? prepare(content) : asCommand(prepare(content));
-  const users = messages.filter((message) => message.role === "user").map((message) => said(message.content));
+  // Depois de "em quais horários?", "17 e 19" são os horários da lista de espera.
+  let question = "";
+  const users = messages.flatMap((message) => {
+    if (message.role !== "user") { question = message.content; return []; }
+    const spoken = said(message.content);
+    const answer = /em quais hor[aá]rios/i.test(question)
+      ? asTimesAnswer(spokenHours(spoken.replace(new RegExp(`\\b(${HOUR_WORD})\\b(?! e meia\\b)`, "g"), (word) => String(hourValue(word))))) : spoken;
+    return [answer];
+  });
   if (!users.length) return null;
   let start = users.length - 1;
   // Depois de "a que horas?", um número sozinho ("11", "onze") é o horário.

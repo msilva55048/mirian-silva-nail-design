@@ -1,6 +1,7 @@
 import { type SupabaseClient } from "@supabase/supabase-js";
 import { nextAppointmentClarification } from "../_shared/appointmentClarification.ts";
 import { plainPortuguese } from "../_shared/plainPortuguese.ts";
+import { waitlistWeekText } from "../_shared/waitlistTimes.ts";
 import { queryClients } from "./clientQueries.ts";
 import { isIsoDate, isTime, safeObject, textArg } from "./toolArguments.ts";
 import { type ToolArgs } from "./types.ts";
@@ -449,9 +450,12 @@ async function rawProposalSummary(
       }
       clientName = profile.full_name;
     }
-    return `Adicionar ${clientName} à lista de espera para ${service.name}, data de interesse ${
-      String(args.selected_date)
-    }`;
+    if (!Array.isArray(args.preferred_times) || !args.preferred_times.length) {
+      throw new Error("Em quais horários a cliente pode?");
+    }
+    return `Adicionar ${clientName} à lista de espera para ${service.name}, ${
+      waitlistWeekText(String(args.selected_date))
+    }, nos horários ${args.preferred_times.join(", ")}`;
   }
   if (name === "cancel_waitlist_request" && isAdmin) {
     // O banco não deixa ler a tabela direto: a lista vem pela mesma função que o painel usa.

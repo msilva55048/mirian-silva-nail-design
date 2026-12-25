@@ -566,7 +566,14 @@ export const TOOL_DEFINITIONS: Record<
     parameters: schema({
       client_id: string("UUID da cliente; apenas admin", { nullable: true }),
       service_id: integer("ID numérico do serviço"),
-      selected_date: string("Data YYYY-MM-DD"),
+      selected_date: string("Data YYYY-MM-DD de um dia da semana desejada"),
+      preferred_times: {
+        type: "array",
+        items: string("Horário HH:MM"),
+        minItems: 1,
+        maxItems: 24,
+        description: "Horários em que a cliente pode. Pergunte se ela não disse; nunca invente.",
+      },
     }),
   },
   cancel_waitlist_request: {

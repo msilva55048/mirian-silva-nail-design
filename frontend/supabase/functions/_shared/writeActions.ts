@@ -1,6 +1,7 @@
 /** As demais ações do painel entendidas por regras. Só lê e monta a proposta. */
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { normalizeQuestion, todayInBrazil, weekdayDate } from "./consultPeriod.ts";
+import { normalizeQuestion, takePeriod, todayInBrazil, weekdayDate } from "./consultPeriod.ts";
+import { minutesToClock, takeSpokenTimes, waitlistWeek, waitlistWeekText } from "./waitlistTimes.ts";
 import { bestMatches, takeDate, takeTimes, tokens } from "./writeCommand.ts";
 
 export type Extra =
@@ -105,7 +106,16 @@ export async function planExtra(
 ): Promise<ExtraPlan> {
   const today = todayInBrazil(now);
   const times = takeTimes(text);
-  const dated = takeDate(times.rest, now);
+  // Na lista de espera a cliente pode ter vários horários, não um só.
+  const spoken = action === "wait_add" ? takeSpokenTimes(text) : null;
+  const dated: { date: string | null; rest: string } = takeDate(spoken?.rest ?? times.rest, now);
+  if (spoken && !dated.date) {
+    // "Semana que vem" também serve: o que importa é a semana, não o dia.
+    const week = takePeriod(dated.rest, now, false);
+    if (week && week.period.to >= today && Date.parse(week.period.to) - Date.parse(week.period.from) <= 6 * 86_400_000) {
+      Object.assign(dated, { date: week.period.from > today ? week.period.from : today, rest: week.rest });
+    }
+  }
 
   if (action === "vague_time") return ask("O que devo fazer com o horário: abrir, fechar ou bloquear? Diga o dia e a hora.");
 
@@ -205,10 +215,23 @@ export async function planExtra(
   if (action === "wait_add") {
     const nameWords = new Set(tokens(person.full_name));
     const services = (await serviceList(client)).filter((item) => item.is_active);
-    const found = bestMatches(services, (item) => item.name, new Set(tokens(dated.rest).filter((word) => !nameWords.has(word) && !["lista", "de", "espera", "para", "na"].includes(word))));
+    const found = bestMatches(services, (item) => item.name, new Set(tokens(dated.rest).filter((word) => !nameWords.has(word) && !["lista", "de", "espera", "para", "na", "semana", "horario", "horarios"].includes(word))));
     if (found.length !== 1) return ask(`Qual serviço para ${person.full_name}?\n${(found.length ? found : services).map((item) => item.name).join("\n")}`);
-    if (!dated.date) return ask(`Para qual dia ${person.full_name} quer a vaga?`);
-    return propose("create_waitlist_request", { client_id: person.id, service_id: found[0].id, selected_date: dated.date });
+    if (!dated.date) return ask(`Para qual semana ${person.full_name} quer a vaga? Diga um dia dela.`);
+    const days = waitlistWeek(dated.date).filter((day) => day >= today);
+    const grid = await Promise.all(days.map(async (day) => ({ day, starts: (await read<unknown>(client.rpc("client_booking_base_start_minutes", { p_date: day }))).map(Number) })));
+    const listOf = (rows: typeof grid) => [...new Set(rows.flatMap((row) => row.starts))].sort((a, b) => a - b);
+    const offered = listOf(grid);
+    if (!offered.length) return ask(`Não há atendimento na ${waitlistWeekText(dated.date)}. Qual outra semana?`);
+    const chosen = spoken?.said ? offered.filter(spoken.accepts) : [];
+    if (!chosen.length) {
+      const isTuesday = (day: string) => new Date(`${day}T12:00:00Z`).getUTCDay() === 2;
+      const others = listOf(grid.filter((row) => !isTuesday(row.day)));
+      const tuesday = listOf(grid.filter((row) => isTuesday(row.day))).filter((value) => !others.includes(value));
+      const options = [others.map(minutesToClock).join(", "), tuesday.length ? `Terça: ${tuesday.map(minutesToClock).join(", ")}` : ""].filter(Boolean).join("\n");
+      return ask(`${spoken?.said ? "Não há esse horário nessa semana. " : ""}Em quais horários ${person.full_name} pode, na ${waitlistWeekText(dated.date)}? Pode dizer mais de um.\n${options}`);
+    }
+    return propose("create_waitlist_request", { client_id: person.id, service_id: found[0].id, selected_date: dated.date, preferred_times: chosen.map(minutesToClock) });
   }
 
   if (action === "wait_remove") {
