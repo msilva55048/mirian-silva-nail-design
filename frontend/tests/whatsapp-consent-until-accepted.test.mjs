@@ -66,3 +66,10 @@ test("a janela não tem como recusar nem fechar", () => {
     assert.doesNotMatch(modal, /Agora não|Fechar aviso|postpone/);
     assert.match(modal, /disabled=\{saving \|\| \(birthDate && !parseBirthDate\(birthDraft\)\)\}/);
 });
+
+test("a janela trava o site inteiro, em qualquer tela da cliente", () => {
+    const site = read("src/features/public/PublicSite.tsx");
+    assert.match(site, /\n {20}<WhatsAppConsentModal userId=\{clientUserId\}\/>/);
+    assert.doesNotMatch(site, /&& \(\s*<WhatsAppConsentModal/);
+    assert.match(read("src/features/public/views/WhatsAppConsentModal.tsx"), /className="client-reminder-overlay" style=\{\{zIndex: 30000\}\}/);
+});

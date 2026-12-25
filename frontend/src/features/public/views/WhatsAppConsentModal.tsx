@@ -49,7 +49,7 @@ export function WhatsAppConsentModal({userId}: {userId: string}) {
     }
 
     return (
-        <div className="client-reminder-overlay" role="presentation">
+        <div className="client-reminder-overlay" style={{zIndex: 30000}} role="presentation">
             <section className="client-reminder-modal" role="dialog" aria-modal="true" aria-labelledby="whatsapp-consent-title">
                 <header className="client-reminder-modal__header">
                     <img src="/logo-mirian.png?v=3" alt="" />

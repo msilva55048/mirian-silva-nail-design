@@ -23,7 +23,7 @@ export function PublicSite() {
     const site = usePublicSite();
     const {
         clientAccountSection, clientOpportunityError, clientOpportunityLoading, clientProfile, clientUserId,
-        isClientHomeVisible, opportunityDeepLinkId, shouldShowReminderModal,
+        isClientHomeVisible, opportunityDeepLinkId,
     } = site;
 
     return (
@@ -50,10 +50,8 @@ export function PublicSite() {
 
                     <BookingModal site={site}/>
 
-                    {/* Só na tela inicial, sem disputar espaço com o lembrete ou um aviso de vaga. */}
-                    {isClientHomeVisible && !shouldShowReminderModal && !opportunityDeepLinkId && (
-                        <WhatsAppConsentModal userId={clientUserId}/>
-                    )}
+                    {/* Obrigatório: cobre qualquer tela da cliente até ela preencher a data e aceitar. */}
+                    <WhatsAppConsentModal userId={clientUserId}/>
 
                 </div>
 
