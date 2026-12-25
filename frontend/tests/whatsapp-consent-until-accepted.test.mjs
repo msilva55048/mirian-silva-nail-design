@@ -12,7 +12,7 @@ test("o aviso aparece até a cliente aceitar o texto atual", async () => {
         create function auth.uid() returns uuid language sql as $f$ select nullif(current_setting('test.uid', true), '')::uuid $f$;
         create table public.client_profiles (user_id uuid, whatsapp_opt_in boolean, whatsapp_opt_in_version int, whatsapp_opt_out_at timestamptz);
     `);
-    await db.exec(read("supabase/migrations/20261225121000_whatsapp_consent_until_accepted.sql"));
+    await db.exec(read("supabase/migrations/20261225120836_whatsapp_consent_until_accepted.sql"));
     const asks = async (optIn, version, optOut = null) => {
         const id = crypto.randomUUID();
         await db.query("insert into client_profiles values ($1, $2, $3, $4)", [id, optIn, version, optOut]);
