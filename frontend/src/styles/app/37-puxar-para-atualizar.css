@@ -1,0 +1,20 @@
+/* Círculo que aparece ao puxar a tela para baixo. */
+.pull-to-refresh {
+  position: fixed;
+  top: calc(env(safe-area-inset-top, 0px) - 44px);
+  left: 50%;
+  z-index: 3000;
+  box-sizing: border-box;
+  width: 38px;
+  height: 38px;
+  border: 3px solid #eacdd0;
+  border-top-color: #b86b78;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 3px 12px rgba(48, 39, 42, .2);
+  opacity: .7;
+  pointer-events: none;
+}
+.pull-to-refresh.is-ready { opacity: 1; border-color: #d9a5ae; border-top-color: #9d4f5d; }
+.pull-to-refresh.is-loading { animation: pull-to-refresh-spin .8s linear infinite; }
+@keyframes pull-to-refresh-spin { from { transform: translate(-50%, 80px) rotate(0); } to { transform: translate(-50%, 80px) rotate(360deg); } }
