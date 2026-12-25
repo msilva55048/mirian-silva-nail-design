@@ -6,7 +6,7 @@ type Pending = {userId: string; consent: boolean; birthDate: boolean};
 
 /**
  * Pede a autorização do WhatsApp e a data de nascimento, só o que ainda faltar.
- * Volta em toda entrada enquanto faltar o aceite ou a data; fechar só esconde até a próxima.
+ * Obrigatório: sem fechar e sem recusar, até preencher a data e dar o aceite.
  */
 export function WhatsAppConsentModal({userId}: {userId: string}) {
     const [pending, setPending] = useState<Pending | null>(null);
@@ -17,9 +17,11 @@ export function WhatsAppConsentModal({userId}: {userId: string}) {
     useEffect(() => {
         let active = true;
         void Promise.all([supabase.rpc("should_ask_whatsapp_opt_in"), fetchMyBirthDate()]).then(([ask, birth]) => {
+            // Sem saber se a data existe, não pede nada: o aceite depende dela.
+            if (!active || birth === undefined) return;
             const consent = !ask.error && ask.data === true;
             const birthDate = birth === null;
-            if (active && (consent || birthDate)) setPending({userId, consent, birthDate});
+            if (consent || birthDate) setPending({userId, consent, birthDate});
         });
         return () => { active = false; };
     }, [userId]);
@@ -27,14 +29,10 @@ export function WhatsAppConsentModal({userId}: {userId: string}) {
     if (!pending || pending.userId !== userId) return null;
     const {consent, birthDate} = pending;
 
-    function postpone() {
-        setPending(null);
-    }
-
     async function confirm() {
         const iso = birthDate ? parseBirthDate(birthDraft) : null;
-        // Com autorização pendente a data é opcional; sozinha, é o que está sendo pedido.
-        if (birthDate && !iso && (birthDraft || !consent)) {
+        // Enquanto faltar a data, não há aceite.
+        if (birthDate && !iso) {
             setError("Digite a data completa, por exemplo 05/03/1970.");
             return;
         }
@@ -56,7 +54,6 @@ export function WhatsAppConsentModal({userId}: {userId: string}) {
                 <header className="client-reminder-modal__header">
                     <img src="/logo-mirian.png?v=3" alt="" />
                     <div><strong>Mirian Silva</strong><span>Nail Design</span></div>
-                    <button type="button" className="client-reminder-modal__close" aria-label="Fechar aviso" onClick={postpone}>×</button>
                 </header>
                 <div className="client-reminder-modal__body">
                     <h1 id="whatsapp-consent-title">{consent ? "Seus horários pelo WhatsApp" : "Quando é o seu aniversário?"}</h1>
@@ -70,8 +67,7 @@ export function WhatsAppConsentModal({userId}: {userId: string}) {
                         <p><small>Confira antes de salvar: depois, só a Mirian pode mudar.</small></p>
                     </>}
                     {error && <p className="client-auth-message is-error">{error}</p>}
-                    <button type="button" className="client-reminder-modal__action" disabled={saving} onClick={() => void confirm()}>{saving ? "Salvando..." : consent ? "Quero receber" : "Salvar"}</button>
-                    <button type="button" className="client-reminder-modal__action" style={{marginLeft: 10, background: "transparent"}} disabled={saving} onClick={postpone}>Agora não</button>
+                    <button type="button" className="client-reminder-modal__action" disabled={saving || (birthDate && !parseBirthDate(birthDraft))} onClick={() => void confirm()}>{saving ? "Salvando..." : consent ? "Quero receber" : "Salvar"}</button>
                 </div>
             </section>
         </div>
