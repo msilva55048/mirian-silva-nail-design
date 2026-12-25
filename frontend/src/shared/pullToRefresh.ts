@@ -5,7 +5,7 @@
  */
 const TRIGGER = 80;
 const LIMIT = 120;
-const IGNORE = "input, textarea, select, [role='dialog'], .mirian-ai-root, .mirian-ai-panel";
+const IGNORE = "input, textarea, select, [role='dialog'], .profile-photo__cropper, .mirian-ai-root, .mirian-ai-panel";
 
 export function canStartPull(target: Element | null) {
     if (!target || target.closest(IGNORE)) return false;

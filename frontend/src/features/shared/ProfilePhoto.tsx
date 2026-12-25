@@ -1,6 +1,8 @@
 import {useEffect, useState} from "react";
 import {createPortal} from "react-dom";
 import {supabase} from "../../lib/supabase";
+import PhotoCropper from "./PhotoCropper";
+import {cropRect, type Frame, INITIAL_FRAME} from "./photoCrop";
 
 type Props = {profileId: string; name: string; path?: string | null; editable?: boolean; viewable?: boolean; onSaved?: (path: string | null) => void; size?: number};
 
@@ -13,7 +15,7 @@ function errorMessage(error: unknown): string {
     return message || "Não foi possível atualizar a foto. Tente novamente.";
 }
 
-async function prepareImage(file: File, cropX: number, cropY: number): Promise<Blob> {
+async function prepareImage(file: File, frame: Frame): Promise<Blob> {
     if (!/^image\/(jpeg|png|webp)$/.test(file.type)) throw new Error("Escolha uma imagem JPG, PNG ou WebP.");
     if (file.size > 10 * 1024 * 1024) throw new Error("A imagem deve ter até 10 MB.");
     let source: CanvasImageSource;
@@ -30,10 +32,8 @@ async function prepareImage(file: File, cropX: number, cropY: number): Promise<B
         try { await image.decode(); } catch { URL.revokeObjectURL(objectUrl); throw new Error("Não foi possível abrir esta imagem."); }
         source = image; width = image.naturalWidth; height = image.naturalHeight; release = () => URL.revokeObjectURL(objectUrl);
     }
-    const cropSize = Math.min(width, height);
-    const sx = (width - cropSize) * cropX / 100;
-    const sy = (height - cropSize) * cropY / 100;
-    const outputSize = Math.min(1200, cropSize);
+    const {sx, sy, size: cropSize} = cropRect(width, height, frame);
+    const outputSize = Math.max(1, Math.round(Math.min(1200, cropSize)));
     const canvas = document.createElement("canvas");
     canvas.width = outputSize;
     canvas.height = outputSize;
@@ -48,8 +48,7 @@ export default function ProfilePhoto({profileId, name, path, editable = false, v
     const [photo, setPhoto] = useState<{path: string; url: string} | null>(null);
     const [preview, setPreview] = useState("");
     const [pendingFile, setPendingFile] = useState<File | null>(null);
-    const [cropX, setCropX] = useState(50);
-    const [cropY, setCropY] = useState(50);
+    const [frame, setFrame] = useState(INITIAL_FRAME);
     const [busy, setBusy] = useState(false);
     const [message, setMessage] = useState("");
     const [showViewer, setShowViewer] = useState(false);
@@ -79,7 +78,7 @@ export default function ProfilePhoto({profileId, name, path, editable = false, v
                 const {data: {session}, error: sessionError} = await supabase.auth.getSession();
                 if (sessionError) throw sessionError;
                 if (!session) throw new Error("Sua sessão expirou. Entre novamente e tente salvar a foto.");
-                const blob = await prepareImage(file, cropX, cropY);
+                const blob = await prepareImage(file, frame);
                 const uploadedPath = `${profileId}/profile.jpg`;
                 const {error} = await supabase.storage.from("client-profile-photos").upload(uploadedPath, blob, {upsert: true, contentType: "image/jpeg", cacheControl: "0"});
                 if (error) throw error;
@@ -109,9 +108,9 @@ export default function ProfilePhoto({profileId, name, path, editable = false, v
         finally { setBusy(false); }
     }
     const photoUrl = preview || (path && photo?.path === path ? photo.url : "");
-    return <section className="profile-photo" style={{"--profile-photo-size": `${size}px`} as React.CSSProperties}>
-        {photoUrl ? <img src={photoUrl} alt={`Foto de ${name}`} style={{...(preview ? {objectPosition: `${cropX}% ${cropY}%`} : {}), ...(viewable ? {cursor: "zoom-in"} : {})}} onClick={viewable ? (event) => {event.stopPropagation(); setShowViewer(true);} : undefined} onKeyDown={viewable ? (event) => {if (event.key === "Enter" || event.key === " ") {event.preventDefault(); event.stopPropagation(); setShowViewer(true);}} : undefined} role={viewable ? "button" : undefined} tabIndex={viewable ? 0 : undefined} aria-label={viewable ? `Ampliar foto de ${name}` : undefined} /> : <span aria-hidden="true" />}
-        {editable && <section className="profile-photo__controls"><label>{pendingFile ? "Escolher outra" : path ? "Alterar foto" : "Adicionar foto"}<input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={(event) => {const file = event.target.files?.[0]; if (!file) return; setMessage(""); setCropX(50); setCropY(50); setPendingFile(file); setPreview(URL.createObjectURL(file)); event.currentTarget.value = "";}} /></label>{pendingFile && <><label className="profile-photo__crop">Horizontal<input aria-label="Ajustar enquadramento horizontal" type="range" min="0" max="100" value={cropX} onChange={(event) => setCropX(Number(event.target.value))} /></label><label className="profile-photo__crop">Vertical<input aria-label="Ajustar enquadramento vertical" type="range" min="0" max="100" value={cropY} onChange={(event) => setCropY(Number(event.target.value))} /></label><button type="button" disabled={busy} onClick={() => void save(pendingFile)}>{busy ? "Enviando…" : "Salvar foto"}</button><button type="button" disabled={busy} onClick={() => {setPendingFile(null); setPreview("");}}>Cancelar</button></>}{path && !pendingFile && <button type="button" disabled={busy} onClick={() => void save()}>{busy ? "Removendo…" : "Remover"}</button>}</section>}
+    return <section className={pendingFile ? "profile-photo is-cropping" : "profile-photo"} style={{"--profile-photo-size": `${size}px`} as React.CSSProperties}>
+        {preview ? <PhotoCropper key={preview} url={preview} frame={frame} onChange={setFrame} /> : photoUrl ? <img src={photoUrl} alt={`Foto de ${name}`} style={viewable ? {cursor: "zoom-in"} : undefined} onClick={viewable ? (event) => {event.stopPropagation(); setShowViewer(true);} : undefined} onKeyDown={viewable ? (event) => {if (event.key === "Enter" || event.key === " ") {event.preventDefault(); event.stopPropagation(); setShowViewer(true);}} : undefined} role={viewable ? "button" : undefined} tabIndex={viewable ? 0 : undefined} aria-label={viewable ? `Ampliar foto de ${name}` : undefined} /> : <span aria-hidden="true" />}
+        {editable && <section className="profile-photo__controls"><label>{pendingFile ? "Escolher outra" : path ? "Alterar foto" : "Adicionar foto"}<input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={(event) => {const file = event.target.files?.[0]; if (!file) return; setMessage(""); setFrame(INITIAL_FRAME); setPendingFile(file); setPreview(URL.createObjectURL(file)); event.currentTarget.value = "";}} /></label>{pendingFile && <><button type="button" disabled={busy} onClick={() => void save(pendingFile)}>{busy ? "Enviando…" : "Salvar foto"}</button><button type="button" disabled={busy} onClick={() => {setPendingFile(null); setPreview("");}}>Cancelar</button></>}{path && !pendingFile && <button type="button" disabled={busy} onClick={() => void save()}>{busy ? "Removendo…" : "Remover"}</button>}</section>}
         {message && <small role="status">{message}</small>}
         {showViewer && photoUrl && createPortal(<div className="profile-photo-viewer" role="dialog" aria-modal="true" aria-label={`Foto de ${name}`} onClick={(event) => {if (event.target === event.currentTarget) setShowViewer(false);}}><button type="button" aria-label="Fechar foto" onClick={() => setShowViewer(false)}>×</button><img src={photoUrl} alt={`Foto de ${name}`} /></div>, document.body)}
     </section>;

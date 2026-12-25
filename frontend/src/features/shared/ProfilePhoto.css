@@ -54,17 +54,52 @@
     display: none;
 }
 
-.profile-photo__controls .profile-photo__crop {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    border: 0;
-    padding: 2px;
-    font-size: .7rem;
+.profile-photo__cropper {
+    display: grid;
+    justify-items: center;
+    gap: 8px;
+    width: 100%;
 }
 
-.profile-photo__crop input[type="range"] {
-    width: 68px;
+.profile-photo__frame {
+    position: relative;
+    width: min(300px, 100%);
+    aspect-ratio: 1;
+    overflow: hidden;
+    border-radius: 14px;
+    background: #2b2224;
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+}
+
+.profile-photo__frame:active {
+    cursor: grabbing;
+}
+
+.profile-photo__frame img {
+    position: absolute;
+    max-width: none;
+    max-height: none;
+    pointer-events: none;
+}
+
+/* Fora do círculo fica escurecido: é o que não aparece na foto do perfil. */
+.profile-photo__frame::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border: 1px solid rgba(255, 255, 255, .9);
+    border-radius: 50%;
+    box-shadow: 0 0 0 200px rgba(0, 0, 0, .45);
+    pointer-events: none;
+}
+
+.profile-photo__cropper p {
+    margin: 0;
+    font-size: .8rem;
+    color: #6d3445;
+    text-align: center;
 }
 
 .profile-photo small {
@@ -116,19 +151,6 @@
     overflow-wrap: anywhere;
 }
 
-.admin-page .admin-client-card__top > .profile-photo .profile-photo__controls .profile-photo__crop {
-    display: grid;
-    width: 100%;
-    gap: 2px;
-    padding: 1px;
-    font-size: .58rem;
-}
-
-.admin-page .admin-client-card__top > .profile-photo .profile-photo__crop input[type="range"] {
-    width: 100%;
-    max-width: 100%;
-}
-
 .admin-page .admin-client-card__top > .profile-photo small {
     overflow-wrap: anywhere;
 }
@@ -137,4 +159,24 @@
     min-width: 0;
     flex: 1 1 0;
     overflow-wrap: anywhere;
+}
+
+/* No painel, a foto fica numa coluna estreita: enquanto ajusta, ela ocupa a largura do card. */
+.admin-page .admin-client-card__top:has(.profile-photo.is-cropping) {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+}
+
+.admin-page .admin-client-card__top > :has(.profile-photo.is-cropping),
+.admin-page .admin-client-card__top > .profile-photo.is-cropping {
+    width: 100% !important;
+    min-width: 0;
+    max-width: 100% !important;
+    flex: 0 0 auto;
+}
+
+.admin-page .admin-client-card__top .profile-photo.is-cropping {
+    width: 100% !important;
+    max-width: 100% !important;
 }
