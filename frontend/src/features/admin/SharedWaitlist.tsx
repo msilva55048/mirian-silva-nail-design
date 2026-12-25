@@ -133,7 +133,8 @@ export function SharedWaitlist({profiles, services, onBook, onGetAvailableTimes}
       return;
     }
     const {error: cancelError} = await supabase.rpc("admin_cancel_waitlist_request", {p_request_id: request.id});
-    if (cancelError) setError("O agendamento foi criado, mas não foi possível retirar a solicitação da lista.");
+    // P0002: o próprio agendamento já retirou o pedido da lista.
+    if (cancelError && cancelError.code !== "P0002") setError("O agendamento foi criado, mas não foi possível retirar a solicitação da lista.");
     else { setActiveInviteId(null); await load(); }
     setBusyInviteId(null);
   }

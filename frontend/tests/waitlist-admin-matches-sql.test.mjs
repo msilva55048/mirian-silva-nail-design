@@ -20,7 +20,7 @@ async function setup() {
     insert into services values (1,'Esmaltação em Gel com Blindagem',90,true),(3,'Reparo de Unha (Unitário)',20,true);
     create table client_profiles(id uuid primary key, full_name text);
     insert into client_profiles values ('${CLIENT}','Cliente Teste');
-    create table appointments(id uuid primary key default gen_random_uuid(), service_name text, appointment_date date, start_time time,
+    create table appointments(id uuid primary key default gen_random_uuid(), client_id uuid, service_name text, appointment_date date, start_time time,
       duration_minutes integer, status text default 'confirmed', waitlist_release_version bigint default 0);
     create view occupied_appointments as select id, appointment_date, start_time, duration_minutes, status from appointments where status not in ('cancelled','no-show');
     create table schedule_time_overrides(override_date date, start_time time, is_available boolean);
@@ -46,6 +46,7 @@ async function setup() {
   const bodyEnd = foundation.indexOf('$$;', foundation.indexOf('$$', start) + 2) + 3;
   await db.exec(foundation.slice(start, bodyEnd).replaceAll('now()', NOW));
   await db.exec((await sql('20261224235824_waitlist_admin_matches.sql')).replaceAll('now()', NOW));
+  await db.exec(await sql('20261225000715_waitlist_fulfilled_by_any_booking.sql'));
   await db.exec(`create trigger release after insert or update of status, appointment_date, start_time on appointments
     for each row execute function capture_waitlist_released_slot();`);
   return db;
@@ -110,6 +111,33 @@ test('pedido vencido é encerrado sem aviso e só o ADM consulta as vagas', asyn
   await assert.rejects(db.query('select * from admin_list_waitlist_matches()'), /Acesso restrito/);
   await db.exec("set test.admin='true'");
   assert.equal((await rows(db, 'select * from admin_list_waitlist_matches()')).length, 0);
+  await db.close();
+});
+
+test('marcar o mesmo serviço na semana, por qualquer caminho, tira a cliente da lista', async () => {
+  const db = await setup();
+  const status = async () => (await rows(db, 'select status from waiting_list_requests'))[0].status;
+  const book = async (service, date, client = CLIENT, state = 'confirmed') => (await rows(db,
+    "insert into appointments(client_id,service_name,appointment_date,start_time,duration_minutes,status) values ($1,$2,$3,'09:00',90,$4) returning id", [client, service, date, state]))[0].id;
+  const gel = 'Esmaltação em Gel com Blindagem';
+  const before = await book(gel, '2027-01-08');
+  await ask(db);
+  await db.query("update appointments set status='completed' where id=$1", [before]);
+  assert.equal(await status(), 'active', 'horário anterior ao pedido não conta');
+  await book('Reparo de Unha (Unitário)', '2027-01-06');
+  assert.equal(await status(), 'active', 'outro serviço');
+  await book(gel, '2027-01-06', ADMIN);
+  assert.equal(await status(), 'active', 'outra cliente');
+  await book(gel, '2027-01-07', CLIENT, 'cancelled');
+  assert.equal(await status(), 'active', 'cancelado');
+  const other = await book(gel, '2027-01-12');
+  assert.equal(await status(), 'active', 'outra semana');
+  await db.query("update appointments set appointment_date='2027-01-05' where id=$1", [other]);
+  assert.equal(await status(), 'fulfilled', 'remarcado para a semana pedida');
+  await db.exec('delete from waiting_list_requests'); await ask(db);
+  await book(gel, '2027-01-09');
+  assert.equal(await status(), 'fulfilled', 'novo horário');
+  assert.equal(await notify(db), 0, 'não avisa mais');
   await db.close();
 });
 
