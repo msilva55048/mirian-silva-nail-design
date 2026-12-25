@@ -22,12 +22,12 @@ export function useAdminAgendaState() {
     });
 
     const [financeMonth, setFinanceMonth] = useState(() => formatDateForInput(new Date()).slice(0, 7));
-    const hasInitializedFinanceMonth = useRef(false);
+    const hasInitializedFinanceMonthRef = useRef(false);
     const [financeMonthPickerOpen, setFinanceMonthPickerOpen] = useState(false);
 
     return {
         agendaCalendarMonth, agendaDate, agendaWeekReferenceDate, financeMonth, financeMonthPickerOpen,
-        hasInitializedFinanceMonth, monthlyAgendaMonth, setAgendaCalendarMonth, setAgendaDate,
+        hasInitializedFinanceMonthRef, monthlyAgendaMonth, setAgendaCalendarMonth, setAgendaDate,
         setAgendaWeekReferenceDate, setFinanceMonth, setFinanceMonthPickerOpen, setMonthlyAgendaMonth,
         setShowAgendaDatePicker, setShowAgendaMonthCalendar, showAgendaDatePicker, showAgendaMonthCalendar,
     };

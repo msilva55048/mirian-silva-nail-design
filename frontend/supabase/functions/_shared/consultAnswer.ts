@@ -3,7 +3,7 @@ import { soundKey } from "./nameSound.ts";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { addDays, fullDate, normalizeQuestion, type Period, todayInBrazil, weekdayDate } from "./consultPeriod.ts";
-import { parseConversation, type Query } from "./consultQuery.ts";
+import { parseConversation } from "./consultQuery.ts";
 import { waitlistWeekText } from "./waitlistTimes.ts";
 
 type Appointment = {

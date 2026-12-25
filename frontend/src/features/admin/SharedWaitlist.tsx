@@ -48,6 +48,8 @@ export function SharedWaitlist({profiles, services, onBook, onGetAvailableTimes}
   }, []);
 
   useEffect(() => {
+    // load() só muda o estado depois da resposta do banco, não durante o efeito.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     void load();
     const channel = supabase.channel("shared-waitlist-admin").on("postgres_changes", {event: "*", schema: "public", table: "waiting_list_requests"}, () => void load()).subscribe();
     return () => { void supabase.removeChannel(channel); };

@@ -1,6 +1,8 @@
 import { withSupabase } from "npm:@supabase/server";
 import webpush from "npm:web-push@3.6.7";
 
+type Target = Record<"client_id" | "opportunity_id" | "subscription_id" | "service_name" | "appointment_date" | "start_time" | "endpoint" | "p256dh" | "auth_key", string>;
+
 const cors = {"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"apikey, authorization, content-type"};
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), {status, headers:{...cors,"Content-Type":"application/json"}});
 
@@ -16,7 +18,7 @@ export default {
 
   const {data: notificationTargets, error: notificationError} = await supabase.rpc("get_waitlist_opportunity_notification_targets");
   if (notificationError) return json({error:"notification_target_query_failed"}, 500);
-  for (const target of (notificationTargets ?? []) as Array<Record<string, any>>) {
+  for (const target of (notificationTargets ?? []) as Target[]) {
     const {error: createError} = await supabase.rpc("create_client_notification", {
       p_client_id: target.client_id,
       p_type: "waitlist-opportunity",
@@ -33,11 +35,11 @@ export default {
   const {data: targets, error} = await supabase.rpc("get_waitlist_opportunity_dispatch_targets");
   if (error) return json({error:"target_query_failed"}, 500);
   let sent = 0, skipped = 0, failed = 0, invalid = 0;
-  for (const target of (targets ?? []) as Array<Record<string, any>>) {
+  for (const target of (targets ?? []) as Target[]) {
     const {data: inserted, error: insertError} = await supabase.from("waitlist_push_dispatches").insert({
       opportunity_id: target.opportunity_id, client_id: target.client_id, subscription_id: target.subscription_id, status:"pending"
     }).select("id,status").maybeSingle();
-    let dispatch = inserted;
+    const dispatch = inserted;
     if (!dispatch) {
       const {data: existing, error: existingError} = await supabase.from("waitlist_push_dispatches").select("id,status").eq("opportunity_id",target.opportunity_id).eq("client_id",target.client_id).eq("subscription_id",target.subscription_id).maybeSingle();
       if (insertError || existingError || !existing) { skipped++; continue; }
@@ -52,7 +54,7 @@ export default {
       await supabase.from("client_push_subscriptions").update({last_success_at:new Date().toISOString(), updated_at:new Date().toISOString()}).eq("id",target.subscription_id);
       sent++;
     } catch (err) {
-      const status = Number((err as any)?.statusCode ?? 0);
+      const status = Number((err as {statusCode?: number} | null)?.statusCode ?? 0);
       const isInvalid = status === 404 || status === 410;
       if (isInvalid) { await supabase.from("client_push_subscriptions").delete().eq("id",target.subscription_id); invalid++; }
       await supabase.from("waitlist_push_dispatches").update({status:"failed", last_error:isInvalid?`push_status_${status}`:"push_failed", updated_at:new Date().toISOString()}).eq("id",dispatch.id);

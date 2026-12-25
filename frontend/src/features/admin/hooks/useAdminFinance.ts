@@ -12,7 +12,7 @@ import {getAppointmentDateTime} from "../utils";
 /** Resumo financeiro e pagamentos. */
 export function useAdminFinance(admin: AdminSessionState & AdminAgendaState & AppointmentEditorState & AdminClientsState) {
     const {
-        adminNow, adminServices, appointments, financeMonth, hasInitializedFinanceMonth, isAuthenticated,
+        adminNow, adminServices, appointments, financeMonth, hasInitializedFinanceMonthRef, isAuthenticated,
         isLoading, setAppointments, setFinanceMonth, setPanelError, setSelectedAdminAppointment,
         setSelectedClient, setUpdatingPaymentAppointmentIds, updatingPaymentAppointmentIds,
     } = admin;
@@ -59,10 +59,10 @@ export function useAdminFinance(admin: AdminSessionState & AdminAgendaState & Ap
     }, [financeMonthBounds]);
 
     useEffect(() => {
-        if (!isAuthenticated || isLoading || hasInitializedFinanceMonth.current) return;
+        if (!isAuthenticated || isLoading || hasInitializedFinanceMonthRef.current) return;
         setFinanceMonth(financeMonthBounds.first);
-        hasInitializedFinanceMonth.current = true;
-    }, [isAuthenticated, isLoading, financeMonthBounds.first, hasInitializedFinanceMonth, setFinanceMonth]);
+        hasInitializedFinanceMonthRef.current = true;
+    }, [isAuthenticated, isLoading, financeMonthBounds.first, hasInitializedFinanceMonthRef, setFinanceMonth]);
 
     const financeAppointments = useMemo(
         () => appointments.filter((appointment) => appointment.appointment_date.startsWith(financeMonth)),

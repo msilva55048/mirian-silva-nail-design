@@ -55,7 +55,7 @@ const phoneIn = (spoken: string) => {
   // O microfone pode escrever o número por extenso ou separado por vírgulas.
   const value = spoken.replace(/(?<![\p{L}])(zero|um|uma|dois|duas|tr[eê]s|quatro|cinco|seis|meia|sete|oito|nove)(?![\p{L}])/giu, (word) => DIGIT_WORDS[word.toLowerCase()])
     .replace(/(\d)\s*[,;]\s*(?=\d)/g, "$1 ");
-  const run = (value.match(/\+?\(?\d[\d\s().\/-]{7,}\d/g) ?? []).find((found) => [10, 11].includes(localDigits(found).length));
+  const run = (value.match(/\+?\(?\d[\d\s()./-]{7,}\d/g) ?? []).find((found) => [10, 11].includes(localDigits(found).length));
   let digits = localDigits(run ?? value);
   // Celular ditado sem o código de área: o salão é da região 48, e a confirmação mostra o número.
   if (digits.length === 9 && digits.startsWith("9")) digits = `48${digits}`;

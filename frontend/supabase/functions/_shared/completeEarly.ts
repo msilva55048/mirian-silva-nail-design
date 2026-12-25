@@ -53,7 +53,10 @@ export async function planEarlyCompletion(
   const split = command.search(ARRIVAL);
   let reference = dateIn(split < 0 ? command : command.slice(0, split), now, false);
   let done = split < 0 ? null : dateIn(command.slice(split), now, true).date;
-  if (split < 0 && reference.date && reference.date < today) done = reference.date, reference = { date: null, rest: reference.rest };
+  if (split < 0 && reference.date && reference.date < today) {
+    done = reference.date;
+    reference = { date: null, rest: reference.rest };
+  }
   const assistantTurns = messages.filter((message) => message.role === "assistant").map((message) => message.content);
   const answers = users.slice(start + 1);
   answers.forEach((answer, index) => {

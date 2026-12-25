@@ -21,8 +21,7 @@ const MUTATING_QUERY_METHODS = new Set(["insert", "update", "upsert", "delete"])
 
 function wrapQuery<T extends object>(query: T, onWriteStart: () => void): T {
   let isMutation = false;
-  let proxy: T;
-  proxy = new Proxy(query, {
+  const proxy: T = new Proxy(query, {
     get(target, property) {
       const value = Reflect.get(target, property, target);
       if (typeof value !== "function") return value;
