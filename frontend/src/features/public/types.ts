@@ -62,6 +62,7 @@ export type SharedWaitlistRequest = {
     selected_date: string;
     week_start: string;
     week_end: string;
+    preferred_times?: string[] | null;
     source: "client" | "admin";
     status: "active" | "fulfilled" | "cancelled" | "expired";
     created_at: string;

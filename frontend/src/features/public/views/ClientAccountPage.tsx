@@ -2,6 +2,8 @@ import {formatClientAppointmentDate} from "../../../shared/clientDate";
 import {formatBrazilianPhone, formatDateForInput} from "../../../shared/domain";
 import ProfilePhoto from "../../shared/ProfilePhoto";
 import {ServicePicker} from "../../shared/ServicePicker";
+import {WaitlistTimePicker} from "../../shared/WaitlistTimePicker";
+import {formatWaitlistTimes, getWaitlistWeekDates, keepWaitlistTimes} from "../../../shared/waitlistTimes";
 import {isClientBookingDateBlocked} from "../bookingDateRules";
 import {type PublicSiteModel} from "../hooks/usePublicSite";
 import {BirthDateProfileField} from "./BirthDateProfileField";
@@ -12,7 +14,7 @@ export function ClientAccountPage({site}: {site: PublicSiteModel}) {
         cancelClientWaitlistRequest, clientAccountSection, clientAppointments, clientProfile, clientPushState,
         clientUserEmail, clientUserId, clientWaitlistDate, clientWaitlistError, clientWaitlistLoading,
         clientWaitlistMessage, clientWaitlistMonth, clientWaitlistRequests, clientWaitlistSaving,
-        clientWaitlistServiceId, clientWaitlistServices, createClientWaitlistRequest,
+        clientWaitlistServiceId, clientWaitlistServices, clientWaitlistTimes, createClientWaitlistRequest, setClientWaitlistTimes,
         getClientAppointmentDisplayStatus, getWaitlistWeek, hasOpportunityDeepLink, isClientAppointmentEditable,
         isLoadingClientAccount, isLoadingReferralSummary, logoutClient, openClientProfileEditor,
         openEditClientAppointment, referralSummary, setClientProfile, setClientWaitlistDate,
@@ -151,6 +153,7 @@ export function ClientAccountPage({site}: {site: PublicSiteModel}) {
                                 <section className="client-account__section">
                                     <h3 className="client-account__section-title">Lista de espera</h3>
                                     <ServicePicker services={clientWaitlistServices} value={clientWaitlistServiceId} onChange={(value) => { setClientWaitlistServiceId(value); setClientWaitlistError(""); }} />
+                                    <h4>Escolha a semana</h4>
                                     <div className="client-month-calendar client-waitlist-calendar">
                                         <div className="client-month-calendar__header">
                                             <button className="client-week-picker__nav" type="button" onClick={() => setClientWaitlistMonth((month) => new Date(month.getFullYear(), month.getMonth() - 1, 1))} aria-label="Mês anterior">‹</button>
@@ -164,16 +167,17 @@ export function ClientAccountPage({site}: {site: PublicSiteModel}) {
                                                 const date = formatDateForInput(new Date(clientWaitlistMonth.getFullYear(), clientWaitlistMonth.getMonth(), index + 1));
                                                 const isPast = date < formatDateForInput(new Date());
                                                 const isBlocked = isClientBookingDateBlocked(date);
-                                                return <button key={date} type="button" disabled={isPast || isBlocked} className={["client-month-calendar__day", clientWaitlistDate === date ? "is-selected" : "", isPast ? "is-past" : "", isBlocked ? "is-blocked" : ""].filter(Boolean).join(" ")} onClick={() => { setClientWaitlistDate(date); setClientWaitlistError(""); }}>{index + 1}</button>;
+                                                return <button key={date} type="button" disabled={isPast || isBlocked} className={["client-month-calendar__day", clientWaitlistDate === date ? "is-selected" : "", !isPast && !isBlocked && getWaitlistWeekDates(clientWaitlistDate).includes(date) ? "is-week" : "", isPast ? "is-past" : "", isBlocked ? "is-blocked" : ""].filter(Boolean).join(" ")} onClick={() => { setClientWaitlistDate(date); setClientWaitlistTimes((times) => keepWaitlistTimes(times, date, formatDateForInput(new Date()))); setClientWaitlistError(""); }}>{index + 1}</button>;
                                             })}
                                         </div>
                                     </div>
-                                    {clientWaitlistDate && <p>Seu interesse será considerado de {getWaitlistWeek(clientWaitlistDate).start} até {getWaitlistWeek(clientWaitlistDate).end}.</p>}
+                                    {clientWaitlistDate && <p>Semana de {getWaitlistWeek(clientWaitlistDate).start} a {getWaitlistWeek(clientWaitlistDate).end}, em qualquer dia.</p>}
+                                    <WaitlistTimePicker date={clientWaitlistDate} today={formatDateForInput(new Date())} value={clientWaitlistTimes} onChange={(times) => { setClientWaitlistTimes(times); setClientWaitlistError(""); }} />
                                     {clientWaitlistError && <p className="client-auth-message is-error">{clientWaitlistError}</p>}
                                     {clientWaitlistMessage && <p className="client-auth-message is-success">{clientWaitlistMessage}</p>}
-                                    <button type="button" className="client-account__referral-button client-waitlist-submit-button" disabled={clientWaitlistSaving || !clientWaitlistServiceId || !clientWaitlistDate} onClick={() => void createClientWaitlistRequest()}>{clientWaitlistSaving ? "Entrando..." : "Entrar na lista de espera"}</button>
+                                    <button type="button" className="client-account__referral-button client-waitlist-submit-button" disabled={clientWaitlistSaving || !clientWaitlistServiceId || !clientWaitlistDate || !clientWaitlistTimes.length} onClick={() => void createClientWaitlistRequest()}>{clientWaitlistSaving ? "Entrando..." : "Entrar na lista de espera"}</button>
                                     <h4>Minhas solicitações</h4>
-                                    {clientWaitlistLoading ? <p>Carregando...</p> : clientWaitlistRequests.filter((request) => request.status === "active").length === 0 ? <div className="client-account__empty">Nenhuma solicitação encontrada.</div> : clientWaitlistRequests.filter((request) => request.status === "active").map((request) => <article className="client-waitlist-request" key={request.id}><strong>{request.service_name_snapshot}</strong><span>Data: {new Date(`${request.selected_date}T12:00:00`).toLocaleDateString("pt-BR")}</span><span>Semana: {new Date(`${request.week_start}T12:00:00`).toLocaleDateString("pt-BR")} a {new Date(`${request.week_end}T12:00:00`).toLocaleDateString("pt-BR")}</span><span>Na lista de espera</span><button type="button" onClick={() => void cancelClientWaitlistRequest(request)}>Sair da lista</button></article>)}
+                                    {clientWaitlistLoading ? <p>Carregando...</p> : clientWaitlistRequests.filter((request) => request.status === "active").length === 0 ? <div className="client-account__empty">Nenhuma solicitação encontrada.</div> : clientWaitlistRequests.filter((request) => request.status === "active").map((request) => <article className="client-waitlist-request" key={request.id}><strong>{request.service_name_snapshot}</strong><span>Semana: {new Date(`${request.week_start}T12:00:00`).toLocaleDateString("pt-BR")} a {new Date(`${request.week_end}T12:00:00`).toLocaleDateString("pt-BR")}</span>{request.preferred_times?.length ? <span>Horários: {formatWaitlistTimes(request.preferred_times)}</span> : null}<span>Na lista de espera</span><button type="button" onClick={() => void cancelClientWaitlistRequest(request)}>Sair da lista</button></article>)}
                                 </section>
                             )}
 

@@ -1,0 +1,26 @@
+/* Lista de espera: escolha da semana e dos horários (cliente e ADM). */
+.waitlist-times { display: grid; gap: 8px; margin: 12px 0; text-align: left; }
+.waitlist-times > strong { color: #51464a; font-size: .9rem; }
+.waitlist-times > small, .waitlist-times span { color: #7a6b70; font-size: .78rem; }
+.waitlist-times__options { display: grid; grid-template-columns: repeat(auto-fill, minmax(68px, 1fr)); gap: 7px; margin-top: 5px; }
+#root#root .waitlist-times__options button {
+  min-height: 42px;
+  padding: 8px 6px;
+  border: 1px solid #eadfe0 !important;
+  border-radius: 9px !important;
+  background: #fff !important;
+  color: #51464a !important;
+  font-size: .86rem;
+  font-weight: 600;
+  box-shadow: none !important;
+}
+#root#root .waitlist-times__options button.is-selected {
+  border-color: #b86b78 !important;
+  background: #b86b78 !important;
+  color: #fff !important;
+}
+#root#root :is(.client-waitlist-calendar .client-month-calendar__day, .admin-waiting-list .admin-manual-month-calendar__grid button).is-week {
+  border-color: #e5cfd3 !important;
+  background: #f6e9eb !important;
+}
+#root#root .admin-waiting-list__edit-times { flex-basis: 100%; background: #fff !important; color: #805663 !important; font-weight: 700; }

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {test} from 'node:test';
 import {PGlite} from '@electric-sql/pglite';
+import {getWaitlistTimeGroups, keepWaitlistTimes} from '../src/shared/waitlistTimes.ts';
 
 const sql = (name) => readFile(new URL(`../supabase/migrations/${name}`, import.meta.url), 'utf8');
 const CLIENT = '00000000-0000-4000-8000-0000000000c1';
@@ -18,8 +19,12 @@ async function setup() {
     create function public.is_admin() returns boolean language sql as $$ select coalesce(current_setting('test.admin', true) = 'true', false) $$;
     create table services(id bigint primary key, name text, duration_minutes integer, is_active boolean default true);
     insert into services values (1,'Esmaltação em Gel com Blindagem',90,true),(3,'Reparo de Unha (Unitário)',20,true);
-    create table client_profiles(id uuid primary key, full_name text);
-    insert into client_profiles values ('${CLIENT}','Cliente Teste');
+    create table client_profiles(id uuid primary key, full_name text, user_id uuid);
+    create function waitlist_date_is_closed(date) returns boolean language sql as $$ select false $$;
+    create function waitlist_week_start(p date) returns date language sql as $$ select p - extract(dow from p)::int $$;
+    create function create_my_waitlist_request(bigint, date) returns int language sql as $$ select 1 $$;
+    create function admin_create_waitlist_request(uuid, bigint, date) returns int language sql as $$ select 1 $$;
+    insert into client_profiles values ('${CLIENT}','Cliente Teste','${CLIENT}');
     create table appointments(id uuid primary key default gen_random_uuid(), client_id uuid, service_name text, appointment_date date, start_time time,
       duration_minutes integer, status text default 'confirmed', waitlist_release_version bigint default 0);
     create view occupied_appointments as select id, appointment_date, start_time, duration_minutes, status from appointments where status not in ('cancelled','no-show');
@@ -28,7 +33,7 @@ async function setup() {
     create table business_closures(start_date date, end_date date);
     create function is_public_booking_holiday(p date) returns boolean language sql as $$ select p = date '2027-01-01' $$;
     create table waiting_list_requests(id uuid primary key default gen_random_uuid(), client_id uuid, service_id bigint,
-      week_start date, week_end date, status text default 'active', updated_at timestamptz default now());
+      service_name_snapshot text, selected_date date, week_start date, week_end date, source text, expires_at timestamptz, status text default 'active', updated_at timestamptz default now());
     create table waitlist_opportunities(id uuid primary key default gen_random_uuid(), source_appointment_id uuid, release_event_version bigint,
       service_id bigint, service_name_snapshot text, appointment_date date, start_time time, duration_minutes integer, status text,
       expires_at timestamptz, updated_at timestamptz default now(), unique(source_appointment_id, release_event_version));
@@ -46,6 +51,7 @@ async function setup() {
   const bodyEnd = foundation.indexOf('$$;', foundation.indexOf('$$', start) + 2) + 3;
   await db.exec(foundation.slice(start, bodyEnd).replaceAll('now()', NOW));
   await db.exec((await sql('20261224235824_waitlist_admin_matches.sql')).replaceAll('now()', NOW));
+  await db.exec((await sql('20261225012014_waitlist_preferred_times.sql')).replaceAll('now()', NOW));
   await db.exec(await sql('20261225000715_waitlist_fulfilled_by_any_booking.sql'));
   await db.exec(`create trigger release after insert or update of status, appointment_date, start_time on appointments
     for each row execute function capture_waitlist_released_slot();`);
@@ -54,8 +60,9 @@ async function setup() {
 const rows = async (db, query, args) => (await db.query(query, args)).rows;
 const notify = async (db) => (await rows(db, 'select notify_admin_waitlist_matches() n'))[0].n;
 const fillWeek = (db) => db.exec("insert into schedule_blocks select date '2027-01-03' + n, '00:00', '23:59' from generate_series(0,6) n");
-const ask = (db, service = 1, from = '2027-01-03') => db.query(
-  'insert into waiting_list_requests(client_id,service_id,week_start,week_end) values ($1,$2,$3::date,$3::date+6)', [CLIENT, service, from]);
+const ALL_TIMES = ['07:00','08:30','09:00','10:30','11:00','13:00','13:30','15:30','17:00','17:30','19:00','19:30'];
+const ask = (db, service = 1, from = '2027-01-03', times = ALL_TIMES) => db.query(
+  'insert into waiting_list_requests(client_id,service_id,week_start,week_end,preferred_times) values ($1,$2,$3::date,$3::date+6,$4::time[])', [CLIENT, service, from, times && `{${times}}`]);
 
 test('vaga cancelada volta a ser registrada fora de uma troca, e a troca continua ignorada', async () => {
   const db = await setup();
@@ -139,6 +146,51 @@ test('marcar o mesmo serviço na semana, por qualquer caminho, tira a cliente da
   assert.equal(await status(), 'fulfilled', 'novo horário');
   assert.equal(await notify(db), 0, 'não avisa mais');
   await db.close();
+});
+
+test('só avisa vaga no horário escolhido, em qualquer dia da semana', async () => {
+  const db = await setup();
+  const slots = async () => (await rows(db, "select to_char(slot_date,'DD/MM') || ' ' || to_char(slot_time,'HH24:MI') s from waitlist_slot_matches() order by slot_date, slot_time")).map((r) => r.s);
+  await ask(db, 1, '2027-01-03', ['17:00']);
+  assert.deepEqual(await slots(), ['04/01 17:00', '06/01 17:00', '07/01 17:00', '08/01 17:00']);
+  await db.exec("insert into schedule_blocks select date '2027-01-03' + n, '16:00', '19:00' from generate_series(0,6) n");
+  assert.equal(await notify(db), 0, 'há vagas em outros horários, mas não no dela');
+  await db.exec("delete from schedule_blocks where block_date='2027-01-07'");
+  assert.equal(await notify(db), 1);
+  assert.equal((await rows(db, 'select detail from appointment_push_events'))[0].detail, '07/01 às 17:00');
+  await db.close();
+});
+
+test('pedido sem horário não avisa até a Mirian informar', async () => {
+  const db = await setup();
+  await ask(db, 1, '2027-01-03', null);
+  assert.equal(await notify(db), 0);
+  const [{id}] = await rows(db, 'select id from waiting_list_requests');
+  await assert.rejects(db.query("select admin_set_waitlist_times($1, '{09:00}')", [id]), /Acesso restrito/);
+  await db.exec("set test.admin='true'");
+  await assert.rejects(db.query("select admin_set_waitlist_times($1, '{}')", [id]), /pelo menos um horário/);
+  await db.query("select admin_set_waitlist_times($1, '{09:00}')", [id]);
+  assert.equal(await notify(db), 1);
+  await db.close();
+});
+
+test('cadastro grava a semana e os horários, e continua aceitando a chamada antiga', async () => {
+  const db = await setup();
+  await db.exec("set test.admin='true'");
+  const [row] = await rows(db, "select week_start::text, week_end::text, preferred_times::text from admin_create_waitlist_request(p_client_id => $1, p_service_id => 1, p_selected_date => '2027-01-06', p_preferred_times => '{17:00,19:00}')", [CLIENT]);
+  assert.deepEqual(row, {week_start: '2027-01-03', week_end: '2027-01-09', preferred_times: '{17:00:00,19:00:00}'});
+  await assert.rejects(db.query("select admin_create_waitlist_request($1, 1, '2027-01-13', '{}')", [CLIENT]), /pelo menos um horário/);
+  assert.equal((await rows(db, "select preferred_times from admin_create_waitlist_request(p_client_id => $1, p_service_id => 3, p_selected_date => '2027-01-06')", [CLIENT]))[0].preferred_times, null);
+  await db.close();
+});
+
+test('tela oferece os horários da semana e separa a terça de 2027', () => {
+  assert.deepEqual(getWaitlistTimeGroups('2027-01-06', '2026-12-24'), [
+    {label: 'Segunda, quarta, quinta, sexta e sábado', times: ['07:00', '09:00', '11:00', '13:00', '17:00', '19:00']},
+    {label: 'Terça-feira', times: ['08:30', '10:30', '13:30', '15:30', '17:30', '19:30']},
+  ]);
+  assert.deepEqual(getWaitlistTimeGroups('2026-12-26', '2026-12-26').map((g) => g.times), [['07:00', '09:00', '11:00', '13:00']], 'só restou o sábado');
+  assert.deepEqual(keepWaitlistTimes(['09:00', '10:30'], '2026-12-29', '2026-12-24'), ['09:00']);
 });
 
 test('agendamento da rotina troca o aviso às clientes pelo aviso à Mirian', async () => {

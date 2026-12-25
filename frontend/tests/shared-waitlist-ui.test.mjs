@@ -42,7 +42,7 @@ test('cards do Admin seguem o layout legível da lista da cliente', () => {
   assert.match(admin, /<article className="admin-waiting-list__request"/);
   assert.match(admin, /<h5>\{profile\?\.full_name \?\? "Cliente"\}<\/h5>/);
   assert.match(admin, /admin-waiting-list__service">\{request\.service_name_snapshot\}/);
-  assert.match(admin, /\{formatRequestDate\(request\.selected_date\)\}/);
+  assert.match(admin, /\{formatWeek\(request\.selected_date\)\}/);
   assert.match(admin, /admin-waiting-list__status">Aguardando/);
   assert.match(admin, /admin-waiting-list__request-actions/);
   assert.doesNotMatch(admin, /<strong>\{profile\?\.full_name[^<]*<span>\{profile\?\.phone/);
@@ -60,5 +60,5 @@ test('seção antiga foi removida e nenhum push/claim é criado', () => {
   assert.match(admin, /!selectedClient \?/);
   assert.match(admin, /p_client_id: selectedClient\.id/);
   assert.match(admin, /onPointerDown/);
-  assert.match(admin, /disabled=\{saving \|\| !selectedClient \|\| !serviceId \|\| !selectedDate\}/);
+  assert.match(admin, /disabled=\{saving \|\| !selectedClient \|\| !serviceId \|\| !selectedDate \|\| !selectedTimes\.length\}/);
 });

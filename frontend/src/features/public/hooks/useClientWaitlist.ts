@@ -8,8 +8,8 @@ import {type ClientData} from "./useClientData";
 /** Entrar e sair da lista de espera. */
 export function useClientWaitlist(site: ClientSessionState & ClientWaitlistState & ClientData) {
     const {
-        clientAccountSection, clientProfile, clientWaitlistDate, clientWaitlistServiceId,
-        loadClientWaitlistRequests, setClientWaitlistError, setClientWaitlistMessage, setClientWaitlistSaving,
+        clientAccountSection, clientProfile, clientWaitlistDate, clientWaitlistServiceId, clientWaitlistTimes,
+        loadClientWaitlistRequests, setClientWaitlistError, setClientWaitlistMessage, setClientWaitlistSaving, setClientWaitlistTimes,
     } = site;
 
     function getWaitlistWeek(date: string) {
@@ -22,8 +22,8 @@ export function useClientWaitlist(site: ClientSessionState & ClientWaitlistState
     }
 
     async function createClientWaitlistRequest() {
-        if (!clientWaitlistServiceId || !clientWaitlistDate) {
-            setClientWaitlistError("Escolha um serviço e uma data útil.");
+        if (!clientWaitlistServiceId || !clientWaitlistDate || !clientWaitlistTimes.length) {
+            setClientWaitlistError("Escolha o serviço, a semana e pelo menos um horário.");
             return;
         }
         setClientWaitlistSaving(true);
@@ -33,12 +33,14 @@ export function useClientWaitlist(site: ClientSessionState & ClientWaitlistState
             const {error} = await supabase.rpc("create_my_waitlist_request", {
                 p_service_id: Number(clientWaitlistServiceId),
                 p_selected_date: clientWaitlistDate,
+                p_preferred_times: clientWaitlistTimes,
             });
             if (error) {
                 if (error.code === "23505") throw new Error("Você já está na lista de espera para esse serviço nesta semana.");
                 throw error;
             }
             setClientWaitlistMessage("Você entrou na lista de espera.");
+            setClientWaitlistTimes([]);
             await loadClientWaitlistRequests();
         } catch (error) {
             const details = error as {code?: string; message?: string};

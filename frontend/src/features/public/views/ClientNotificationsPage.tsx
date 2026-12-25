@@ -1,3 +1,4 @@
+import {formatWaitlistTimes} from "../../../shared/waitlistTimes";
 import {type ReactNode} from "react";
 import {formatClientAppointmentDate} from "../../../shared/clientDate";
 import {NotificationCard} from "../../shared/NotificationCard";
@@ -53,7 +54,7 @@ export function ClientNotificationsPage({site}: {site: PublicSiteModel}) {
                 {card("Lista de espera", waitlistNotices, <>
                     {clientWaitlistError && <p className="client-auth-message is-error">{clientWaitlistError}</p>}
                     {clientWaitlistLoading && !activeRequests.length ? <p>Carregando...</p> : activeRequests.length
-                        ? activeRequests.map((request) => <article className="client-waitlist-request" key={request.id}><strong>{request.service_name_snapshot}</strong><span>Data: {formatDay(request.selected_date)}</span><span>Semana: {formatDay(request.week_start)} a {formatDay(request.week_end)}</span><button type="button" onClick={() => void cancelClientWaitlistRequest(request)}>Sair da lista</button></article>)
+                        ? activeRequests.map((request) => <article className="client-waitlist-request" key={request.id}><strong>{request.service_name_snapshot}</strong><span>Semana: {formatDay(request.week_start)} a {formatDay(request.week_end)}</span>{request.preferred_times?.length ? <span>Horários: {formatWaitlistTimes(request.preferred_times)}</span> : null}<button type="button" onClick={() => void cancelClientWaitlistRequest(request)}>Sair da lista</button></article>)
                         : <p>Você não está na lista de espera.</p>}
                 </>)}
             </section>

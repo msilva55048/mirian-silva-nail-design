@@ -3,11 +3,13 @@ import {supabase} from "../../lib/supabase";
 import {formatDateForInput} from "../../shared/domain";
 import type {ClientProfile} from "./types";
 import {ServicePicker} from "../shared/ServicePicker";
+import {WaitlistTimePicker} from "../shared/WaitlistTimePicker";
+import {formatWaitlistTimes, getWaitlistWeekDates, keepWaitlistTimes} from "../../shared/waitlistTimes";
 import {SelectedClientCard} from "./SelectedClientCard";
 import {isClientBookingDateBlocked} from "../public/bookingDateRules";
 
 type Service = {id: number; name: string; duration_minutes: number; price_cents: number};
-type Request = {id: string; client_id: string; service_name_snapshot: string; selected_date: string; week_start?: string; week_end?: string; source: string; status: string};
+type Request = {id: string; client_id: string; service_name_snapshot: string; selected_date: string; week_start?: string; week_end?: string; source: string; status: string; preferred_times?: string[] | null};
 type Match = {request_id: string; slot_date: string; slot_time: string};
 type SelectedClient = {id: string; name: string; phone: string; email?: string | null};
 type Props = {profiles: ClientProfile[]; services: Service[]; onBook: (client: ClientProfile, service: string, date: string, time: string) => Promise<string | void>; onGetAvailableTimes: (client: ClientProfile, service: string, date: string) => Promise<string[]>};
@@ -19,6 +21,10 @@ export function SharedWaitlist({profiles, services, onBook, onGetAvailableTimes}
   const [clientQuery, setClientQuery] = useState("");
   const [serviceId, setServiceId] = useState("");
   const [selectedDate, setSelectedDate] = useState("");
+  const [selectedTimes, setSelectedTimes] = useState<string[]>([]);
+  const [timesRequestId, setTimesRequestId] = useState<string | null>(null);
+  const [draftTimes, setDraftTimes] = useState<string[]>([]);
+  const [savingTimes, setSavingTimes] = useState(false);
   const [month, setMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -62,6 +68,7 @@ export function SharedWaitlist({profiles, services, onBook, onGetAvailableTimes}
   }, [clientQuery, profiles]);
   const activeRequests = requests.filter((request) => request.status === "active");
   const today = formatDateForInput(new Date());
+  const selectedWeek = getWaitlistWeekDates(selectedDate);
   const days = Array.from({length: new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate()}, (_, index) => formatDateForInput(new Date(month.getFullYear(), month.getMonth(), index + 1)));
 
   function selectClient(profile: ClientProfile) {
@@ -75,17 +82,26 @@ export function SharedWaitlist({profiles, services, onBook, onGetAvailableTimes}
     setClientQuery("");
     setServiceId("");
     setSelectedDate("");
+    setSelectedTimes([]);
     setError("");
   }
 
   async function create() {
-    if (!selectedClient?.id || !serviceId || !selectedDate) { setError("Selecione a cliente, o serviço e a data preferida."); return; }
+    if (!selectedClient?.id || !serviceId || !selectedDate || !selectedTimes.length) { setError("Selecione a cliente, o serviço, a semana e os horários."); return; }
     setSaving(true);
     setError("");
-    const {error: saveError} = await supabase.rpc("admin_create_waitlist_request", {p_client_id: selectedClient.id, p_service_id: Number(serviceId), p_selected_date: selectedDate});
+    const {error: saveError} = await supabase.rpc("admin_create_waitlist_request", {p_client_id: selectedClient.id, p_service_id: Number(serviceId), p_selected_date: selectedDate, p_preferred_times: selectedTimes});
     if (saveError) setError(saveError.code === "23505" ? "Esta cliente já está na lista para esse serviço nesta semana." : saveError.code === "22023" ? saveError.message : "Não foi possível adicionar à lista de espera.");
     else { clearForm(); setShowCreateForm(false); await load(); }
     setSaving(false);
+  }
+
+  async function saveTimes(request: Request) {
+    setSavingTimes(true);
+    const {error: timesError} = await supabase.rpc("admin_set_waitlist_times", {p_request_id: request.id, p_preferred_times: draftTimes});
+    if (timesError) setError("Não foi possível salvar os horários.");
+    else { setTimesRequestId(null); await load(); }
+    setSavingTimes(false);
   }
 
   async function cancel(id: string) {
@@ -144,6 +160,12 @@ export function SharedWaitlist({profiles, services, onBook, onGetAvailableTimes}
     return `${day} às ${slot.slot_time.slice(0, 5)}`;
   }
 
+  function formatWeek(date: string) {
+    const week = getWaitlistWeekDates(date);
+    const format = (day: string) => new Date(`${day}T12:00:00`).toLocaleDateString("pt-BR", {day: "2-digit", month: "2-digit"});
+    return `Semana de ${format(week[0])} a ${format(week[6])}`;
+  }
+
   function formatRequestDate(date: string) {
     return new Date(`${date}T12:00:00`).toLocaleDateString("pt-BR", {weekday: "long", day: "2-digit", month: "2-digit", year: "numeric"});
   }
@@ -157,7 +179,7 @@ export function SharedWaitlist({profiles, services, onBook, onGetAvailableTimes}
     </div>
 
     {showCreateForm && <section className="admin-waiting-list__form-card" aria-label="Adicionar cliente à lista de espera">
-      <div className="admin-waiting-list__form-heading"><h4>Adicionar à lista de espera</h4><p>Escolha a cliente, o serviço e a data de preferência.</p></div>
+      <div className="admin-waiting-list__form-heading"><h4>Adicionar à lista de espera</h4><p>Escolha a cliente, o serviço, a semana e os horários em que ela pode.</p></div>
       <div className="admin-waiting-list__form-grid">
         <div className="admin-waiting-list__client-field">
           {!selectedClient ? <div className="admin-client-picker"><label htmlFor="shared-waitlist-client-input">Cliente</label><input id="shared-waitlist-client-input" value={clientQuery} placeholder="Buscar nome ou telefone" onChange={(event) => { setClientQuery(event.target.value); setSelectedClient(null); }} />{clientMatches.length > 0 && <div className="admin-client-picker__results" role="listbox">{clientMatches.map((profile) => <button type="button" role="option" key={profile.id} onPointerDown={(event) => {event.preventDefault(); selectClient(profile);}} onClick={() => selectClient(profile)}><span className="admin-client-picker__avatar">{profile.full_name.split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase()}</span><span><strong>{profile.full_name}</strong><small>{profile.phone}{profile.email ? ` • ${profile.email}` : ""}</small></span></button>)}</div>}</div> : <SelectedClientCard name={selectedClient.name} phone={selectedClient.phone} email={selectedClient.email} onChange={() => {setSelectedClient(null); setClientQuery("");}} />}
@@ -165,11 +187,12 @@ export function SharedWaitlist({profiles, services, onBook, onGetAvailableTimes}
         <div className="admin-waiting-list__service-field"><ServicePicker variant="minimal" label="Serviço desejado" services={services} value={serviceId} onChange={setServiceId} /></div>
       </div>
       <div className="admin-waiting-list__calendar-card">
-        <div className="admin-waiting-list__calendar-heading"><strong>Data preferida</strong><span>{selectedDate ? formatRequestDate(selectedDate) : "Selecione um dia"}</span></div>
-        <div className="admin-manual-month-calendar admin-month-calendar--same-size"><div className="admin-manual-month-calendar__header"><button type="button" aria-label="Mês anterior" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))}>‹</button><strong>{month.toLocaleDateString("pt-BR", {month: "long", year: "numeric"})}</strong><button type="button" aria-label="Próximo mês" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))}>›</button></div><div className="admin-manual-month-calendar__weekdays">{["DOM", "SEG", "TER", "QUA", "QUI", "SEX", "SÁB"].map((day) => <span key={day}>{day}</span>)}</div><div className="admin-manual-month-calendar__grid">{Array.from({length: month.getDay()}, (_, index) => <span className="is-empty" key={`empty-${index}`} />)}{days.map((date) => { const isClosed = isClientBookingDateBlocked(date); const isPast = date < today; const isSelected = selectedDate === date; return <button type="button" key={date} disabled={isPast || isClosed} aria-pressed={isSelected} className={[isSelected ? "is-selected" : "", isPast ? "is-past" : "", isClosed ? "is-blocked" : ""].filter(Boolean).join(" ")} onClick={() => {setSelectedDate(date); setError("");}}>{new Date(`${date}T12:00:00`).getDate()}</button>; })}</div></div>
+        <div className="admin-waiting-list__calendar-heading"><strong>Semana desejada</strong><span>{selectedDate ? formatWeek(selectedDate) : "Toque em um dia da semana"}</span></div>
+        <div className="admin-manual-month-calendar admin-month-calendar--same-size"><div className="admin-manual-month-calendar__header"><button type="button" aria-label="Mês anterior" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))}>‹</button><strong>{month.toLocaleDateString("pt-BR", {month: "long", year: "numeric"})}</strong><button type="button" aria-label="Próximo mês" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))}>›</button></div><div className="admin-manual-month-calendar__weekdays">{["DOM", "SEG", "TER", "QUA", "QUI", "SEX", "SÁB"].map((day) => <span key={day}>{day}</span>)}</div><div className="admin-manual-month-calendar__grid">{Array.from({length: month.getDay()}, (_, index) => <span className="is-empty" key={`empty-${index}`} />)}{days.map((date) => { const isClosed = isClientBookingDateBlocked(date); const isPast = date < today; const isSelected = selectedDate === date; const isWeek = selectedWeek.includes(date); return <button type="button" key={date} disabled={isPast || isClosed} aria-pressed={isSelected} className={[isSelected ? "is-selected" : "", isWeek && !isPast && !isClosed ? "is-week" : "", isPast ? "is-past" : "", isClosed ? "is-blocked" : ""].filter(Boolean).join(" ")} onClick={() => {setSelectedDate(date); setSelectedTimes((times) => keepWaitlistTimes(times, date, today)); setError("");}}>{new Date(`${date}T12:00:00`).getDate()}</button>; })}</div></div>
       </div>
+      <WaitlistTimePicker date={selectedDate} today={today} value={selectedTimes} onChange={(times) => {setSelectedTimes(times); setError("");}} />
       {error && <p className="admin-waiting-list__error" role="alert">{error}</p>}
-      <div className="admin-waiting-list__form-actions"><button type="button" disabled={saving} onClick={() => {clearForm(); setShowCreateForm(false);}}>Cancelar</button><button type="button" disabled={saving || !selectedClient || !serviceId || !selectedDate} onClick={() => void create()}>{saving ? "Salvando..." : "Adicionar à lista"}</button></div>
+      <div className="admin-waiting-list__form-actions"><button type="button" disabled={saving} onClick={() => {clearForm(); setShowCreateForm(false);}}>Cancelar</button><button type="button" disabled={saving || !selectedClient || !serviceId || !selectedDate || !selectedTimes.length} onClick={() => void create()}>{saving ? "Salvando..." : "Adicionar à lista"}</button></div>
     </section>}
 
     <section className="admin-waiting-list__requests">
@@ -182,8 +205,14 @@ export function SharedWaitlist({profiles, services, onBook, onGetAvailableTimes}
           return <article className="admin-waiting-list__request" key={request.id}>
             <div className="admin-waiting-list__request-heading"><h5>{profile?.full_name ?? "Cliente"}</h5><span className="admin-waiting-list__status">Aguardando</span></div>
             <strong className="admin-waiting-list__service">{request.service_name_snapshot}</strong>
-            <div className="admin-waiting-list__preferences"><span>{formatRequestDate(request.selected_date)}</span></div>
-            {profile && activeInviteId !== request.id && <div className="admin-waiting-list__invite-times admin-waiting-list__matches"><strong>Horários livres na semana pedida</strong>{slots.length ? slots.map((slot) => <button type="button" key={`${slot.slot_date}-${slot.slot_time}`} onClick={() => void openInvite(request, profile, slot)}>{formatSlot(slot)}</button>) : <span>Nenhum por enquanto.</span>}</div>}
+            <div className="admin-waiting-list__preferences"><span>{formatWeek(request.selected_date)}</span><span>{request.preferred_times?.length ? `Pode às ${formatWaitlistTimes(request.preferred_times)}` : "Horário não informado"}</span></div>
+            {timesRequestId === request.id ? <div className="admin-waiting-list__invite-flow">
+              <WaitlistTimePicker date={request.selected_date} today={today} value={draftTimes} onChange={setDraftTimes} />
+              <div className="admin-waiting-list__invite-actions"><button type="button" disabled={savingTimes} onClick={() => setTimesRequestId(null)}>Cancelar</button><button type="button" disabled={savingTimes || !draftTimes.length} onClick={() => void saveTimes(request)}>{savingTimes ? "Salvando..." : "Salvar horários"}</button></div>
+            </div> : profile && activeInviteId !== request.id && <div className="admin-waiting-list__invite-times admin-waiting-list__matches">
+              {request.preferred_times?.length ? <><strong>Vagas no horário dela</strong>{slots.length ? slots.map((slot) => <button type="button" key={`${slot.slot_date}-${slot.slot_time}`} onClick={() => void openInvite(request, profile, slot)}>{formatSlot(slot)}</button>) : <span>Nenhuma por enquanto.</span>}</> : <span>Informe os horários para receber avisos desta cliente.</span>}
+              <button type="button" className="admin-waiting-list__edit-times" onClick={() => {setDraftTimes(keepWaitlistTimes((request.preferred_times ?? []).map((time) => time.slice(0, 5)), request.selected_date, today)); setTimesRequestId(request.id);}}>{request.preferred_times?.length ? "Mudar horários" : "Informar horários"}</button>
+            </div>}
             {activeInviteId === request.id && profile && <div className="admin-waiting-list__invite-flow">
               <div className="admin-waiting-list__calendar-heading"><strong>Escolha o dia</strong><span>{inviteDate ? formatRequestDate(inviteDate) : "Selecione uma data"}</span></div>
               <div className="admin-manual-month-calendar admin-month-calendar--same-size"><div className="admin-manual-month-calendar__header"><button type="button" aria-label="Mês anterior" onClick={() => setInviteMonth((value) => new Date(value.getFullYear(), value.getMonth() - 1, 1))}>‹</button><strong>{inviteMonth.toLocaleDateString("pt-BR", {month: "long", year: "numeric"})}</strong><button type="button" aria-label="Próximo mês" onClick={() => setInviteMonth((value) => new Date(value.getFullYear(), value.getMonth() + 1, 1))}>›</button></div><div className="admin-manual-month-calendar__weekdays">{["DOM", "SEG", "TER", "QUA", "QUI", "SEX", "SÁB"].map((day) => <span key={day}>{day}</span>)}</div><div className="admin-manual-month-calendar__grid">{Array.from({length: inviteMonth.getDay()}, (_, index) => <span className="is-empty" key={`invite-empty-${index}`} />)}{Array.from({length: new Date(inviteMonth.getFullYear(), inviteMonth.getMonth() + 1, 0).getDate()}, (_, index) => { const date = formatDateForInput(new Date(inviteMonth.getFullYear(), inviteMonth.getMonth(), index + 1)); const isPast = date < today; const isClosed = isClientBookingDateBlocked(date); const isSelected = inviteDate === date; return <button type="button" key={date} disabled={isPast || isClosed} aria-pressed={isSelected} className={[isSelected ? "is-selected" : "", isPast ? "is-past" : "", isClosed ? "is-blocked" : ""].filter(Boolean).join(" ")} onClick={() => void changeInviteDate(request, profile, date)}>{index + 1}</button>; })}</div></div>

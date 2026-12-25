@@ -6,6 +6,7 @@ export function useClientWaitlistState() {
     const [clientWaitlistRequests, setClientWaitlistRequests] = useState<SharedWaitlistRequest[]>([]);
     const [clientWaitlistServiceId, setClientWaitlistServiceId] = useState("");
     const [clientWaitlistDate, setClientWaitlistDate] = useState("");
+    const [clientWaitlistTimes, setClientWaitlistTimes] = useState<string[]>([]);
     const [clientWaitlistMonth, setClientWaitlistMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
     const [clientWaitlistLoading, setClientWaitlistLoading] = useState(false);
     const [clientWaitlistSaving, setClientWaitlistSaving] = useState(false);
@@ -16,7 +17,7 @@ export function useClientWaitlistState() {
     return {
         clientWaitlistDate, clientWaitlistError, clientWaitlistLoading, clientWaitlistMessage,
         clientWaitlistMonth, clientWaitlistRequests, clientWaitlistSaving, clientWaitlistServiceId,
-        clientWaitlistServices, setClientWaitlistDate, setClientWaitlistError, setClientWaitlistLoading,
+        clientWaitlistServices, clientWaitlistTimes, setClientWaitlistDate, setClientWaitlistTimes, setClientWaitlistError, setClientWaitlistLoading,
         setClientWaitlistMessage, setClientWaitlistMonth, setClientWaitlistRequests, setClientWaitlistSaving,
         setClientWaitlistServiceId, setClientWaitlistServices,
     };
