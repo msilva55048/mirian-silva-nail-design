@@ -42,7 +42,7 @@ test("sem a data de nascimento não há aceite", async () => {
         create table public.client_profiles (id uuid primary key, user_id uuid, whatsapp_opt_in boolean default false, whatsapp_opt_in_at timestamptz, whatsapp_opt_in_source text, whatsapp_opt_in_version int, whatsapp_opt_out_at timestamptz);
         create table public.client_anamnesis (client_id uuid unique, birth_date date, updated_at timestamptz);
     `);
-    await db.exec(read("supabase/migrations/20261225233500_whatsapp_consent_requires_birth_date.sql"));
+    await db.exec(read("supabase/migrations/20261225233920_whatsapp_consent_requires_birth_date.sql"));
     const id = crypto.randomUUID();
     await db.query("insert into client_profiles (id, user_id) values ($1, $1)", [id]);
     await db.query("select set_config('test.uid', $1, false)", [id]);
