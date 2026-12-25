@@ -112,6 +112,7 @@ language sql stable security definer set search_path = pg_catalog, public, pg_te
       join public.client_profiles cp on cp.id = n.client_id
      where (select mode from public.whatsapp_robot_settings) = 'on'
        and cp.whatsapp_opt_in and cp.whatsapp_opt_out_at is null
+       and cp.whatsapp_opt_in_version >= 3 -- só o aceite a partir da versão 3 fala em mensagem de aniversário
        and public.whatsapp_robot_phone_key(cp.phone) is not null
        and not exists (select 1 from public.whatsapp_robot_sends x
                         where x.kind = 'birthday' and x.ref = cp.id::text and x.target = to_char(hoje.dia, 'YYYY'))

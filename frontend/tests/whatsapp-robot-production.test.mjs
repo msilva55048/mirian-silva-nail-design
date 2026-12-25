@@ -52,7 +52,7 @@ test("banco: só quem aceitou entra, e a mensagem manual some só para ela", asy
         create role anon; create role authenticated; create role service_role;
         create function public.is_admin() returns boolean language sql as 'select true';
         create function public.list_client_available_starts(date, text, integer, uuid) returns table (start_time time) language sql as 'select null::time where false';
-        create table public.client_profiles (id uuid primary key, user_id uuid, full_name text, phone text, whatsapp_opt_in boolean not null default false, whatsapp_opt_out_at timestamptz);
+        create table public.client_profiles (id uuid primary key, user_id uuid, full_name text, phone text, whatsapp_opt_in boolean not null default false, whatsapp_opt_in_version int default 3, whatsapp_opt_out_at timestamptz);
         create table public.client_anamnesis (client_id uuid primary key, birth_date date);
         create table public.appointments (id uuid primary key, client_id uuid, client_name text, service_name text, duration_minutes int, appointment_date date, start_time time, status text, confirmation_sent_at timestamptz);
     `);
@@ -79,6 +79,8 @@ test("banco: só quem aceitou entra, e a mensagem manual some só para ela", asy
     assert.deepEqual((await db.query("select * from whatsapp_robot_report(timezone('America/Sao_Paulo', now())::date + 1)")).rows, [{name: "Aceitou", outcome: "waiting"}]);
     await db.exec("insert into whatsapp_robot_messages (direction, wamid, phone, kind, status) values ('out', 'w1', 'x', 'template', 'failed')");
     assert.deepEqual(await hidden(), []);
+    await db.exec("update client_profiles set whatsapp_opt_in_version = 1");
+    assert.deepEqual(await names("select client_name from whatsapp_robot_birthdays()"), []);
     await db.exec("update client_profiles set whatsapp_opt_in = true");
     assert.deepEqual(await names("select client_name from whatsapp_robot_confirmation_queue()"), ["Sem aceite"]);
     await db.close();
