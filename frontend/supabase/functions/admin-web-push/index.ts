@@ -8,7 +8,7 @@ type PushSubscriptionInput = {
 
 type PushEvent = {
     id: string;
-    event_type: "created" | "rescheduled" | "cancelled" | "client_registered" | "waitlist_match";
+    event_type: "created" | "rescheduled" | "cancelled" | "client_registered" | "waitlist_match" | "inactive_clients" | "free_slots";
     client_name: string;
     service_name: string;
     old_date: string | null;
@@ -72,6 +72,14 @@ function notificationFor(event: PushEvent) {
             title: "Vaga para a lista de espera",
             body: `${event.client_name} quer ${event.service_name}. Horários livres: ${event.detail ?? "veja no painel"}.`,
         };
+    }
+
+    if (event.event_type === "inactive_clients") {
+        return {title: "Clientes há 30 dias sem agendar", body: `${event.detail ?? "Veja no painel"}. Chame pelo sino do painel.`};
+    }
+
+    if (event.event_type === "free_slots") {
+        return {title: "Horários livres", body: `${event.detail ?? "Veja no painel"}.`};
     }
 
     if (event.event_type === "created") {

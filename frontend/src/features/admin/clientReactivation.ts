@@ -1,6 +1,14 @@
 import {type AdminClient} from "./types";
 import {normalizePhoneForWhatsApp} from "./utils";
 
+/** Dias desde o último atendimento; null quando já há horário futuro ou nunca foi atendida. */
+export function getDaysSinceLastVisit(client: AdminClient, today: Date): number | null {
+    if (client.nextAppointment || !client.lastAppointment) return null;
+    const [year, month, day] = client.lastAppointment.appointment_date.split("-").map(Number);
+    const days = Math.round((Date.UTC(today.getFullYear(), today.getMonth(), today.getDate()) - Date.UTC(year, month - 1, day)) / 86_400_000);
+    return Number.isFinite(days) ? days : null;
+}
+
 export function getClientReactivationWhatsAppUrl(client: AdminClient, today: Date) {
     if (client.nextAppointment) return null;
 
@@ -10,9 +18,9 @@ export function getClientReactivationWhatsAppUrl(client: AdminClient, today: Dat
     if (client.lastAppointment) {
         const [year, month, day] = client.lastAppointment.appointment_date.split("-").map(Number);
         const lastDate = new Date(year, month - 1, day);
-        const todayDate = new Date(today.getFullYear(), today.getMonth(), today.getDate());
-        const elapsedDays = Math.floor((todayDate.getTime() - lastDate.getTime()) / 86_400_000);
-        if (Number.isFinite(elapsedDays) && elapsedDays > 30) {
+        const elapsedDays = getDaysSinceLastVisit(client, today);
+        // Aos 30 dias a Mirian recebe o aviso, então a mensagem já precisa estar aqui.
+        if (elapsedDays !== null && elapsedDays >= 30) {
             const formattedDate = lastDate.toLocaleDateString("pt-BR", {day: "numeric", month: "long"});
             const elapsed = `${elapsedDays} dias`;
             message = `Oi, ${firstName}! Tudo bem? Estou sentindo sua falta e com saudade de te atender 😊\n\nSeu último agendamento de manutenção foi no dia ${formattedDate}. Já faz ${elapsed} desde então! Vamos realizar um novo agendamento para mantermos suas unhas lindas e impecáveis?\n\nVai ser um prazer te atender novamente! Você pode escolher o melhor dia e horário pelo nosso site: https://agendamentosmiriansilva.com.br/`;

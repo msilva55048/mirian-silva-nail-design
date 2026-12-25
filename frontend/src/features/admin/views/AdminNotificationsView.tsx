@@ -2,13 +2,15 @@ import {NotificationCard} from "../../shared/NotificationCard";
 import {type AdminPanelModel} from "../hooks/useAdminPanel";
 import {SharedWaitlist} from "../SharedWaitlist";
 import {type AdminReferral} from "../types";
+import {FreeSlotsCard} from "./FreeSlotsCard";
+import {InactiveClientsCard} from "./InactiveClientsCard";
 
-/** Página do sino do painel: indicações e lista de espera. */
+/** Página do sino do painel: indicações, lista de espera, clientes sem agendar e horários livres. */
 export function AdminNotificationsView({admin}: {admin: AdminPanelModel}) {
     const {
-        adminClientProfiles, adminPushMessage, adminPushState, adminReferrals, adminReferralsError,
-        adminServices, getWaitlistAvailableTimes, inviteWaitlistClient, isLoadingAdminReferrals,
-        isUpdatingAdminPush, toggleAdminPush,
+        adminClientProfiles, adminNow, adminPushMessage, adminPushState, adminReferrals, adminReferralsError,
+        adminServices, clients, getWaitlistAvailableTimes, inviteWaitlistClient, isLoadingAdminReferrals,
+        isUpdatingAdminPush, openNewAppointmentFromAvailableTime, toggleAdminPush,
     } = admin;
 
     const groups = Object.values(adminReferrals.reduce<Record<string, {name: string; items: AdminReferral[]}>>((all, referral) => {
@@ -37,6 +39,14 @@ export function AdminNotificationsView({admin}: {admin: AdminPanelModel}) {
 
             <NotificationCard title="Lista de espera">
                 <SharedWaitlist profiles={adminClientProfiles} services={adminServices} onBook={inviteWaitlistClient} onGetAvailableTimes={getWaitlistAvailableTimes}/>
+            </NotificationCard>
+
+            <NotificationCard title="Clientes sem agendar">
+                <InactiveClientsCard clients={clients} today={adminNow}/>
+            </NotificationCard>
+
+            <NotificationCard title="Horários livres">
+                <FreeSlotsCard onPick={openNewAppointmentFromAvailableTime}/>
             </NotificationCard>
         </section>
     );

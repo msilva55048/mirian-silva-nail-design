@@ -430,12 +430,12 @@ export function useManualBooking(admin: AdminSessionState & AdminAgendaState & M
         );
     }, [manualAvailableTimes, manualTime, adminBlocks, manualDate, manualSelectedService]);
 
-    function openNewAppointmentFromAvailableTime(time: string) {
-        setManualDate(agendaDate);
-        setManualWeekReferenceDate(agendaDate);
+    function openNewAppointmentFromAvailableTime(time: string, date = agendaDate) {
+        setManualDate(date);
+        setManualWeekReferenceDate(date);
         setManualTime(time);
 
-        const selectedDate = new Date(`${agendaDate}T12:00:00`);
+        const selectedDate = new Date(`${date}T12:00:00`);
         setManualCalendarMonth(
             new Date(
                 selectedDate.getFullYear(),
