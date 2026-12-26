@@ -1,5 +1,16 @@
 import {type AdminPanelModel} from "../hooks/useAdminPanel";
 
+const MENU = [
+    {view: "agenda", label: "Agenda", title: "Agendamentos", icon: <><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M8 3v4M16 3v4M3.5 10h17"/></>},
+    {view: "new", label: "Novo", title: "Novo agendamento", icon: <><circle cx="12" cy="12" r="8.5"/><path d="M12 8v8M8 12h8"/></>},
+    {view: "clients", label: "Clientes", title: "Clientes", icon: <><circle cx="12" cy="8" r="3.8"/><path d="M5 20c1-4.5 13-4.5 14 0"/></>},
+    {view: "finance", label: "Financeiro", title: "Financeiro", icon: <><rect x="3.5" y="6" width="17" height="12" rx="3"/><circle cx="12" cy="12" r="2.8"/></>},
+    {view: "schedule", label: "Horários", title: "Configuração de horários", icon: <><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/></>},
+    {view: "blocks", label: "Bloqueios", title: "Bloquear horários", icon: <><circle cx="12" cy="12" r="8.5"/><path d="M6 6l12 12"/></>},
+    {view: "waiting", label: "Espera", title: "Lista de espera", icon: <path d="M7 3h10M7 21h10M8 3c0 6 8 6 8 9s-8 3-8 9M16 3c0 6-8 6-8 9s8 3 8 9"/>},
+    {view: "settings", label: "Serviços", title: "Configuração de serviços", icon: <><path d="M5 7h14M5 17h14"/><circle cx="9" cy="7" r="2.4"/><circle cx="15" cy="17" r="2.4"/></>},
+] as const;
+
 /** Topo e navegação do painel. */
 export function AdminHeader({admin}: {admin: AdminPanelModel}) {
     const {
@@ -12,6 +23,8 @@ export function AdminHeader({admin}: {admin: AdminPanelModel}) {
         <header className="admin-header">
             <div><h1>Painel da Mirian</h1><p>Gerencie os agendamentos recebidos pelo site.</p></div>
             <div className="admin-header__actions">
+                {/* Abre a assistente, que mora fora do painel; o botão flutuante fica escondido aqui. */}
+                <button className="admin-secondary-button" type="button" onClick={() => document.querySelector<HTMLButtonElement>(".mirian-ai-launcher")?.click()}>Mirian IA</button>
                 <div className="admin-push-control">
                     <button
                         ref={adminNotificationsTriggerRef}
@@ -31,14 +44,11 @@ export function AdminHeader({admin}: {admin: AdminPanelModel}) {
         </header>
 
         <nav className="admin-dashboard-cards admin-dashboard-nav" aria-label="Navegação do painel administrativo">
-            <button className={`admin-dashboard-card${adminView === "agenda" ? " is-active" : ""}`} type="button" onClick={() => openAdminDashboardView("agenda")}><span aria-hidden="true">▣</span><strong>Agendamentos</strong></button>
-            <button className={`admin-dashboard-card${adminView === "schedule" ? " is-active" : ""}`} type="button" onClick={() => openAdminDashboardView("schedule")}><span aria-hidden="true">◷</span><strong>Configuração de horários</strong></button>
-            <button className={`admin-dashboard-card${adminView === "new" ? " is-active" : ""}`} type="button" onClick={() => openAdminDashboardView("new")}><span aria-hidden="true">＋</span><strong>Novo agendamento</strong></button>
-            <button className={`admin-dashboard-card${adminView === "blocks" ? " is-active" : ""}`} type="button" onClick={() => openAdminDashboardView("blocks")}><span aria-hidden="true">▧</span><strong>Bloquear horários</strong></button>
-            <button className={`admin-dashboard-card${adminView === "clients" ? " is-active" : ""}`} type="button" onClick={() => openAdminDashboardView("clients")}><span aria-hidden="true">♙</span><strong>Clientes</strong></button>
-            <button className={`admin-dashboard-card${adminView === "finance" ? " is-active" : ""}`} type="button" onClick={() => openAdminDashboardView("finance")}><span aria-hidden="true">R$</span><strong>Financeiro</strong></button>
-            <button className={`admin-dashboard-card${adminView === "waiting" ? " is-active" : ""}`} type="button" onClick={() => openAdminDashboardView("waiting")}><span aria-hidden="true">≋</span><strong>Lista de espera</strong></button>
-            <button className={`admin-dashboard-card${adminView === "settings" ? " is-active" : ""}`} type="button" onClick={() => openAdminDashboardView("settings")}><span aria-hidden="true">⚙</span><strong>Configuração de serviços</strong></button>
+            {MENU.map(({view, label, title, icon}) => (
+                <button key={view} className={`admin-dashboard-card${adminView === view ? " is-active" : ""}`} type="button" aria-label={title} onClick={() => openAdminDashboardView(view)}>
+                    <svg viewBox="0 0 24 24" aria-hidden="true">{icon}</svg><strong>{label}</strong>
+                </button>
+            ))}
         </nav>
         </section>
     );

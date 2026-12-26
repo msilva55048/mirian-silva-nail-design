@@ -50,13 +50,10 @@ export function useAdminNavigation(admin: AdminSessionState & AdminAgendaState &
             setManualSuccess("");
         }
 
+        // O menu mora no card do topo: ao trocar de tela, o painel volta para o começo.
         window.setTimeout(() => {
-            document
-                .getElementById("admin-active-content")
-                ?.scrollIntoView({
-                    behavior: "smooth",
-                    block: "start",
-                });
+            document.querySelector(".admin-page")?.scrollTo({top: 0, behavior: "smooth"});
+            window.scrollTo({top: 0, behavior: "smooth"});
         }, 40);
     }
 

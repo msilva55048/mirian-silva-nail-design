@@ -1,0 +1,314 @@
+/* Painel da Mirian (12/2026): tom rosé, menu no card do topo e datas em formato de unha.
+   Tudo parte de .admin-panel, então a tela de entrada não muda. */
+@font-face {
+  font-family: "Marcellus";
+  font-display: swap;
+  src: url("../../assets/fonts/marcellus-latin-400-normal.woff2") format("woff2");
+}
+
+body:has(.admin-panel) .mirian-ai-launcher {
+  display: none !important;
+}
+
+/* Card do topo: título, botões e os oito menus, rolando com a página. */
+#root .admin-page .admin-panel .admin-dashboard-shell {
+  padding: 10px 14px !important;
+  min-height: 0 !important;
+  border-radius: 20px !important;
+  background: rgba(255, 255, 255, .72) !important;
+}
+
+#root .admin-page .admin-panel .admin-header {
+  align-items: center !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+}
+
+#root .admin-page .admin-panel .admin-header p {
+  display: none !important;
+}
+
+#root .admin-page .admin-panel .admin-header h1 {
+  margin: 0 !important;
+  font-size: 19px !important;
+  white-space: nowrap;
+}
+
+#root .admin-page .admin-panel .admin-header__actions {
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  gap: 7px !important;
+}
+
+#root .admin-page .admin-panel .admin-header__actions button {
+  height: 40px !important;
+  min-height: 40px !important;
+  padding: 0 14px !important;
+  border: 1px solid #e6c3cc !important;
+  border-radius: 999px !important;
+  background: #f4dde2 !important;
+  box-shadow: none !important;
+  color: #47262f !important;
+  font-weight: 700 !important;
+  white-space: nowrap;
+}
+
+#root#root .admin-page .admin-panel nav.admin-dashboard-nav {
+  display: grid !important;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  grid-auto-rows: 58px !important;
+  gap: 4px !important;
+  width: 100% !important;
+  margin: 10px 0 0 !important;
+  padding: 8px 0 0 !important;
+  border-top: 1px solid #eccfd6 !important;
+}
+
+#root#root .admin-page .admin-panel nav.admin-dashboard-nav button {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 3px !important;
+  grid-column: auto !important;
+  width: auto !important;
+  min-width: 0 !important;
+  height: auto !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 16px !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: #7d6167 !important;
+}
+
+#root#root .admin-page .admin-panel nav.admin-dashboard-nav button.is-active {
+  background: #dfa9b7 !important;
+  color: #47262f !important;
+}
+
+#root#root .admin-page .admin-panel nav.admin-dashboard-nav button svg {
+  width: 23px;
+  height: 23px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+#root#root .admin-page .admin-panel nav.admin-dashboard-nav button strong {
+  color: inherit !important;
+  font: 600 12px/1 system-ui, Arial, sans-serif !important;
+}
+
+@media (max-width: 360px) {
+  #root .admin-page .admin-panel .admin-header h1 {
+    font-size: 15px !important;
+  }
+
+  #root .admin-page .admin-panel .admin-header__actions {
+    gap: 4px !important;
+  }
+
+  #root .admin-page .admin-panel .admin-header__actions button {
+    min-width: 0 !important;
+    padding: 0 8px !important;
+  }
+}
+
+/* Botões principais no rosé. */
+#root#root .admin-page .admin-panel :is(
+  .admin-block-new-action button,
+  .admin-manual-week-picker__month button,
+  .admin-manual-week-picker__navs button,
+  .admin-personal-block-actions button:not(.is-secondary),
+  .admin-schedule-entry-actions button:not(.admin-schedule-entry-actions__secondary),
+  .admin-schedule-overview-card__top button,
+  .admin-service-page-heading button,
+  .admin-clients__new-button,
+  button.admin-manual-week-day.is-selected,
+  .admin-service-entry__save,
+  .admin-waiting-list__add-button,
+  .client-notification-push-toggle:not(.is-active),
+  .admin-primary-button
+):not(:disabled) {
+  border-color: #d596a7 !important;
+  background: #dfa9b7 !important;
+  color: #47262f !important;
+}
+
+/* Agenda: horários livres logo abaixo do calendário, "Hoje" dentro dele. */
+#root .admin-page .admin-panel .admin-top-agenda {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 10px;
+}
+
+#root .admin-page .admin-panel .admin-top-agenda > .admin-top-agenda__header:not(.admin-available-times-panel) {
+  order: 1;
+}
+
+#root .admin-page .admin-panel .admin-top-agenda > .admin-available-times-panel {
+  order: 2;
+}
+
+#root .admin-page .admin-panel .admin-top-agenda > .admin-agenda-day-list {
+  display: flex !important;
+  flex-direction: column;
+  order: 3;
+  gap: 10px;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+#root .admin-page .admin-panel .admin-top-agenda > .admin-pending-messages-link {
+  order: 4;
+}
+
+#root .admin-page .admin-panel .admin-section-date-controls--agenda {
+  position: relative !important;
+  display: block !important;
+  width: 100% !important;
+}
+
+#root .admin-page .admin-panel .admin-section-date-controls--agenda > button {
+  position: absolute !important;
+  top: 12px !important;
+  right: 14px !important;
+  z-index: 1;
+  width: auto !important;
+  height: 34px !important;
+  min-height: 34px !important;
+  margin: 0 !important;
+  padding: 0 16px !important;
+}
+
+/* Cartões de atendimento com o horário dentro da unha. */
+#root .admin-page .admin-panel .admin-agenda-client-row {
+  padding: 14px !important;
+  border: 1px solid #eccfd6 !important;
+  border-left: 6px solid #dfa9b7 !important;
+  border-radius: 18px !important;
+  background: rgba(255, 255, 255, .72) !important;
+}
+
+#root .admin-page .admin-panel .admin-agenda-client-row time {
+  display: flex !important;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 80px;
+  border-radius: 50% 50% 34% 34% / 40% 40% 16% 16%;
+  background: linear-gradient(105deg, #ecc8d1 0 18%, #f8e4e9 24%, #ecc8d1 34%);
+  box-shadow: 0 0 0 1px #d9bd85;
+  color: #47262f !important;
+  font-size: 15px !important;
+  font-weight: 800 !important;
+}
+
+#root .admin-page .admin-panel .admin-agenda-client-row__identity strong {
+  font-size: 17px !important;
+}
+
+#root .admin-page .admin-panel .admin-agenda-client-row__quick-actions button {
+  min-height: 42px !important;
+  padding: 0 18px !important;
+  border-radius: 999px !important;
+}
+
+#root .admin-page .admin-panel :is(h1, h2, h3, h4, .admin-agenda-client-row__identity strong) {
+  font-family: "Marcellus", Georgia, serif !important;
+  font-weight: 400 !important;
+}
+
+#root .admin-page .admin-panel :is(.admin-manual-month-calendar__grid button.is-selected, button.admin-manual-week-day.is-selected) {
+  border-radius: 50% 50% 34% 34% / 40% 40% 16% 16% !important;
+  box-shadow: 0 0 0 1px #d9bd85 !important;
+}
+
+#root .admin-page .admin-panel .admin-manual-month-calendar__grid button.is-selected:not(.admin-agenda-calendar-day) {
+  background: #dfa9b7 !important;
+  color: #47262f !important;
+}
+
+#root .admin-page .admin-panel .admin-clients__eyebrow {
+  display: none !important;
+}
+
+#root .admin-page .admin-panel .admin-clients__table-head span {
+  text-transform: none !important;
+  letter-spacing: 0 !important;
+}
+
+/* Uma transparência só, a mesma da área da cliente. Primeiro as "molduras", que não somam branco. */
+#root#root#root .admin-page .admin-panel :is(
+  .admin-content-section:not(.admin-notifications-page),
+  .admin-block-manager,
+  .admin-agenda-day-list
+) {
+  border-color: transparent !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+/* Os cartões. */
+#root#root#root .admin-page .admin-panel :is(
+  .admin-dashboard-shell,
+  .admin-month-calendar--same-size,
+  .admin-available-times-panel,
+  .admin-agenda-client-row,
+  .admin-block-card,
+  .admin-agenda-day-list > .admin-empty,
+  .admin-block-calendar-card,
+  .admin-block-day-list,
+  .admin-personal-block-page,
+  .admin-new-appointment,
+  .admin-clients__list-panel,
+  .admin-client-card__history,
+  .admin-finance-services-card,
+  .admin-message-center,
+  .admin-notifications-page,
+  .admin-schedule-overview-card,
+  .admin-schedule-entry-card,
+  .admin-service-list-section,
+  .admin-service-entry,
+  .admin-waiting-list__form-card,
+  .admin-waiting-list__requests
+) {
+  background: rgba(255, 255, 255, .72) !important;
+}
+
+/* Blocos dentro de um cartão não somam outra camada branca. */
+#root#root#root .admin-page .admin-panel :is(
+  .admin-client-card,
+  .admin-client-card--collapsible,
+  .admin-manual-booking__section,
+  .admin-service-card,
+  .admin-message-item,
+  .notification-card,
+  .client-notification-push-control,
+  .admin-block-calendar-card .admin-manual-month-calendar,
+  .admin-new-appointment .admin-manual-month-calendar,
+  .admin-personal-block-page .admin-manual-month-calendar
+) {
+  background: transparent !important;
+}
+
+#root .admin-page .admin-panel .admin-header__actions .admin-push-button {
+  min-width: 40px !important;
+}
+
+#root#root#root .admin-page .admin-panel :is(
+  .admin-new-appointment .admin-waiting-list__form-card,
+  .admin-new-appointment .admin-waiting-list__requests,
+  .admin-schedule-entry-card .admin-manual-month-calendar.admin-month-calendar--same-size
+) {
+  background: transparent !important;
+}
