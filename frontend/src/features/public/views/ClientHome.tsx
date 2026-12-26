@@ -25,9 +25,7 @@ export function ClientHome({site}: {site: PublicSiteModel}) {
                     </div>
                     <strong>{formatClientUpcomingDate(nextClientAppointment.appointment_date, nextClientAppointment.start_time)}</strong>
                     <b>{nextClientAppointment.service_name}</b>
-                    <span className="client-next-appointment__details">
-                        {String(nextClientAppointment.start_time).slice(0, 5)} · {nextClientAppointment.confirmation_sent_at ? "Confirmado" : "Agendado"}
-                    </span>
+                    {nextClientAppointment.confirmation_sent_at && <span className="client-next-appointment__details">Confirmado</span>}
                     <button type="button" onClick={openClientAppointments}>Ver meus horários</button>
                 </>
             ) : null}
@@ -35,9 +33,8 @@ export function ClientHome({site}: {site: PublicSiteModel}) {
 
         <section className="services" id="servicos">
             <div className="services__grid">
-                {services.map((service, index) => (
+                {services.map((service) => (
                     <article className="service-card" key={service.name}>
-                        <span className="service-card__number">{String(index + 1).padStart(2, "0")}</span>
                         <div className="service-card__content"><h3>{service.name}</h3>
                         </div>
                         <div className="service-card__footer">
@@ -51,7 +48,7 @@ export function ClientHome({site}: {site: PublicSiteModel}) {
                                 startNewClientBooking(service.name);
                             }}
                         >
-                            Escolher este serviço
+                            Agendar
                         </button>
                     </article>
                 ))}

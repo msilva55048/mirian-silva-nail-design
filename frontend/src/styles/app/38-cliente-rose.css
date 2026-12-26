@@ -1,0 +1,226 @@
+/* Área da cliente (12/2026): tom rosé suave, menu fixo embaixo e cartões de serviço grandes.
+   Três #root para valer sobre os temas anteriores. */
+#root#root#root .home.home--client-panel {
+  --rose: #dfa9b7;
+  --rose-soft: #ecc8d1;
+  --rose-ink: #47262f;
+  --menu-height: calc(70px + env(safe-area-inset-bottom));
+  /* O menu fica fora da área que rola: nada passa por trás dele. */
+  height: calc(100dvh - var(--menu-height));
+}
+
+/* Menu de baixo */
+#root#root#root .home--client-panel .client-account-nav {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 40;
+  display: grid !important;
+  grid-template-columns: repeat(5, minmax(0, 110px)) !important;
+  justify-content: center;
+  gap: 0 !important;
+  height: var(--menu-height) !important;
+  margin: 0 !important;
+  padding: 0 0 env(safe-area-inset-bottom) !important;
+  border-top: 1px solid #eeded9;
+  background: #fff;
+}
+
+#root#root#root .home--client-panel .client-account-nav button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  grid-column: auto !important;
+  width: auto !important;
+  min-width: 0;
+  min-height: 0 !important;
+  margin: 6px 5px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 18px;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: #8a6f76 !important;
+  font-size: 12px !important;
+  font-weight: 400;
+}
+
+#root#root#root .home--client-panel .client-account-nav button.is-active {
+  background: var(--rose) !important;
+  color: var(--rose-ink) !important;
+  font-weight: 700;
+}
+
+/* Botões principais, dia, horário e setas no mesmo rosé */
+#root#root#root .home--client-panel :is(
+  .service-card__button,
+  .booking-modal__button.primary-action,
+  .client-account__referral-button,
+  .client-profile-dashboard__edit,
+  .client-profile-editor__save,
+  .client-week-picker__nav
+):not(:disabled),
+#root#root#root .home--client-panel :is(
+  .booking-time--selected,
+  .client-month-calendar__day.is-selected,
+  .client-week-day.is-selected,
+  .waitlist-times button.is-selected,
+  .service-picker__menu button.is-selected,
+  .client-account__status.status-pending
+) {
+  border-color: var(--rose) !important;
+  background: var(--rose) !important;
+  background-image: none !important;
+  color: var(--rose-ink) !important;
+  font-weight: 700;
+}
+
+#root#root#root .home--client-panel :is(.service-card__button, .booking-modal__button, .client-account__referral-button, .client-profile-dashboard__edit) * {
+  color: inherit !important;
+}
+
+#root#root#root .home--client-panel .client-profile-dashboard__logout {
+  border-color: var(--rose-soft) !important;
+  background: var(--rose-soft) !important;
+  color: var(--rose-ink) !important;
+}
+
+#root#root#root .home--client-panel :is(.notification-card, .client-notification-push-control, .client-password-toggle) {
+  border-color: var(--rose) !important;
+}
+
+#root#root#root .home--client-panel .client-password-toggle {
+  color: #8a5262 !important;
+}
+
+#root#root#root .home--client-panel .client-notification-push-toggle:not(.is-active) {
+  background: var(--rose) !important;
+}
+
+/* Próximo horário */
+#root#root#root .home--client-panel .client-next-appointment {
+  border-color: var(--rose) !important;
+  background: var(--rose) !important;
+  color: var(--rose-ink);
+  text-align: left;
+}
+
+#root#root#root .home--client-panel .client-next-appointment :is(p, strong, b, span) {
+  display: block;
+  color: var(--rose-ink) !important;
+}
+
+#root#root#root .home--client-panel .client-next-appointment__heading {
+  display: flex;
+  justify-content: space-between;
+}
+
+#root#root#root .home--client-panel .client-next-appointment > strong {
+  margin: 4px 0 6px;
+  font-family: Georgia, serif;
+  font-size: 1.45rem;
+}
+
+#root#root#root .home--client-panel .client-next-appointment button {
+  margin-top: 10px;
+  padding: 9px 18px;
+  border: 0 !important;
+  border-radius: 999px;
+  background: #fff !important;
+  color: var(--rose-ink) !important;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+/* Cartões deixam a foto do fundo aparecer */
+#root#root#root .home.home--client-panel :is(.client-logged-header, .client-logged-page .service-card) {
+  background: rgba(255, 255, 255, .56) !important;
+}
+
+/* No celular os cartões de serviço ocupam a largura e a altura da tela */
+#root#root#root .home--client-panel .profile-photo > span {
+  border-color: var(--rose) !important;
+  background: var(--rose) !important;
+}
+
+@media (max-width: 700px) {
+  #root#root#root .home--client-panel .client-logged-page:has(> .services) {
+    display: flex !important;
+    flex-direction: column !important;
+    height: 100% !important;
+    min-height: 0 !important;
+    padding-top: 10px;
+  }
+
+  #root#root#root .home--client-panel .client-logged-page > :is(.client-logged-header, .client-next-appointment) {
+    flex: 0 0 auto !important;
+    width: calc(100% - 20px) !important;
+    margin: 0 auto 10px !important;
+  }
+
+  #root#root#root .home--client-panel .client-logged-page > .services {
+    display: flex !important;
+    flex: 1 0 auto !important;
+    flex-direction: column !important;
+    width: 100% !important;
+    padding: 0 10px 10px !important;
+  }
+
+  #root#root#root .home--client-panel .client-logged-page > .services > .services__grid {
+    display: flex !important;
+    flex: 1 0 auto !important;
+    flex-direction: column !important;
+    gap: 10px !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  #root#root#root .home--client-panel .client-logged-page > .services .service-card {
+    display: flex !important;
+    flex: 1 0 auto !important;
+    flex-direction: column !important;
+    justify-content: space-between;
+    gap: 6px !important;
+    max-height: 240px !important;
+    min-height: 0 !important;
+    padding: 14px 18px !important;
+  }
+
+  #root#root#root .home--client-panel .client-logged-page > .services .service-card__content {
+    min-height: 0 !important;
+    margin: 0 !important;
+  }
+
+  #root#root#root .home--client-panel .client-logged-page > .services .service-card__content h3 {
+    margin: 0 !important;
+    font-size: 1.3rem;
+  }
+
+  #root#root#root .home--client-panel .client-logged-page > .services .service-card__footer {
+    display: flex !important;
+    justify-content: flex-start;
+    gap: 14px !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0;
+  }
+
+  #root#root#root .home--client-panel .client-logged-page > .services .service-card__footer div > span {
+    position: absolute;
+    width: 1px !important;
+    height: 1px !important;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  #root#root#root .home--client-panel .client-logged-page > .services .service-card__button {
+    min-height: 46px !important;
+    margin: 0 !important;
+    border-radius: 999px;
+    font-size: 1.05rem;
+  }
+}

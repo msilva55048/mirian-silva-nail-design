@@ -1,4 +1,12 @@
 import {type PublicSiteModel} from "../hooks/usePublicSite";
+import {MenuIcon} from "./MenuIcon";
+
+const MENU = [
+    {section: "appointments", label: "Agenda", fullName: "Meus agendamentos"},
+    {section: "profile", label: "Perfil", fullName: "Meu perfil"},
+    {section: "waitlist", label: "Espera", fullName: "Lista de espera"},
+    {section: "referral", label: "Indicar", fullName: "Indicar"},
+] as const;
 
 /** Topo e navegação da área da cliente. */
 export function ClientHeader({site}: {site: PublicSiteModel}) {
@@ -45,17 +53,21 @@ export function ClientHeader({site}: {site: PublicSiteModel}) {
             <nav className="client-account-nav" aria-label="Área da cliente" onClickCapture={leaveOpenScreen}>
                 <button
                     className={isClientHomeVisible ? "is-active" : ""}
+                    aria-current={isClientHomeVisible ? "page" : undefined}
                     type="button"
                     onClick={() => {
                         closeClientAccountModal();
                     }}
                 >
-                    <span aria-hidden="true">⌂</span>Início
+                    <MenuIcon name="home"/>Início
                 </button>
-                {(["appointments", "profile", "waitlist", "referral"] as const).map((section) => (
-                    <button
+                {MENU.map(({section, label, fullName}) => {
+                    const isCurrent = !isClientHomeVisible && clientAccountSection === section;
+                    return <button
                         key={section}
-                        className={!isClientHomeVisible && clientAccountSection === section ? "is-active" : ""}
+                        className={isCurrent ? "is-active" : ""}
+                        aria-current={isCurrent ? "page" : undefined}
+                        aria-label={fullName}
                         type="button"
                         onClick={() => {
                             setClientHomeActive(false);
@@ -72,10 +84,9 @@ export function ClientHeader({site}: {site: PublicSiteModel}) {
                             if (section === "referral") void loadReferralSummary();
                         }}
                     >
-                        <span aria-hidden="true">{section === "appointments" ? "▣" : section === "referral" ? "♡" : "●"}</span>
-                        {section === "profile" ? "Meu perfil" : section === "appointments" ? "Meus agendamentos" : section === "waitlist" ? "Lista de espera" : "Indicar"}
-                    </button>
-                ))}
+                        <MenuIcon name={section}/>{label}
+                    </button>;
+                })}
             </nav>
             {clientPushError && <p className="client-push-hint">{clientPushError}</p>}
             {showIosPushGuide && <div className="client-modal-backdrop"><section className="client-modal" role="dialog" aria-modal="true"><button className="client-modal__close" type="button" onClick={() => setShowIosPushGuide(false)}>×</button><span className="client-modal__eyebrow">Ative as notificações no iPhone</span><h2>Adicione este site à Tela de Início</h2><p>Toque em Compartilhar → Adicionar à Tela de Início. Depois abra pelo novo ícone e toque novamente no sino.</p><button type="button" className="booking-modal__button primary-action" onClick={() => setShowIosPushGuide(false)}>Entendi</button></section></div>}
