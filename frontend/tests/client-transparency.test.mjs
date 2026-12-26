@@ -9,7 +9,7 @@ test('cartões da cliente usam a mesma transparência do próximo horário', () 
   for (const card of ['client-logged-header', 'service-card', 'client-account-nav', 'client-account-page-card', 'client-profile-dashboard__summary']) {
     assert.ok(block.includes(card), card);
   }
-  assert.match(block, /rgba\(255, 255, 255, \.72\) !important/);
+  assert.match(block, /rgba\(249, 236, 238, \.92\) !important/);
 });
 
 test('sino tem o mesmo rosa da data na unha', () => {

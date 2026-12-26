@@ -106,7 +106,7 @@
   column-gap: 16px;
   align-content: start;
   border: 1px solid #d9bd85 !important;
-  background: rgba(255, 255, 255, .72) !important;
+  background: rgba(249, 236, 238, .92) !important;
   color: var(--rose-ink);
   text-align: left;
 }
@@ -451,7 +451,7 @@
   .booking-modal__content,
   .client-modal:not(.client-account-page-card)
 ) {
-  background: rgba(255, 255, 255, .72) !important;
+  background: rgba(249, 236, 238, .92) !important;
 }
 
 /* Blocos dentro de um cartão não somam outra camada branca. */

@@ -15,7 +15,7 @@ body:has(.admin-panel) .mirian-ai-launcher {
   padding: 10px 14px !important;
   min-height: 0 !important;
   border-radius: 20px !important;
-  background: rgba(255, 255, 255, .72) !important;
+  background: rgba(249, 236, 238, .92) !important;
 }
 
 #root .admin-page .admin-panel .admin-header {
@@ -195,7 +195,7 @@ body:has(.admin-panel) .mirian-ai-launcher {
   border: 1px solid #eccfd6 !important;
   border-left: 6px solid #dfa9b7 !important;
   border-radius: 18px !important;
-  background: rgba(255, 255, 255, .72) !important;
+  background: rgba(249, 236, 238, .92) !important;
 }
 
 #root .admin-page .admin-panel .admin-agenda-client-row time {
@@ -282,7 +282,7 @@ body:has(.admin-panel) .mirian-ai-launcher {
   .admin-waiting-list__form-card,
   .admin-waiting-list__requests
 ) {
-  background: rgba(255, 255, 255, .72) !important;
+  background: rgba(249, 236, 238, .92) !important;
 }
 
 /* Blocos dentro de um cartão não somam outra camada branca. */
