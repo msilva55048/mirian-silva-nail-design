@@ -1,9 +1,15 @@
-import {formatClientUpcomingDate} from "../../../shared/clientNextAppointment";
 import {formatBrazilianPhone} from "../../../shared/domain";
 import ProfilePhoto from "../../shared/ProfilePhoto";
 import {type PublicSiteModel} from "../hooks/usePublicSite";
 
 /** Início e perfil da cliente. */
+const weekdayAndTime = (date: string, time: string) => {
+    const weekday = new Date(`${date}T12:00:00`).toLocaleDateString("pt-BR", {weekday: "long"});
+    return `${weekday[0].toUpperCase()}${weekday.slice(1)} às ${time.slice(0, 5)}`;
+};
+
+const monthName = (date: string) => new Date(`${date}T12:00:00`).toLocaleDateString("pt-BR", {month: "long"});
+
 export function ClientHome({site}: {site: PublicSiteModel}) {
     const {
         clientAccountSection, clientProfile, clientUserEmail, isClientHomeVisible, logoutClient,
@@ -19,11 +25,12 @@ export function ClientHome({site}: {site: PublicSiteModel}) {
         {nextClientAppointment && <section className="client-next-appointment" aria-live="polite">
             {nextClientAppointment ? (
                 <>
-                    <div className="client-next-appointment__heading">
-                        <p>Seu próximo horário</p>
-                        <span aria-hidden="true">◷</span>
-                    </div>
-                    <strong>{formatClientUpcomingDate(nextClientAppointment.appointment_date, nextClientAppointment.start_time)}</strong>
+                    <span className="client-next-appointment__nail" aria-hidden="true">
+                        <b>{nextClientAppointment.appointment_date.slice(8, 10)}</b>
+                        <span>{monthName(nextClientAppointment.appointment_date)}</span>
+                    </span>
+                    <p>Seu próximo horário</p>
+                    <strong>{weekdayAndTime(nextClientAppointment.appointment_date, nextClientAppointment.start_time)}</strong>
                     <b>{nextClientAppointment.service_name}</b>
                     {nextClientAppointment.confirmation_sent_at && <span className="client-next-appointment__details">Confirmado</span>}
                     <button type="button" onClick={openClientAppointments}>Ver meus horários</button>

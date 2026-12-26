@@ -100,36 +100,74 @@
   background: var(--rose) !important;
 }
 
-/* Próximo horário */
+/* Próximo horário: a data dentro de uma unha amendoada, o resto em cartão claro. */
 #root#root#root .home--client-panel .client-next-appointment {
-  border-color: var(--rose) !important;
-  background: var(--rose) !important;
+  display: grid;
+  grid-template-columns: 74px minmax(0, 1fr);
+  column-gap: 16px;
+  align-content: start;
+  border: 1px solid #d9bd85 !important;
+  background: rgba(255, 255, 255, .72) !important;
   color: var(--rose-ink);
   text-align: left;
 }
 
+#root#root#root .home--client-panel .client-next-appointment > :not(.client-next-appointment__nail) {
+  grid-column: 2;
+}
+
 #root#root#root .home--client-panel .client-next-appointment :is(p, strong, b, span) {
   display: block;
+  margin: 0;
   color: var(--rose-ink) !important;
 }
 
-#root#root#root .home--client-panel .client-next-appointment__heading {
+#root#root#root .home--client-panel .client-next-appointment > .client-next-appointment__nail {
+  grid-column: 1;
+  grid-row: 1 / span 5;
+  align-self: center;
   display: flex;
-  justify-content: space-between;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 112px;
+  border-radius: 50% 50% 34% 34% / 44% 44% 18% 18%;
+  background: linear-gradient(105deg, var(--rose-soft) 0 18%, #f8e4e9 24%, var(--rose-soft) 34%);
+  box-shadow: 0 0 0 1px #d9bd85, 0 6px 14px rgba(71, 38, 47, .14);
+  font-family: Georgia, "Times New Roman", serif;
+}
+
+#root#root#root .home--client-panel .client-next-appointment__nail > b {
+  font-size: 2rem;
+  line-height: 1;
+}
+
+#root#root#root .home--client-panel .client-next-appointment__nail > span {
+  font-size: .78rem;
+}
+
+#root#root#root .home--client-panel .client-next-appointment > p {
+  font-size: .86rem;
 }
 
 #root#root#root .home--client-panel .client-next-appointment > strong {
-  margin: 4px 0 6px;
+  margin: 3px 0 4px;
   font-family: Georgia, serif;
-  font-size: 1.45rem;
+  font-size: 1.2rem;
+  line-height: 1.25;
+}
+
+#root#root#root .home--client-panel .client-next-appointment > b {
+  font-weight: 400;
 }
 
 #root#root#root .home--client-panel .client-next-appointment button {
-  margin-top: 10px;
-  padding: 9px 18px;
+  justify-self: start;
+  margin-top: 9px;
+  padding: 8px 16px;
   border: 0 !important;
   border-radius: 999px;
-  background: #fff !important;
+  background: var(--rose-soft) !important;
   color: var(--rose-ink) !important;
   font-weight: 700;
   text-decoration: none;

@@ -16,8 +16,3 @@ export function getNextClientAppointment<T extends ClientAppointmentLike>(appoin
         })
         .sort((first, second) => `${first.appointment_date}${first.start_time}`.localeCompare(`${second.appointment_date}${second.start_time}`))[0] ?? null;
 }
-
-export function formatClientUpcomingDate(date: string, time: string): string {
-    const localDate = new Date(`${date}T12:00:00`);
-    return `${WEEKDAYS[localDate.getDay()]}, ${String(localDate.getDate()).padStart(2, "0")}/${String(localDate.getMonth() + 1).padStart(2, "0")} às ${String(time).slice(0, 5)}`;
-}
