@@ -438,3 +438,39 @@
 #root#root#root .home--client-panel .client-logged-header__actions button {
   color: var(--rose-ink) !important;
 }
+
+/* Uma transparência só na área da cliente: a do cartão do próximo horário. */
+#root#root#root .home.home--client-panel :is(
+  .client-logged-header,
+  .client-logged-page .service-card,
+  .client-next-appointment,
+  .client-account-nav,
+  .client-account-page-card.client-account-page-card,
+  .client-profile-dashboard__summary,
+  .client-profile-dashboard__details,
+  .booking-modal__content,
+  .client-modal:not(.client-account-page-card)
+) {
+  background: rgba(255, 255, 255, .72) !important;
+}
+
+/* Blocos dentro de um cartão não somam outra camada branca. */
+#root#root#root .home--client-panel :is(
+  .notification-card,
+  .client-notification-push-control,
+  .client-account__appointment,
+  .client-waitlist-request,
+  .client-account__empty,
+  .client-account__referral-summary,
+  .client-month-calendar,
+  .client-account__profile > div,
+  .client-profile-dashboard__details div
+) {
+  background: transparent !important;
+}
+
+/* O sino no mesmo rosa da data dentro da unha. */
+#root#root#root .home--client-panel .client-logged-header__actions button.client-push-bell {
+  border-color: #d9bd85 !important;
+  background: linear-gradient(105deg, var(--rose-soft) 0 18%, #f8e4e9 24%, var(--rose-soft) 34%) !important;
+}
