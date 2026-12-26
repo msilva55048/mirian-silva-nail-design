@@ -46,7 +46,7 @@ export function ClientHeader({site}: {site: PublicSiteModel}) {
                     aria-label="Notificações"
                     title="Notificações"
                 >
-                    🔔{unreadClientNotificationCount > 0 && <span className="client-notification-badge">{unreadClientNotificationCount > 9 ? "9+" : unreadClientNotificationCount}</span>}
+                    <MenuIcon name="bell" />{unreadClientNotificationCount > 0 && <span className="client-notification-badge">{unreadClientNotificationCount > 9 ? "9+" : unreadClientNotificationCount}</span>}
                 </button>
               </div>
             </div>

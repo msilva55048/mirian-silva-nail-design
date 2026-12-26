@@ -1,3 +1,4 @@
+import {NailDate} from "./NailDate";
 import {formatClientAppointmentDate} from "../../../shared/clientDate";
 import {formatBrazilianPhone, formatDateForInput} from "../../../shared/domain";
 import ProfilePhoto from "../../shared/ProfilePhoto";
@@ -119,6 +120,7 @@ export function ClientAccountPage({site}: {site: PublicSiteModel}) {
                                                 disabled={!isClientAppointmentEditable(appointment)}
                                                 onClick={() => openEditClientAppointment(appointment)}
                                             >
+                                                <NailDate date={appointment.appointment_date} />
                                                 <div>
                                                     <strong>{appointment.service_name}</strong>
                                                     <span>

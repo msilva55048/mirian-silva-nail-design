@@ -1,3 +1,4 @@
+import {NailDate} from "./NailDate";
 import {formatBrazilianPhone} from "../../../shared/domain";
 import ProfilePhoto from "../../shared/ProfilePhoto";
 import {type PublicSiteModel} from "../hooks/usePublicSite";
@@ -7,8 +8,6 @@ const weekdayAndTime = (date: string, time: string) => {
     const weekday = new Date(`${date}T12:00:00`).toLocaleDateString("pt-BR", {weekday: "long"});
     return `${weekday[0].toUpperCase()}${weekday.slice(1)} às ${time.slice(0, 5)}`;
 };
-
-const monthName = (date: string) => new Date(`${date}T12:00:00`).toLocaleDateString("pt-BR", {month: "long"});
 
 export function ClientHome({site}: {site: PublicSiteModel}) {
     const {
@@ -25,10 +24,7 @@ export function ClientHome({site}: {site: PublicSiteModel}) {
         {nextClientAppointment && <section className="client-next-appointment" aria-live="polite">
             {nextClientAppointment ? (
                 <>
-                    <span className="client-next-appointment__nail" aria-hidden="true">
-                        <b>{nextClientAppointment.appointment_date.slice(8, 10)}</b>
-                        <span>{monthName(nextClientAppointment.appointment_date)}</span>
-                    </span>
+                    <NailDate date={nextClientAppointment.appointment_date} className="client-next-appointment__nail" />
                     <p>Seu próximo horário</p>
                     <strong>{weekdayAndTime(nextClientAppointment.appointment_date, nextClientAppointment.start_time)}</strong>
                     <b>{nextClientAppointment.service_name}</b>

@@ -126,24 +126,17 @@
   grid-column: 1;
   grid-row: 1 / span 5;
   align-self: center;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
+  width: 74px;
   height: 112px;
-  border-radius: 50% 50% 34% 34% / 44% 44% 18% 18%;
-  background: linear-gradient(105deg, var(--rose-soft) 0 18%, #f8e4e9 24%, var(--rose-soft) 34%);
   box-shadow: 0 0 0 1px #d9bd85, 0 6px 14px rgba(71, 38, 47, .14);
-  font-family: Georgia, "Times New Roman", serif;
 }
 
-#root#root#root .home--client-panel .client-next-appointment__nail > b {
+#root#root#root .home--client-panel .client-next-appointment__nail b {
   font-size: 2rem;
-  line-height: 1;
 }
 
-#root#root#root .home--client-panel .client-next-appointment__nail > span {
-  font-size: .78rem;
+#root#root#root .home--client-panel .client-next-appointment__nail span {
+  font-size: .76rem;
 }
 
 #root#root#root .home--client-panel .client-next-appointment > p {
@@ -171,6 +164,73 @@
   color: var(--rose-ink) !important;
   font-weight: 700;
   text-decoration: none;
+}
+
+/* Identidade: Marcellus nos títulos e a unha amendoada onde há data. */
+@font-face {
+  font-family: "Marcellus";
+  font-display: swap;
+  src: url("../../assets/fonts/marcellus-latin-400-normal.woff2") format("woff2");
+}
+
+#root#root#root .home--client-panel :is(h1, h2, h3, h4, .client-logged-header strong, .client-next-appointment > strong, .client-account__appointment strong, .client-month-calendar__header strong, .nail-date) {
+  font-family: "Marcellus", Georgia, serif !important;
+  font-weight: 400 !important;
+}
+
+#root#root#root .home--client-panel .nail-date {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 62px;
+  height: 92px;
+  border-radius: 50% 50% 34% 34% / 40% 40% 16% 16%;
+  background: linear-gradient(105deg, var(--rose-soft) 0 18%, #f8e4e9 24%, var(--rose-soft) 34%);
+  box-shadow: 0 0 0 1px #d9bd85;
+  color: var(--rose-ink);
+}
+
+#root#root#root .home--client-panel .nail-date b {
+  font-size: 1.6rem;
+  font-weight: 400;
+  line-height: 1;
+}
+
+#root#root#root .home--client-panel .nail-date span {
+  font-size: .66rem;
+}
+
+#root#root#root .home--client-panel .client-account__appointment {
+  display: grid !important;
+  grid-template-columns: 62px minmax(0, 1fr) !important;
+  align-items: center;
+  column-gap: 14px !important;
+  text-align: left;
+}
+
+#root#root#root .home--client-panel .client-account__appointment > .nail-date {
+  grid-row: 1 / span 2;
+}
+
+#root#root#root .home--client-panel .client-account__appointment > .client-account__status {
+  grid-column: 2;
+  justify-self: start;
+}
+
+#root#root#root .home--client-panel .client-account__appointment.is-history > .nail-date {
+  filter: saturate(.25);
+}
+
+/* O dia escolhido no calendário tem o formato de unha */
+#root#root#root .home--client-panel :is(.client-month-calendar__day.is-selected, .client-week-day.is-selected) {
+  border-radius: 50% 50% 34% 34% / 40% 40% 16% 16% !important;
+  box-shadow: 0 0 0 1px #d9bd85 !important;
+}
+
+#root#root#root .home--client-panel .client-notification-button {
+  color: var(--rose-ink);
 }
 
 /* Cartões deixam a foto do fundo aparecer */
@@ -261,4 +321,44 @@
     border-radius: 999px;
     font-size: 1.05rem;
   }
+}
+
+#root#root#root .home--client-panel .service-card__content h3 {
+  font-size: 1.5rem !important;
+}
+
+#root#root#root .home--client-panel .service-card__footer strong {
+  font-weight: 400;
+}
+
+#root#root#root .home--client-panel .service-card__footer div:last-child strong {
+  font-family: "Marcellus", Georgia, serif;
+  font-size: 1.5rem;
+}
+
+/* A data fica centralizada dentro da unha também no card do próximo horário */
+#root#root#root .home--client-panel .client-next-appointment > .nail-date {
+  display: flex;
+}
+
+#root#root#root .home--client-panel .client-next-appointment .nail-date > :is(b, span) {
+  text-align: center;
+}
+
+/* Sem rótulos em maiúsculas sobre os títulos */
+#root#root#root .home--client-panel .client-logged-page .client-modal__eyebrow {
+  display: none;
+}
+
+#root#root#root .home--client-panel .client-logged-page .services .service-card__footer div:last-child strong {
+  font-size: 1.45rem !important;
+  font-variant-numeric: lining-nums;
+}
+
+#root#root#root .home--client-panel .client-modal__eyebrow {
+  display: none !important;
+}
+
+#root#root#root .home--client-panel .client-logged-header button {
+  color: var(--rose-ink) !important;
 }
