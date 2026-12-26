@@ -68,8 +68,7 @@
   .client-month-calendar__day.is-selected,
   .client-week-day.is-selected,
   .waitlist-times button.is-selected,
-  .service-picker__menu button.is-selected,
-  .client-account__status.status-pending
+  .service-picker__menu button.is-selected
 ) {
   border-color: var(--rose) !important;
   background: var(--rose) !important;
@@ -439,6 +438,7 @@
   color: var(--rose-ink) !important;
 }
 
+
 /* Uma transparência só na área da cliente: a do cartão do próximo horário. */
 #root#root#root .home.home--client-panel :is(
   .client-logged-header,
@@ -473,4 +473,47 @@
 #root#root#root .home--client-panel .client-logged-header__actions button.client-push-bell {
   border-color: #d9bd85 !important;
   background: linear-gradient(105deg, var(--rose-soft) 0 18%, #f8e4e9 24%, var(--rose-soft) 34%) !important;
+}
+
+/* O desconto acompanha o status: amarelo enquanto só agendado, verde depois de confirmado. */
+#root#root#root .home--client-panel .client-account__appointment-discount.is-pending {
+  background: #fff5d9;
+  color: #8a6500 !important;
+}
+
+#root#root#root .home--client-panel .client-account__appointment-discount.is-confirmed {
+  background: #e7f7eb;
+  color: #397348 !important;
+}
+
+#root#root#root .home--client-panel .client-account__appointment-discount:is(.is-pending, .is-confirmed, .is-cancelled) {
+  justify-self: start;
+  width: fit-content;
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-weight: 800;
+}
+
+#root#root#root .home--client-panel .client-account__appointment-discount.is-cancelled {
+  background: #fff0f0;
+  color: #a85454 !important;
+}
+
+#root#root#root .home--client-panel .client-account__status.status-pending {
+  border-color: #fff5d9 !important;
+  background: #fff5d9 !important;
+  color: #8a6500 !important;
+}
+
+#root#root#root .home--client-panel .client-account__status.status-confirmed {
+  border-color: #e7f7eb !important;
+  background: #e7f7eb !important;
+  color: #397348 !important;
+}
+
+#root#root#root .home--client-panel .client-account__status.status-cancelled {
+  border-color: #fff0f0 !important;
+  background: #fff0f0 !important;
+  color: #a85454 !important;
+
 }

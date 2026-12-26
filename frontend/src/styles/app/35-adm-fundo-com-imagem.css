@@ -51,3 +51,15 @@ html:has(.admin-dashboard-shell) #root {
   box-sizing: border-box;
   padding: 16px !important;
 }
+
+/* Telefone que abre o WhatsApp da cliente */
+#root .admin-page a.admin-whatsapp-phone {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+#root .admin-page .admin-client-card a[href^="https://wa.me/"] {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

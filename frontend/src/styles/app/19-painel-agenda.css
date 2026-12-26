@@ -509,3 +509,10 @@
 .admin-page .admin-agenda-day-list .admin-agenda-block-row .admin-block-card__reason {
   font-size: .88rem !important;
 }
+
+/* Etiqueta de horário bloqueado e de compromisso pessoal em vermelho. */
+#root .admin-page .admin-block-card .admin-block-card__badge {
+  background: #f8e7ea !important;
+  border-color: #e9b9c2 !important;
+  color: #9b3646 !important;
+}

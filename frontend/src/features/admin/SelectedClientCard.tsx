@@ -1,3 +1,4 @@
+import {WhatsAppPhone} from "./WhatsAppPhone";
 type Props = {
     name: string;
     phone: string;
@@ -12,7 +13,7 @@ export function SelectedClientCard({name, phone, email, onChange, hideChange = f
         <div>
             <span>Cliente selecionada</span>
             <strong>{name}</strong>
-            <small>{phone}{email ? ` • ${email}` : ""}</small>
+            <small><WhatsAppPhone phone={phone} />{email ? ` • ${email}` : ""}</small>
         </div>
         <button type="button" hidden={hideChange} disabled={disabled} onClick={onChange}>Trocar</button>
     </div>;

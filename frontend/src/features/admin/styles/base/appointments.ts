@@ -79,6 +79,22 @@ export const adminAppointmentsStyles = `
     color: #7445a2;
 }
 
+/* Indicação e -30% acompanham o status do agendamento. */
+.admin-status-group:has(.admin-status--scheduled, .admin-status--pending) .admin-referral-discount {
+    background: #fff4d9;
+    color: #8a6100;
+}
+
+.admin-status-group:has(.admin-status--confirmed) .admin-referral-discount {
+    background: #e7f7ed;
+    color: #1d7540;
+}
+
+.admin-status-group:has(.admin-status--cancelled) .admin-referral-discount {
+    background: #f8e7ea;
+    color: #9b3646;
+}
+
 @media (max-width: 480px) {
     .admin-status-group:has(.admin-referral-discount--referred) .admin-status {
         min-width: 0;

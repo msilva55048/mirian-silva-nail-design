@@ -128,7 +128,7 @@ export function ClientAccountPage({site}: {site: PublicSiteModel}) {
                                                         {!appointment.completion_recorded_without_time && <> às {String(appointment.start_time).slice(0, 5)}</>}
                                                     </span>
                                                     {referralSummary?.discounted_appointment_id === appointment.id && (
-                                                        <span className="client-account__appointment-discount">
+                                                        <span className={`client-account__appointment-discount is-${getClientAppointmentDisplayStatus(appointment).className}`}>
                                                             30% de desconto de indicação aplicado
                                                         </span>
                                                     )}

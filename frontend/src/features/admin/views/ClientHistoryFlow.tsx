@@ -1,3 +1,4 @@
+import {WhatsAppPhone} from "../WhatsAppPhone";
 import {createPortal} from "react-dom";
 import {type AdminPanelModel} from "../hooks/useAdminPanel";
 import {formatAdminDate} from "../utils";
@@ -21,7 +22,7 @@ export function ClientHistoryFlow({admin}: {admin: AdminPanelModel}) {
                 <section className="admin-client-history">
                     <button className="admin-modal__close" type="button" onClick={closeClientHistory}>×</button>
                     <h2>Histórico de {selectedClient.name}</h2>
-                    <p>{selectedClient.phone} • {selectedClient.email || "E-mail não informado"}</p>
+                    <p><WhatsAppPhone phone={selectedClient.phone} /> • {selectedClient.email || "E-mail não informado"}</p>
 
                     <section className="admin-client-history__section">
                         <div className="admin-client-history__section-header">

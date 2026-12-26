@@ -1,3 +1,4 @@
+import {WhatsAppPhone} from "../WhatsAppPhone";
 import {formatCurrency, formatDateForInput} from "../../../shared/domain";
 import {normalizeBrazilianWhatsAppNumber} from "../../../shared/whatsapp";
 import ProfilePhoto from "../../shared/ProfilePhoto";
@@ -90,21 +91,19 @@ export function useAgendaCards(admin: AdminSessionState & AppointmentEditorState
                     <span>Data:</span>
                     <strong>{formatAdminDate(block.block_date)}</strong>
                 </div>
-                {isPersonalCommitment && (
-                    <div className="admin-booking-card__footer" style={{display: "flex", gap: 8, flexWrap: "wrap"}}>
-                        <button type="button" onClick={() => openPersonalBlockEditor(block)}>Editar compromisso</button>
-                        {scheduleBlockPendingDelete?.id === block.id ? (
-                            <div className="admin-block-inline-confirm" role="group" aria-label="Confirmar remoção do bloqueio">
-                                <span>Remover este bloqueio?</span>
-                                {blockError && <small role="alert">{blockError}</small>}
-                                <button type="button" disabled={isDeletingScheduleBlock} onClick={() => { setScheduleBlockPendingDelete(null); setBlockError(""); }}>Cancelar</button>
-                                <button type="button" disabled={isDeletingScheduleBlock} onClick={() => void removePendingScheduleBlock()}>{isDeletingScheduleBlock ? "Removendo..." : "Confirmar remoção"}</button>
-                            </div>
-                        ) : (
-                            <button type="button" onClick={() => void confirmAndDeleteScheduleBlock(block)}>Remover bloqueio</button>
-                        )}
-                    </div>
-                )}
+                <div className="admin-booking-card__footer" style={{display: "flex", gap: 8, flexWrap: "wrap"}}>
+                    <button type="button" onClick={() => openPersonalBlockEditor(block)}>Editar compromisso</button>
+                    {scheduleBlockPendingDelete?.id === block.id ? (
+                        <div className="admin-block-inline-confirm" role="group" aria-label="Confirmar remoção do bloqueio">
+                            <span>Remover este bloqueio?</span>
+                            {blockError && <small role="alert">{blockError}</small>}
+                            <button type="button" disabled={isDeletingScheduleBlock} onClick={() => { setScheduleBlockPendingDelete(null); setBlockError(""); }}>Cancelar</button>
+                            <button type="button" disabled={isDeletingScheduleBlock} onClick={() => void removePendingScheduleBlock()}>{isDeletingScheduleBlock ? "Removendo..." : "Confirmar remoção"}</button>
+                        </div>
+                    ) : (
+                        <button type="button" onClick={() => void confirmAndDeleteScheduleBlock(block)}>Remover bloqueio</button>
+                    )}
+                </div>
             </article>
         );
     };
@@ -163,7 +162,7 @@ export function useAgendaCards(admin: AdminSessionState & AppointmentEditorState
                         <div><span>Data</span><strong>{formatAdminDate(appointment.appointment_date)}</strong></div>
                         <div><span>Duração</span><strong>{appointment.duration_minutes} min</strong></div>
                         <div><span>Valor</span><strong>{appointment.price_cents !== null ? formatCurrency(appointment.price_cents) : "Não informado"}</strong></div>
-                        <div><span>Telefone</span><strong>{appointment.client_phone}</strong></div>
+                        <div><span>Telefone</span><strong><WhatsAppPhone phone={appointment.client_phone} /></strong></div>
                         <div className="admin-agenda-client-row__actions">
                             <button type="button" onClick={() => openAppointmentDetails(appointment)}>Editar agendamento</button>
                             <button type="button" onClick={() => goToClientFromAppointment(appointment)}>Ir para cliente</button>

@@ -42,7 +42,6 @@ export function useScheduleBlocks(admin: AdminSessionState & AdminScheduleState)
     }
 
     function openPersonalBlockEditor(block: AdminScheduleBlock) {
-        if (!block.is_personal_commitment) return;
         setPersonalBlockEditorReturnView(adminView === "blocks" ? "blocks" : "agenda");
         setBlockDate(block.block_date);
         setBlockCalendarMonth(new Date(`${block.block_date}T12:00:00`));
@@ -97,23 +96,30 @@ export function useScheduleBlocks(admin: AdminSessionState & AdminScheduleState)
         setIsSavingPersonalBlock(true);
         setBlockError("");
         try {
-            const {data, error} = await supabase.rpc(
-                editingPersonalBlockId ? "admin_update_personal_schedule_block" : "admin_create_personal_schedule_block",
-                editingPersonalBlockId
-                    ? {
-                        p_block_id: editingPersonalBlockId,
-                        p_block_date: blockDate,
-                        p_start_time: personalBlockStart,
-                        p_end_time: personalBlockEnd,
-                        p_reason: reason,
-                    }
-                    : {
-                        p_block_date: blockDate,
-                        p_start_time: personalBlockStart,
-                        p_end_time: personalBlockEnd,
-                        p_reason: reason,
-                    },
-            );
+            // Bloqueio comum é editado direto na tabela e continua comum; o pessoal passa pela função do banco.
+            const isCommonBlock = adminBlocks.some((block) => block.id === editingPersonalBlockId && !block.is_personal_commitment);
+            const {data, error} = isCommonBlock
+                ? await supabase.from("schedule_blocks")
+                    .update({block_date: blockDate, start_time: personalBlockStart, end_time: personalBlockEnd, reason})
+                    .eq("id", editingPersonalBlockId!)
+                    .select()
+                : await supabase.rpc(
+                    editingPersonalBlockId ? "admin_update_personal_schedule_block" : "admin_create_personal_schedule_block",
+                    editingPersonalBlockId
+                        ? {
+                            p_block_id: editingPersonalBlockId,
+                            p_block_date: blockDate,
+                            p_start_time: personalBlockStart,
+                            p_end_time: personalBlockEnd,
+                            p_reason: reason,
+                        }
+                        : {
+                            p_block_date: blockDate,
+                            p_start_time: personalBlockStart,
+                            p_end_time: personalBlockEnd,
+                            p_reason: reason,
+                        },
+                );
             if (error) throw error;
             const savedRow = (Array.isArray(data) ? data[0] : data) as AdminScheduleBlock | null;
             if (!savedRow) throw new Error("O servidor não retornou o bloqueio salvo.");
@@ -121,7 +127,7 @@ export function useScheduleBlocks(admin: AdminSessionState & AdminScheduleState)
                 ...savedRow,
                 start_time: String(savedRow.start_time).slice(0, 5),
                 end_time: String(savedRow.end_time).slice(0, 5),
-                is_personal_commitment: true,
+                is_personal_commitment: !isCommonBlock,
             };
             setAdminBlocks((current) => editingPersonalBlockId
                 ? current.map((block) => block.id === savedBlock.id ? savedBlock : block)
