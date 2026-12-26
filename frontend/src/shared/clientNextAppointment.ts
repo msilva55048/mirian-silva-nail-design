@@ -5,8 +5,6 @@ type ClientAppointmentLike = {
     confirmation_sent_at?: string | null;
 };
 
-const WEEKDAYS = ["dom", "seg", "ter", "qua", "qui", "sex", "sab"];
-
 export function getNextClientAppointment<T extends ClientAppointmentLike>(appointments: T[], now = new Date()): T | null {
     return appointments
         .filter((appointment) => {
