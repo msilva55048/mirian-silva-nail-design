@@ -203,9 +203,9 @@ body:has(.admin-panel) .mirian-ai-launcher {
   flex: none;
   align-items: center;
   justify-content: center;
-  width: 40px;
+  width: 37px;
   height: 56px;
-  border-radius: 50% 50% 34% 34% / 40% 40% 16% 16%;
+  border-radius: 50% 50% 7px 7px / 30% 30% 7px 7px;
   background: linear-gradient(105deg, #ecc8d1 0 18%, #f8e4e9 24%, #ecc8d1 34%);
   box-shadow: 0 0 0 1px #d9bd85;
   color: #47262f !important;
@@ -229,7 +229,12 @@ body:has(.admin-panel) .mirian-ai-launcher {
 }
 
 #root .admin-page .admin-panel :is(.admin-manual-month-calendar__grid button.is-selected, button.admin-manual-week-day.is-selected) {
-  border-radius: 50% 50% 34% 34% / 40% 40% 16% 16% !important;
+  border-radius: 50% 50% 7px 7px / 30% 30% 7px 7px !important;
+  justify-self: center;
+  width: calc(100% - 7px) !important;
+  min-height: 44px !important;
+  aspect-ratio: auto !important;
+  min-width: 0 !important;
   box-shadow: 0 0 0 1px #d9bd85 !important;
 }
 

@@ -12,13 +12,6 @@
   color: #47262f;
 }
 
-#root#root#root .home:not(.home--client-panel) .navbar__button--client,
-#root#root#root .home:not(.home--client-panel) .hero__actions .button:last-child {
-  border-color: #dfa9b7 !important;
-  background: #dfa9b7 !important;
-  color: #47262f !important;
-}
-
 #root#root#root .client-modal-backdrop .client-modal:not([aria-labelledby="admin-login-modal-title"]) .client-modal__eyebrow {
   display: none !important;
 }
