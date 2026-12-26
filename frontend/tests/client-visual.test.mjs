@@ -16,3 +16,9 @@ test("o tom rosé vale só para a área da cliente e é o último tema aplicado"
     for (const selector of css.match(/^\s*#root[^{]*?(?=[,{])/gm)) assert.match(selector, /home--client-panel/);
     assert.match(read("App.css").trim().split("\n").at(-1), /38-cliente-rose\.css/);
 });
+
+test("no celular, os cartões do início se ajustam à altura da tela", () => {
+    const css = read("styles/app/38-cliente-rose.css");
+    assert.match(css, /\.services \.service-card \{\s*display: grid !important;/);
+    assert.match(css, /font-size: clamp\(1rem, 2\.4dvh, 1\.35rem\)/);
+});

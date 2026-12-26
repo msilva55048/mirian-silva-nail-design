@@ -244,19 +244,39 @@
   background: var(--rose) !important;
 }
 
+/* Início no celular: próximo horário e serviços cabem inteiros, medidos pela altura da tela (dvh).
+   Sobrando espaço os cartões crescem; faltando (muitos serviços, letra grande) a tela rola. */
 @media (max-width: 700px) {
   #root#root#root .home--client-panel .client-logged-page:has(> .services) {
     display: flex !important;
     flex-direction: column !important;
+    gap: clamp(5px, 1dvh, 10px) !important;
     height: 100% !important;
     min-height: 0 !important;
-    padding-top: 10px;
+    padding: clamp(5px, 1dvh, 10px) 0 !important;
   }
 
-  #root#root#root .home--client-panel .client-logged-page > :is(.client-logged-header, .client-next-appointment) {
+  #root#root#root .home--client-panel .client-logged-page:has(> .services) > :is(.client-logged-header, .client-next-appointment) {
     flex: 0 0 auto !important;
     width: calc(100% - 20px) !important;
-    margin: 0 auto 10px !important;
+    min-height: 0 !important;
+    margin: 0 auto !important;
+  }
+
+  #root#root#root .home--client-panel .client-logged-page:has(> .services) > .client-logged-header {
+    padding: clamp(5px, 1dvh, 12px) 12px !important;
+  }
+
+  #root#root#root .home--client-panel .client-logged-page:has(> .services) .client-logged-header img {
+    width: clamp(36px, 6dvh, 48px) !important;
+    height: clamp(36px, 6dvh, 48px) !important;
+  }
+
+  #root#root#root .home--client-panel .client-logged-page:has(> .services) .client-logged-header__actions button {
+    width: 44px !important;
+    min-width: 44px !important;
+    height: 44px !important;
+    min-height: 44px !important;
   }
 
   #root#root#root .home--client-panel .client-logged-page > .services {
@@ -264,47 +284,58 @@
     flex: 1 0 auto !important;
     flex-direction: column !important;
     width: 100% !important;
-    padding: 0 10px 10px !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 10px !important;
   }
 
   #root#root#root .home--client-panel .client-logged-page > .services > .services__grid {
     display: flex !important;
     flex: 1 0 auto !important;
     flex-direction: column !important;
-    gap: 10px !important;
+    gap: clamp(5px, 1dvh, 10px) !important;
     width: 100% !important;
     margin: 0 !important;
     padding: 0 !important;
   }
 
   #root#root#root .home--client-panel .client-logged-page > .services .service-card {
-    display: flex !important;
+    display: grid !important;
     flex: 1 0 auto !important;
-    flex-direction: column !important;
-    justify-content: space-between;
-    gap: 6px !important;
-    max-height: 240px !important;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-content: center;
+    align-items: end;
+    gap: clamp(4px, .9dvh, 12px) 10px !important;
+    max-height: 190px !important;
     min-height: 0 !important;
-    padding: 14px 18px !important;
+    padding: clamp(8px, 1.4dvh, 16px) 16px !important;
   }
 
   #root#root#root .home--client-panel .client-logged-page > .services .service-card__content {
+    grid-column: 1 / -1;
     min-height: 0 !important;
     margin: 0 !important;
   }
 
   #root#root#root .home--client-panel .client-logged-page > .services .service-card__content h3 {
     margin: 0 !important;
-    font-size: 1.3rem;
+    font-size: clamp(1rem, 2.4dvh, 1.35rem) !important;
+    line-height: 1.2;
   }
 
   #root#root#root .home--client-panel .client-logged-page > .services .service-card__footer {
     display: flex !important;
+    align-items: baseline;
     justify-content: flex-start;
-    gap: 14px !important;
+    gap: 10px !important;
     margin: 0 !important;
-    padding: 0 !important;
+    padding: 0 0 8px !important;
+    white-space: nowrap;
     border: 0;
+  }
+
+  #root#root#root .home--client-panel .client-logged-page > .services .service-card__footer div:last-child strong {
+    font-size: clamp(1.05rem, 2.4dvh, 1.45rem) !important;
   }
 
   #root#root#root .home--client-panel .client-logged-page > .services .service-card__footer div > span {
@@ -316,10 +347,55 @@
   }
 
   #root#root#root .home--client-panel .client-logged-page > .services .service-card__button {
-    min-height: 46px !important;
+    width: auto !important;
+    min-width: 116px;
+    min-height: clamp(38px, 5.4dvh, 48px) !important;
     margin: 0 !important;
+    padding: 0 20px !important;
     border-radius: 999px;
-    font-size: 1.05rem;
+    font-size: 1rem;
+  }
+
+  #root#root#root .home--client-panel .client-logged-page > .client-next-appointment {
+    grid-template-columns: clamp(56px, 9dvh, 74px) minmax(0, 1fr);
+    column-gap: 12px;
+    padding: clamp(8px, 1.4dvh, 16px) 14px !important;
+  }
+
+  #root#root#root .home--client-panel .client-logged-page .client-next-appointment > .client-next-appointment__nail {
+    width: 100%;
+    height: clamp(82px, 13dvh, 112px);
+  }
+
+  #root#root#root .home--client-panel .client-logged-page .client-next-appointment__nail b {
+    font-size: clamp(1.45rem, 3dvh, 2rem);
+  }
+
+  #root#root#root .home--client-panel .client-logged-page .client-next-appointment__nail span {
+    font-size: .68rem;
+  }
+
+  #root#root#root .home--client-panel .client-logged-page > .client-next-appointment > p {
+    font-size: .8rem;
+    line-height: 1.2;
+  }
+
+  #root#root#root .home--client-panel .client-logged-page > .client-next-appointment > strong {
+    margin: 1px 0 !important;
+    font-size: clamp(1rem, 2.3dvh, 1.2rem) !important;
+    line-height: 1.2;
+  }
+
+  #root#root#root .home--client-panel .client-logged-page > .client-next-appointment > b {
+    font-size: .85rem;
+    line-height: 1.25;
+  }
+
+  #root#root#root .home--client-panel .client-logged-page > .client-next-appointment button {
+    min-height: 32px !important;
+    margin-top: clamp(3px, .7dvh, 9px);
+    padding: 3px 14px !important;
+    font-size: .85rem;
   }
 }
 
@@ -359,6 +435,6 @@
   display: none !important;
 }
 
-#root#root#root .home--client-panel .client-logged-header button {
+#root#root#root .home--client-panel .client-logged-header__actions button {
   color: var(--rose-ink) !important;
 }
