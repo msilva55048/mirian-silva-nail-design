@@ -1,4 +1,4 @@
-/* Capa e entrada: mesma identidade da área da cliente (título em Marcellus e rosé). */
+/* Capa e entrada da cliente: título em Marcellus e rosé. O login ADM fica como estava. */
 #root#root#root .home:not(.home--client-panel) .hero__main-content h1,
 #root#root#root .home:not(.home--client-panel) .hero__main-content h1 * {
   font-family: "Marcellus", Georgia, serif !important;
@@ -19,17 +19,16 @@
   color: #47262f !important;
 }
 
-#root#root#root .home:not(.home--client-panel) ~ * .client-modal__eyebrow,
-#root#root#root .client-modal-backdrop .client-modal__eyebrow {
+#root#root#root .client-modal-backdrop .client-modal:not([aria-labelledby="admin-login-modal-title"]) .client-modal__eyebrow {
   display: none !important;
 }
 
-#root#root#root .client-modal-backdrop .client-modal h2 {
+#root#root#root .client-modal-backdrop .client-modal:not([aria-labelledby="admin-login-modal-title"]) h2 {
   font-family: "Marcellus", Georgia, serif !important;
   font-weight: 400 !important;
 }
 
-#root#root#root .client-modal-backdrop .client-modal :is(.primary-action, button[type="submit"]) {
+#root#root#root .client-modal-backdrop .client-modal:not([aria-labelledby="admin-login-modal-title"]) :is(.primary-action, button[type="submit"]) {
   border-color: #dfa9b7 !important;
   background: #dfa9b7 !important;
   color: #47262f !important;
