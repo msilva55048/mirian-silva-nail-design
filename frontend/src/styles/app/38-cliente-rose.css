@@ -102,8 +102,8 @@
 /* Próximo horário: a data dentro de uma unha amendoada, o resto em cartão claro. */
 #root#root#root .home--client-panel .client-next-appointment {
   display: grid;
-  grid-template-columns: 74px minmax(0, 1fr);
-  column-gap: 16px;
+  grid-template-columns: 54px minmax(0, 1fr);
+  column-gap: 12px;
   align-content: start;
   border: 1px solid #d9bd85 !important;
   background: rgba(249, 236, 238, .92) !important;
@@ -125,17 +125,17 @@
   grid-column: 1;
   grid-row: 1 / span 5;
   align-self: center;
-  width: 74px;
-  height: 112px;
+  width: 54px;
+  height: 80px;
   box-shadow: 0 0 0 1px #d9bd85, 0 6px 14px rgba(71, 38, 47, .14);
 }
 
 #root#root#root .home--client-panel .client-next-appointment__nail b {
-  font-size: 2rem;
+  font-size: 1.45rem;
 }
 
 #root#root#root .home--client-panel .client-next-appointment__nail span {
-  font-size: .76rem;
+  font-size: .64rem;
 }
 
 #root#root#root .home--client-panel .client-next-appointment > p {
@@ -145,7 +145,7 @@
 #root#root#root .home--client-panel .client-next-appointment > strong {
   margin: 3px 0 4px;
   font-family: Georgia, serif;
-  font-size: 1.2rem;
+  font-size: 1.02rem;
   line-height: 1.25;
 }
 
@@ -183,8 +183,8 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  width: 62px;
-  height: 92px;
+  width: 50px;
+  height: 74px;
   border-radius: 50% 50% 34% 34% / 40% 40% 16% 16%;
   background: linear-gradient(105deg, var(--rose-soft) 0 18%, #f8e4e9 24%, var(--rose-soft) 34%);
   box-shadow: 0 0 0 1px #d9bd85;
@@ -192,18 +192,18 @@
 }
 
 #root#root#root .home--client-panel .nail-date b {
-  font-size: 1.6rem;
+  font-size: 1.3rem;
   font-weight: 400;
   line-height: 1;
 }
 
 #root#root#root .home--client-panel .nail-date span {
-  font-size: .66rem;
+  font-size: .6rem;
 }
 
 #root#root#root .home--client-panel .client-account__appointment {
   display: grid !important;
-  grid-template-columns: 62px minmax(0, 1fr) !important;
+  grid-template-columns: 50px minmax(0, 1fr) !important;
   align-items: center;
   column-gap: 14px !important;
   text-align: left;
@@ -356,22 +356,22 @@
   }
 
   #root#root#root .home--client-panel .client-logged-page > .client-next-appointment {
-    grid-template-columns: clamp(56px, 9dvh, 74px) minmax(0, 1fr);
+    grid-template-columns: clamp(46px, 7dvh, 54px) minmax(0, 1fr);
     column-gap: 12px;
-    padding: clamp(8px, 1.4dvh, 16px) 14px !important;
+    padding: clamp(6px, 1dvh, 10px) 14px !important;
   }
 
   #root#root#root .home--client-panel .client-logged-page .client-next-appointment > .client-next-appointment__nail {
     width: 100%;
-    height: clamp(82px, 13dvh, 112px);
+    height: clamp(66px, 10dvh, 80px);
   }
 
   #root#root#root .home--client-panel .client-logged-page .client-next-appointment__nail b {
-    font-size: clamp(1.45rem, 3dvh, 2rem);
+    font-size: clamp(1.2rem, 2.3dvh, 1.45rem);
   }
 
   #root#root#root .home--client-panel .client-logged-page .client-next-appointment__nail span {
-    font-size: .68rem;
+    font-size: .62rem;
   }
 
   #root#root#root .home--client-panel .client-logged-page > .client-next-appointment > p {
@@ -381,7 +381,7 @@
 
   #root#root#root .home--client-panel .client-logged-page > .client-next-appointment > strong {
     margin: 1px 0 !important;
-    font-size: clamp(1rem, 2.3dvh, 1.2rem) !important;
+    font-size: clamp(.92rem, 1.9dvh, 1.02rem) !important;
     line-height: 1.2;
   }
 
@@ -391,8 +391,8 @@
   }
 
   #root#root#root .home--client-panel .client-logged-page > .client-next-appointment button {
-    min-height: 32px !important;
-    margin-top: clamp(3px, .7dvh, 9px);
+    min-height: 28px !important;
+    margin-top: 3px;
     padding: 3px 14px !important;
     font-size: .85rem;
   }
