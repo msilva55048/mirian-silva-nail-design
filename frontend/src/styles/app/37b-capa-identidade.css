@@ -26,3 +26,12 @@
   background: #dfa9b7 !important;
   color: #47262f !important;
 }
+
+/* "Entrar / Cadastrar": do tamanho dos botões sociais, no rosé que o login já tinha. */
+#root#root#root .home:not(.home--client-panel) .hero__actions .button--entrar {
+  border: 1px solid #e3c3cb !important;
+  background: #f3e0e3 !important;
+  color: #47262f !important;
+  font-weight: 700;
+  cursor: pointer;
+}

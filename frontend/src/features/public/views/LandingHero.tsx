@@ -32,9 +32,6 @@ export function LandingHero({site}: {site: PublicSiteModel}) {
                 </a>
 
                 <div className="navbar__access">
-                <button className="navbar__button navbar__button--client" type="button" onClick={() => openClientAuth("login")}>
-                    Login cliente
-                </button>
                 <button className="navbar__button" type="button" onClick={() => {
                     setAdminLoginError("");
                     setShowAdminLogin(true);
@@ -50,6 +47,10 @@ export function LandingHero({site}: {site: PublicSiteModel}) {
                     <p className="hero__tagline">Sua beleza merece um cuidado extraordinário.</p>
 
                     <div className="hero__actions">
+                        <button className="button button--social button--entrar" type="button" onClick={() => openClientAuth("login")}>
+                            Entrar / Cadastrar
+                        </button>
+
                         <a
                             className="button button--social"
                             href="https://www.instagram.com/nails.mirian.silva/"
