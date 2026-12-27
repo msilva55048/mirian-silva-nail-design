@@ -60,7 +60,7 @@ test("banco: só quem aceitou entra, e o relatório avisa quem não recebeu", as
     await db.exec(migration("20261223185825_whatsapp_robot_test_mode.sql").split("-- Próximos horários")[0]);
     await db.exec("create function public.whatsapp_robot_free_slots(text, integer) returns int language sql as 'select 1'");
     await db.exec(migration("20261223191330_whatsapp_robot_real_test_bookings.sql"));
-    await db.exec(migration("20261225120000_whatsapp_robot_production.sql"));
+    await db.exec(migration("20261227120252_whatsapp_robot_production.sql"));
     const id = (n) => `00000000-0000-4000-8000-00000000000${n}`;
     for (const [n, name, optIn] of [[1, "Aceitou", true], [2, "Sem aceite", false]]) {
         await db.query("insert into client_profiles (id, user_id, full_name, phone, whatsapp_opt_in) values ($1, $1, $2, $3, $4)", [id(n), name, `(48) 99999-000${n}`, optIn]);
