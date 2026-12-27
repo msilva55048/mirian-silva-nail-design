@@ -86,16 +86,17 @@ language sql stable security definer set search_path = pg_catalog, public, pg_te
      order by b.start_time
 $$;
 
--- Resumo das confirmações enviadas para uma data.
+-- Resumo das confirmações de uma data. Quem não recebeu aparece marcado, porque não há mais envio manual.
 create function public.whatsapp_robot_report(p_date date)
 returns table (name text, outcome text)
 language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
-    select a.client_name,
+    select a.client_name || case when x.ok is not true or m.status = 'failed' then ' (não recebeu)' else '' end,
            coalesce(o.outcome, case when a.confirmation_sent_at is not null then 'confirmed' else 'waiting' end)
       from public.whatsapp_robot_sends x
       join public.appointments a on a.id::text = x.ref
+      left join public.whatsapp_robot_messages m on m.wamid = x.wamid and m.direction = 'out'
       left join public.whatsapp_robot_outcomes o on o.appointment_id = a.id and o.updated_at >= x.created_at
-     where x.kind = 'confirmation' and x.ok and x.target like p_date::text || ' %'
+     where x.kind = 'confirmation' and x.target like p_date::text || ' %'
      order by x.target
 $$;
 
@@ -118,36 +119,5 @@ language sql stable security definer set search_path = pg_catalog, public, pg_te
                         where x.kind = 'birthday' and x.ref = cp.id::text and x.target = to_char(hoje.dia, 'YYYY'))
 $$;
 
--- Painel: agendamentos cuja confirmação é do robô; para eles a Mirian não precisa enviar à mão.
--- Se o envio falhar (ou a janela do robô passar), a mensagem manual volta a aparecer.
-create function public.admin_whatsapp_robot_appointments()
-returns setof uuid
-language plpgsql stable security definer set search_path = pg_catalog, public, pg_temp as $$
-declare
-    v_now timestamp := timezone('America/Sao_Paulo', now());
-begin
-    if not coalesce(public.is_admin(), false) then raise exception 'Acesso restrito.'; end if;
-    if (select mode from public.whatsapp_robot_settings) is distinct from 'on' then return; end if;
-    return query
-        select b.id
-          from public.whatsapp_robot_bookings() b
-          left join lateral (
-              select x.ok, x.created_at, m.status as entrega
-                from public.whatsapp_robot_sends x
-                left join public.whatsapp_robot_messages m on m.wamid = x.wamid and m.direction = 'out'
-               where x.kind = 'confirmation' and x.ref = b.id::text
-                 and x.target = b.appointment_date::text || ' ' || b.start_time::text
-          ) e on true
-         where case
-             when e.created_at is null then
-                 b.appointment_date > v_now::date + 1
-                 or (b.appointment_date = v_now::date + 1 and v_now::time < time '20:50')
-             else coalesce(e.entrega, '') <> 'failed'
-                  and (e.ok or (e.ok is null and e.created_at > now() - interval '10 minutes'))
-         end;
-end
-$$;
-
-revoke all on function public.whatsapp_robot_bookings(), public.whatsapp_robot_confirmation_queue(), public.whatsapp_robot_report(date), public.whatsapp_robot_birthdays(), public.admin_whatsapp_robot_appointments() from public, anon, authenticated;
+revoke all on function public.whatsapp_robot_bookings(), public.whatsapp_robot_confirmation_queue(), public.whatsapp_robot_report(date), public.whatsapp_robot_birthdays() from public, anon, authenticated;
 grant execute on function public.whatsapp_robot_bookings(), public.whatsapp_robot_confirmation_queue(), public.whatsapp_robot_report(date), public.whatsapp_robot_birthdays() to service_role;
-grant execute on function public.admin_whatsapp_robot_appointments() to authenticated;

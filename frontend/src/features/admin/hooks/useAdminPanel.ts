@@ -24,7 +24,7 @@ import {useNailRecords} from "./useNailRecords";
 import {useScheduleBlocks} from "./useScheduleBlocks";
 import {useScheduleConfig} from "./useScheduleConfig";
 import {useServiceSettings} from "./useServiceSettings";
-import {useWhatsAppMessages} from "./useWhatsAppMessages";
+import {useAppointmentStatus} from "./useAppointmentStatus";
 
 /**
  * Junta os estados e as regras do painel. As partes de baixo usam as de cima.
@@ -49,7 +49,7 @@ export function useAdminPanel() {
     const manual = useManualBooking({...sessionState, ...agendaState, ...manualState, ...lookup, ...editor, ...clientList});
     const agenda = useAdminAgenda({...sessionState, ...agendaState, ...editorState, ...editor});
     const finance = useAdminFinance({...sessionState, ...agendaState, ...editorState, ...clientsState});
-    const messages = useWhatsAppMessages(sessionState);
+    const messages = useAppointmentStatus();
     const scheduleConfig = useScheduleConfig({...sessionState, ...scheduleState, ...manual});
     const blocks = useScheduleBlocks({...sessionState, ...scheduleState});
     const services = useServiceSettings({...sessionState, ...servicesState});

@@ -8,7 +8,7 @@ export function AgendaView({admin}: {admin: AdminPanelModel}) {
         adminView, agendaAvailableTimes, agendaCalendarMonth, agendaDate, agendaDateAppointmentCount,
         agendaPickerMonthLabel, agendaVisibleWeekDates, dailyAgendaEntries, getAgendaMonthCalendarCells,
         isLoading, moveAgendaPickerWeek, openAgendaMonthCalendar, openNewAppointmentFromAvailableTime,
-        pendingWhatsAppNotifications, renderAdminAgendaClientRow, renderAdminAgendaEntry, renderBlockCard,
+        renderAdminAgendaClientRow, renderAdminAgendaEntry, renderBlockCard,
         selectAgendaPickerDate, setAgendaCalendarMonth, setAgendaDate, setAgendaWeekReferenceDate,
         setShowAgendaDatePicker, setShowAgendaMonthCalendar, showAgendaDatePicker, showAgendaMonthCalendar,
         weekDates, weeklyAgendaEntries,
@@ -253,10 +253,6 @@ export function AgendaView({admin}: {admin: AdminPanelModel}) {
                         </button>
                     </div>
                 </div>
-
-                {adminView === "agenda" && (
-                    <button type="button" className="admin-pending-messages-link" onClick={() => document.getElementById("admin-pending-messages")?.scrollIntoView({behavior: "smooth", block: "start"})}><span>Mensagens pendentes</span><strong>{pendingWhatsAppNotifications.length}</strong></button>
-                )}
 
                 {adminView === "agenda" && (
                     <div className="admin-top-agenda__header admin-available-times-panel">

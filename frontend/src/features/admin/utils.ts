@@ -46,11 +46,4 @@ export function getAppointmentEndDateTime(appointment: AdminAppointment) {
 }
 
 
-export type WhatsAppNotificationType = "attendance-confirmation" | "two-hour-reminder";
-export {buildWhatsAppMessage, formatAppointmentDateForMessage} from "./whatsappMessage";
-
-export function getWhatsAppNotificationLabel(type: WhatsAppNotificationType) {
-    if (type === "attendance-confirmation") return "Solicitar confirmação";
-    return "Enviar lembrete";
-}
 

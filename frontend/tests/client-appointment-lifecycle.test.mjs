@@ -27,20 +27,10 @@ function functionSource(name) {
   return ts.transpile(result);
 }
 
-test('ação real só atualiza confirmação após sucesso e reload conserva timestamp e ordenação', async () => {
-  let rows=[{id:'one',status:'confirmed',confirmation_sent_at:null}];
-  let error='';
-  let response={error:{message:'offline'},data:null};
+test('reload conserva o horário da confirmação e a ordenação', async () => {
+  let rows=[{id:'one',status:'confirmed',confirmation_sent_at:'2026-10-10T15:00:00Z'}];
+  let response;
   const supabase={rpc:async()=>response};
-  const mark=new Function('supabase','setPanelError','setAppointments',functionSource('markConfirmationSent')+';return markConfirmationSent;')(
-    supabase, value=>{error=value;}, update=>{rows=update(rows);});
-  await mark(rows[0]);
-  assert.ok(error.includes('continua pendente'));
-  assert.equal(rows[0].confirmation_sent_at,null);
-  response={error:null,data:'2026-10-10T15:00:00Z'};
-  await mark(rows[0]);
-  assert.equal(rows[0].confirmation_sent_at,response.data);
-  assert.equal(display(rows[0]).label,'Confirmado');
   const confirmed={...rows[0],client_id:'client',appointment_date:'2026-10-10',start_time:'14:00'};
   response={error:null,data:[confirmed,{...confirmed,id:'older',status:'completed',appointment_date:'2026-09-01'}, {...confirmed,id:'newer',status:'cancelled',appointment_date:'2026-10-20'}]};
   const load=new Function('supabase','setClientAppointments',functionSource('loadClientAppointments')+';return loadClientAppointments;')(supabase,value=>{rows=value;});
@@ -104,12 +94,8 @@ test('RPC real e conclusão persistente respeitam duração, fuso, cancelamento,
   } finally { await db.close(); }
 });
 
-test('entrada publicada usa RPC persistente e atualiza histórico sem gravar ao abrir WhatsApp', () => {
-  const opening=app.slice(app.indexOf('    function openWhatsAppNotification('),app.indexOf('    async function markConfirmationSent('));
-  assert.doesNotMatch(opening,/supabase|localStorage|\.insert|\.update/);
+test('entrada publicada usa RPC persistente e atualiza o histórico sozinha', () => {
   assert.match(app,/rpc\("get_my_client_appointments_v2"\)/);
-  assert.match(app,/rpc\("mark_appointment_confirmation_sent"/);
-  assert.match(app,/confirmation_sent_at: data/);
   assert.doesNotMatch(app,/markFinishedAppointmentsAsCompleted|dispatchedWhatsAppNotificationKeys/);
   assert.match(app,/clientAccountSection !== "appointments"/);
   assert.match(app,/window\.setInterval\(refresh, 15000\)/);

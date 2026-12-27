@@ -4,7 +4,7 @@ import {test} from "node:test";
 import {answer, incomingMessages} from "../supabase/functions/whatsapp-robot/flow.ts";
 import {confirmationInOpenChat, confirmationMessage, confirmationTemplateDefinition, reportMessage} from "../supabase/functions/whatsapp-robot/messages.ts";
 import {samePhone, validSignature} from "../supabase/functions/whatsapp-robot/security.ts";
-import {buildWhatsAppMessage} from "../src/features/admin/whatsappMessage.ts";
+import {buildWhatsAppMessage} from "../supabase/functions/_shared/whatsapp.ts";
 
 const id = "11111111-1111-4111-8111-111111111111";
 const booking = {id, clientName: "Ana Exemplo", serviceName: "Esmaltação em Gel com Blindagem", date: "2027-01-04", time: "09:00:00"};

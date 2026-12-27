@@ -17,7 +17,7 @@ export interface DailyStore {
 
 async function deliver(store: DailyStore, claim: number, phone: string, message: Outgoing) {
     let sent: Sent = {ok: false, wamid: null};
-    try { sent = await store.send(phone, message); } catch { /* fica como falha: a mensagem manual volta ao painel */ }
+    try { sent = await store.send(phone, message); } catch { /* fica como falha: o relatório marca quem não recebeu */ }
     await store.finish(claim, sent);
     return sent.ok;
 }

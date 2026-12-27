@@ -46,7 +46,7 @@ test("no ar, escrever teste não reenvia agendamentos", async () => {
     assert.deepEqual(replies, []);
 });
 
-test("banco: só quem aceitou entra, e a mensagem manual some só para ela", async () => {
+test("banco: só quem aceitou entra, e o relatório avisa quem não recebeu", async () => {
     const db = new PGlite();
     await db.exec(`
         create role anon; create role authenticated; create role service_role;
@@ -68,17 +68,14 @@ test("banco: só quem aceitou entra, e a mensagem manual some só para ela", asy
         await db.query("insert into appointments values ($1, $1, $2, 'Gel', 120, timezone('America/Sao_Paulo', now())::date + 1, '09:00', 'pending', null)", [id(n), name]);
     }
     const names = async (sql) => (await db.query(sql)).rows.map((row) => row.client_name);
-    const hidden = async () => (await db.query("select * from admin_whatsapp_robot_appointments() as t(id)")).rows.map((row) => row.id);
     assert.deepEqual(await names("select client_name from whatsapp_robot_confirmation_queue()"), []);
-    assert.deepEqual(await hidden(), []);
     await db.exec("update whatsapp_robot_settings set mode = 'on'");
     assert.deepEqual(await names("select client_name from whatsapp_robot_confirmation_queue()"), ["Aceitou"]);
     assert.deepEqual(await names("select client_name from whatsapp_robot_birthdays()"), ["Aceitou"]);
     await db.query("insert into whatsapp_robot_sends (kind, ref, target, wamid, ok) select 'confirmation', id::text, appointment_date::text || ' ' || start_time::text, 'w1', true from appointments where id = $1", [id(1)]);
-    assert.deepEqual(await hidden(), [id(1)]);
     assert.deepEqual((await db.query("select * from whatsapp_robot_report(timezone('America/Sao_Paulo', now())::date + 1)")).rows, [{name: "Aceitou", outcome: "waiting"}]);
     await db.exec("insert into whatsapp_robot_messages (direction, wamid, phone, kind, status) values ('out', 'w1', 'x', 'template', 'failed')");
-    assert.deepEqual(await hidden(), []);
+    assert.deepEqual((await db.query("select * from whatsapp_robot_report(timezone('America/Sao_Paulo', now())::date + 1)")).rows, [{name: "Aceitou (não recebeu)", outcome: "waiting"}]);
     await db.exec("update client_profiles set whatsapp_opt_in_version = 1");
     assert.deepEqual(await names("select client_name from whatsapp_robot_birthdays()"), []);
     await db.exec("update client_profiles set whatsapp_opt_in = true");

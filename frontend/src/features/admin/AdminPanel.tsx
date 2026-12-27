@@ -20,7 +20,6 @@ import {FinanceView} from "./views/FinanceView";
 import {MonthView} from "./views/MonthView";
 import {NewAppointmentView} from "./views/NewAppointmentView";
 import {PasswordResetFlow} from "./views/PasswordResetFlow";
-import {PendingMessages} from "./views/PendingMessages";
 import {ScheduleConfigView} from "./views/ScheduleConfigView";
 import {ServiceSettingsView} from "./views/ServiceSettingsView";
 
@@ -72,7 +71,6 @@ export function AdminPanel() {
 
                 <AgendaView admin={admin}/>
 
-                <PendingMessages admin={admin}/>
 
                 {panelError && <p className="admin-panel__error">{panelError}</p>}
                 {panelSuccess && <p className="admin-panel__success">{panelSuccess}</p>}

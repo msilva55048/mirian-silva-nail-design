@@ -7,12 +7,12 @@ import {type AdminFinance} from "../hooks/useAdminFinance";
 import {type AppointmentEditor} from "../hooks/useAppointmentEditor";
 import {type ClientList} from "../hooks/useClientList";
 import {type ScheduleBlocks} from "../hooks/useScheduleBlocks";
-import {type WhatsAppMessages} from "../hooks/useWhatsAppMessages";
+import {type AppointmentStatus} from "../hooks/useAppointmentStatus";
 import {type AdminScheduleState} from "../state/useAdminScheduleState";
 import {type AdminSessionState} from "../state/useAdminSessionState";
 import {type AppointmentEditorState} from "../state/useAppointmentEditorState";
 import {type AdminAppointment, type AdminScheduleBlock} from "../types";
-import {formatAdminDate, getWhatsAppNotificationLabel} from "../utils";
+import {formatAdminDate} from "../utils";
 import {type AppointmentEditorView} from "./useAppointmentEditorView";
 
 /** Avisa que a cliente ganhou 30% de desconto por uma indicação. */
@@ -22,12 +22,12 @@ const referralDiscountBadge = <span className="admin-referral-discount" title="3
 const referredClientBadge = <span className="admin-referral-discount admin-referral-discount--referred" title="Cliente que veio por indicação">Indicada</span>;
 
 /** Desenha os cards de agendamento e de bloqueio. */
-export function useAgendaCards(admin: AdminSessionState & AppointmentEditorState & AdminScheduleState & AppointmentEditor & ClientList & AdminFinance & WhatsAppMessages & ScheduleBlocks & AppointmentEditorView) {
+export function useAgendaCards(admin: AdminSessionState & AppointmentEditorState & AdminScheduleState & AppointmentEditor & ClientList & AdminFinance & AppointmentStatus & ScheduleBlocks & AppointmentEditorView) {
     const {
         adminClientProfiles, blockError, canRestoreCancelledAppointment, confirmAndDeleteScheduleBlock,
         expandedAppointmentCardId, getAdminAppointmentDisplayStatusLabel, getAdminAppointmentStatusClassName,
-        getDueNotificationTypes, getWhatsAppUrl, goToClientFromAppointment, isActiveReferralAppointment, isActiveReferredFirstAppointment, isDeletingScheduleBlock,
-        openAppointmentDetails, openPersonalBlockEditor, openWhatsAppNotification, removePendingScheduleBlock,
+        goToClientFromAppointment, isActiveReferralAppointment, isActiveReferredFirstAppointment, isDeletingScheduleBlock,
+        openAppointmentDetails, openPersonalBlockEditor, removePendingScheduleBlock,
         renderSelectedAppointmentEditor, scheduleBlockPendingDelete, selectedAdminAppointment,
         setAppointmentToRestore, setBlockError, setExpandedAppointmentCardId, setScheduleBlockPendingDelete,
         toggleAppointmentPayment, updatingPaymentAppointmentIds,
@@ -117,7 +117,6 @@ export function useAgendaCards(admin: AdminSessionState & AppointmentEditorState
     const renderAdminAgendaClientRow = (appointment: AdminAppointment) => {
         const isExpanded = expandedAppointmentCardId === appointment.id;
         const profile = adminClientProfiles.find((item) => item.id === appointment.client_id);
-        const dueTypes = getDueNotificationTypes(appointment).filter(() => !appointment.confirmation_sent_at);
 
         return (
             <article className={`admin-agenda-client-row${isExpanded ? " is-expanded" : ""}`} key={appointment.id}>
@@ -167,7 +166,6 @@ export function useAgendaCards(admin: AdminSessionState & AppointmentEditorState
                             <button type="button" onClick={() => openAppointmentDetails(appointment)}>Editar agendamento</button>
                             <button type="button" onClick={() => goToClientFromAppointment(appointment)}>Ir para cliente</button>
                             {canRestoreCancelledAppointment(appointment) && <button type="button" className="admin-restore-completed-button" onClick={() => setAppointmentToRestore(appointment)}>Restaurar como realizado</button>}
-                            {dueTypes.map((type) => <a key={type} href={getWhatsAppUrl(appointment, type)} onClick={(event) => void openWhatsAppNotification(event, appointment, type)}>{getWhatsAppNotificationLabel(type)}</a>)}
                         </div>
                         {selectedAdminAppointment?.id === appointment.id && <div className="admin-agenda-client-row__inline-editor">{renderSelectedAppointmentEditor()}</div>}
                     </div>
@@ -177,9 +175,6 @@ export function useAgendaCards(admin: AdminSessionState & AppointmentEditorState
     };
 
     const renderAppointmentCard = (appointment: AdminAppointment) => {
-        const dueTypes = getDueNotificationTypes(appointment).filter(() =>
-            !appointment.confirmation_sent_at,
-        );
         const isExpanded = expandedAppointmentCardId === appointment.id;
         const appointmentProfile = adminClientProfiles.find((profile) => profile.id === appointment.client_id);
 
@@ -301,22 +296,6 @@ export function useAgendaCards(admin: AdminSessionState & AppointmentEditorState
                                     Restaurar como realizado
                                 </button>
                             )}
-
-                            {dueTypes.map((type) => {
-                                return (
-                                    <div key={type}><a
-                                        className="is-due"
-                                        href={getWhatsAppUrl(appointment, type)}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        onClick={(event) =>
-                                            void openWhatsAppNotification(event, appointment, type)
-                                        }
-                                    >
-                                        {getWhatsAppNotificationLabel(type)}
-                                    </a></div>
-                                );
-                            })}
                         </div>
                     </>
                 )}
