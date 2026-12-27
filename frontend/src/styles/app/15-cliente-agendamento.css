@@ -170,3 +170,9 @@
   color: #805d66;
   font-size: .8rem;
 }
+
+/* O calendário acompanha a largura do card: sem isso os 7 dias passavam da borda no celular. */
+#root#root .home--client-panel .client-week-picker { grid-template-columns: minmax(0, 1fr); }
+#root#root .home--client-panel .client-month-calendar { min-width: 0; }
+#root#root .home--client-panel .client-month-calendar__grid { grid-template-columns: repeat(7, minmax(0, 1fr)) !important; }
+#root#root .home--client-panel .client-month-calendar__day { min-width: 0 !important; }
