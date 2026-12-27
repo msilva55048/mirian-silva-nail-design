@@ -3,7 +3,7 @@ import {readFileSync} from "node:fs";
 import {test} from "node:test";
 import {PGlite} from "@electric-sql/pglite";
 import {answer} from "../supabase/functions/whatsapp-robot/flow.ts";
-import {runDaily, runReport} from "../supabase/functions/whatsapp-robot/daily.ts";
+import {runDaily} from "../supabase/functions/whatsapp-robot/daily.ts";
 
 function daily(options = {}) {
     const sent = [], claims = new Set(), finished = [];
@@ -32,13 +32,6 @@ test("falha no envio fica registrada como falha", async () => {
     const s = daily({broken: true});
     assert.equal((await runDaily(s, "2027")).falhas, 2);
     assert.deepEqual(s.finished, [false, false]);
-});
-test("relatório vai para a Mirian uma vez, e não sai vazio", async () => {
-    const s = daily();
-    assert.equal((await runReport(s, "2027-01-04")).enviado, true);
-    assert.equal((await runReport(s, "2027-01-04")).enviado, false);
-    assert.deepEqual(s.sent, [["5548900000000", "relatorio_agenda"]]);
-    assert.equal((await runReport(daily({empty: true}), "2027-01-04")).enviado, false);
 });
 test("no ar, escrever teste não reenvia agendamentos", async () => {
     const replies = await answer({id: "w", from: "5548911112222", reply: null, text: "teste"},

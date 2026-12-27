@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import {createHmac} from "node:crypto";
 import {test} from "node:test";
 import {answer, incomingMessages} from "../supabase/functions/whatsapp-robot/flow.ts";
-import {confirmationInOpenChat, confirmationMessage, confirmationTemplateDefinition, reportMessage} from "../supabase/functions/whatsapp-robot/messages.ts";
+import {confirmationInOpenChat, confirmationMessage, confirmationTemplateDefinition} from "../supabase/functions/whatsapp-robot/messages.ts";
 import {samePhone, validSignature} from "../supabase/functions/whatsapp-robot/security.ts";
 import {buildWhatsAppMessage} from "../supabase/functions/_shared/whatsapp.ts";
 
@@ -83,12 +83,7 @@ test("lê os três formatos de resposta e ignora entregue e lido", () => {
     assert.deepEqual(incomingMessages(wrap({messages: [{...base, button: {payload: "a:1"}}, {...base, interactive: {button_reply: {id: "b:1"}}}, {...base, interactive: {list_reply: {id: "c:1"}}}, {...base, text: {body: "oi"}}]})).map((item) => item.reply), ["a:1", "b:1", "c:1", null]);
     assert.deepEqual(incomingMessages(wrap({statuses: [{id: "m", status: "read"}]})), []);
     assert.deepEqual(incomingMessages({}), []);
-});
-test("limites da Meta e campos sem quebra de linha", () => {
-    const report = reportMessage("2027-01-04", [{name: "Ana\nMaria", outcome: "confirmed"}, {name: "Bia", outcome: "waiting"}]);
-    assert.deepEqual(report.template.components[0].parameters.map((item) => item.text), ["04/01/2027", "Ana Maria", "ninguém", "ninguém", "Bia"]);
-});
-test("só aceita aviso assinado pela Meta", async () => {
+});test("só aceita aviso assinado pela Meta", async () => {
     const body = '{"a":"é"}', sign = (secret) => `sha256=${createHmac("sha256", secret).update(body).digest("hex")}`;
     assert.equal(await validSignature(body, sign("s"), "s"), true);
     assert.equal(await validSignature(body, sign("outro"), "s"), false);

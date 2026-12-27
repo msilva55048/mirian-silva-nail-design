@@ -4,7 +4,6 @@ export type Slot = {date: string; time: string};
 export type Outgoing = Record<string, unknown>;
 
 export const CONFIRMATION_TEMPLATE = "confirmacao_agendamento";
-export const REPORT_TEMPLATE = "relatorio_agenda";
 export const BIRTHDAY_TEMPLATE = "feliz_aniversario";
 export const TEMPLATE_LANGUAGE = "pt_BR";
 const WEEKDAYS = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
@@ -37,14 +36,6 @@ export const confirmationTemplateDefinition = {
         ]},
     ],
 };
-export const reportTemplateDefinition = {
-    name: REPORT_TEMPLATE, language: TEMPLATE_LANGUAGE, category: "UTILITY",
-    components: [{type: "BODY",
-        // Texto neutro de propósito: a primeira versão foi classificada pela Meta como marketing.
-        text: "Olá, Mirian. Este é o relatório da sua agenda de {{1}}.\n\nAgendamentos confirmados: {{2}}\nAgendamentos remarcados: {{3}}\nAgendamentos cancelados: {{4}}\nAguardando resposta: {{5}}\n\nEste é um aviso automático do seu sistema de agendamentos.",
-        example: {body_text: [["04/01/2027", "Ana, Bia", "ninguém", "Carla", "Duda"]]}}],
-};
-
 const parameters = (values: string[]) => values.map((value) => ({type: "text", text: value.replace(/\s+/g, " ").trim() || "-"}));
 export function confirmationMessage(booking: Booking): Outgoing {
     const reply = (index: number, action: string) => ({type: "button", sub_type: "quick_reply", index: String(index), parameters: [{type: "payload", payload: `${action}:${booking.id}`}]});
@@ -67,14 +58,6 @@ export function confirmationInOpenChat(booking: Booking): Outgoing {
     const values = [firstName(booking.clientName), booking.serviceName, shortDate(booking.date), booking.time.slice(0, 5)];
     const body = confirmationTemplateDefinition.components[0].text!.replace(/\{\{(\d)\}\}/g, (_, index) => values[Number(index) - 1]);
     return buttons(body, [[`confirm:${booking.id}`, "Confirmar"], [`change:${booking.id}`, "Alterar horário"], [`cancel:${booking.id}`, "Cancelar"]]);
-}
-
-export type ReportEntry = {name: string; outcome: "confirmed" | "changed" | "cancelled" | "waiting"};
-export function reportMessage(date: string, entries: ReportEntry[]): Outgoing {
-    const names = (outcome: ReportEntry["outcome"]) => entries.filter((entry) => entry.outcome === outcome).map((entry) => entry.name).join(", ") || "ninguém";
-    return {type: "template", template: {name: REPORT_TEMPLATE, language: {code: TEMPLATE_LANGUAGE}, components: [
-        {type: "body", parameters: parameters([shortDate(date), names("confirmed"), names("changed"), names("cancelled"), names("waiting")])},
-    ]}};
 }
 
 export const thanks = (booking: Booking) => text(`Obrigada, ${firstName(booking.clientName)}! 💅\nSeu horário está confirmado: ${when(booking)}.\nEstarei te esperando!`);

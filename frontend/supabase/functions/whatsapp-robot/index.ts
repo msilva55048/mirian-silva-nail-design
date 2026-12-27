@@ -1,13 +1,13 @@
 import {createClient} from "npm:@supabase/supabase-js@2.110.8";
-import {type DailyStore, runDaily, runReport} from "./daily.ts";
+import {type DailyStore, runDaily} from "./daily.ts";
 import {answer, incomingMessages, type Store} from "./flow.ts";
-import {BIRTHDAY_TEMPLATE, type Booking, confirmationMessage, confirmationTemplateDefinition, helloMessage, type Outgoing, type ReportEntry, reportMessage, reportTemplateDefinition, type Slot} from "./messages.ts";
+import {BIRTHDAY_TEMPLATE, type Booking, confirmationMessage, confirmationTemplateDefinition, helloMessage, type Outgoing, type Slot} from "./messages.ts";
 import {samePhone, sameText, validSignature} from "./security.ts";
 
 /**
  * Robô de confirmação pelo WhatsApp (API oficial da Meta).
  * Modo "test": conversa apenas com o telefone de teste. Modo "on": envia as confirmações,
- * o relatório e o aniversário, só para quem aceitou no site (a trava fica no banco).
+ * e o aniversário, só para quem aceitou no site (a trava fica no banco).
  */
 type Settings = {mode: "off" | "test" | "on"; app_id: string; phone_number_id: string; waba_id: string; test_phone: string; owner_phone: string; verify_token: string; trigger_secret: string};
 type BookingRow = {id: string; client_name: string; service_name: string; appointment_date: string; start_time: string; phone: string};
@@ -85,11 +85,9 @@ async function birthdayFields(settings: Settings) {
 
 function dailyStore(settings: Settings): DailyStore {
     return {
-        ownerPhone: settings.owner_phone,
         confirmationQueue: async () => (await rpc<BookingRow[]>("whatsapp_robot_confirmation_queue")).map((row) => ({...toBooking(row), phone: row.phone})),
         birthdays: async () => (await rpc<Array<{client_id: string; client_name: string; phone: string}>>("whatsapp_robot_birthdays"))
             .map((row) => ({clientId: row.client_id, name: row.client_name, phone: row.phone})),
-        report: (date) => rpc<ReportEntry[]>("whatsapp_robot_report", {p_date: date}),
         birthdayFields: () => birthdayFields(settings),
         async claim(kind, ref, target) {
             const {data, error} = await admin.from("whatsapp_robot_sends").insert({kind, ref, target}).select("id").single();
@@ -104,8 +102,8 @@ function dailyStore(settings: Settings): DailyStore {
     };
 }
 
-/** Data de hoje (ou daqui a alguns dias) em São Paulo, no formato AAAA-MM-DD. */
-const localDate = (days = 0) => new Intl.DateTimeFormat("en-CA", {timeZone: "America/Sao_Paulo"}).format(Date.now() + days * 86_400_000);
+/** Data de hoje em São Paulo, no formato AAAA-MM-DD. */
+const localDate = () => new Intl.DateTimeFormat("en-CA", {timeZone: "America/Sao_Paulo"}).format(Date.now());
 
 type DeliveryStatus = {id?: string; status?: string; errors?: Array<{code?: number; title?: string; error_data?: {details?: string}}>};
 
@@ -140,10 +138,9 @@ async function receive(settings: Settings, body: unknown) {
 async function command(settings: Settings, action: unknown) {
     if (settings.mode === "off") return json({error: "O robô está desligado."}, 409);
     if (!token()) return json({error: "Falta WHATSAPP_TOKEN."}, 503);
-    if (action === "daily" || action === "report") {
+    if (action === "daily") {
         if (settings.mode !== "on") return json({error: "O robô não está no ar."}, 409);
-        const store = dailyStore(settings);
-        return json(action === "daily" ? await runDaily(store, localDate().slice(0, 4)) : await runReport(store, localDate(1)));
+        return json(await runDaily(dailyStore(settings), localDate().slice(0, 4)));
     }
     if (action === "setup") {
         if (!appSecret()) return json({error: "Falta WHATSAPP_APP_SECRET."}, 503);
@@ -151,8 +148,7 @@ async function command(settings: Settings, action: unknown) {
         const webhook = await graph(`${settings.app_id}/subscriptions`, {object: "whatsapp_business_account", callback_url: callback, verify_token: settings.verify_token, fields: "messages"}, `${settings.app_id}|${appSecret()}`);
         const account = await graph(`${settings.waba_id}/subscribed_apps`, {});
         const confirmation = await graph(`${settings.waba_id}/message_templates`, confirmationTemplateDefinition);
-        const report = await graph(`${settings.waba_id}/message_templates`, reportTemplateDefinition);
-        return json({webhook: webhook.error ?? "ok", conta: account.error ?? "ok", confirmacao: confirmation.error ?? confirmation.data.status, relatorio: report.error ?? report.data.status});
+        return json({webhook: webhook.error ?? "ok", conta: account.error ?? "ok", confirmacao: confirmation.error ?? confirmation.data.status});
     }
     if (action === "templates") {
         const list = await graph(`${settings.waba_id}/message_templates?fields=name,status,category,rejected_reason&limit=50`);
@@ -175,13 +171,6 @@ async function command(settings: Settings, action: unknown) {
             if (!result.ok) return json({error: result.error}, 502);
         }
         return json({ok: true, enviadas: messages.length});
-    }
-    if (action === "report-test") {
-        const {data, error} = await admin.from("whatsapp_robot_outcomes").select("outcome, appointments(client_name, appointment_date)").gte("updated_at", new Date(Date.now() - 86_400_000).toISOString()).order("updated_at");
-        const rows = (data ?? []) as unknown as Array<{outcome: ReportEntry["outcome"]; appointments: {client_name: string; appointment_date: string}}>;
-        if (error || !rows.length) return json({error: error?.message ?? "Nenhuma resposta nas últimas 24 horas."}, 409);
-        const result = await send(settings, settings.test_phone, reportMessage(rows[0].appointments.appointment_date, rows.map((row) => ({name: row.appointments.client_name, outcome: row.outcome}))));
-        return json(result.error ? {error: result.error} : {ok: true}, result.ok ? 200 : 502);
     }
     return json({error: "Ação desconhecida."}, 400);
 }
