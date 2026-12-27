@@ -1,6 +1,7 @@
 import {createPortal} from "react-dom";
 import {formatBrazilianPhone} from "../../../shared/domain";
 import {type AdminPanelModel} from "../hooks/useAdminPanel";
+import {maskBirthDate} from "../../public/birthDate";
 
 /** Edição do cadastro e anamnese. */
 export function ClientEditorFlow({admin}: {admin: AdminPanelModel}) {
@@ -78,7 +79,7 @@ export function ClientEditorFlow({admin}: {admin: AdminPanelModel}) {
                                         onChange={(event) =>
                                             updateClientAnamnesisField(
                                                 "birthDate",
-                                                event.target.value,
+                                                maskBirthDate(event.target.value),
                                             )
                                         }
                                         placeholder="Ex.: 15/08/1990"
