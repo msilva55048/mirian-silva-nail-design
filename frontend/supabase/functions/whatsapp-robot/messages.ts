@@ -49,6 +49,13 @@ export const chargeTemplateDefinition = {
     ],
 };
 const parameters = (values: string[]) => values.map((value) => ({type: "text", text: value.replace(/\s+/g, " ").trim() || "-"}));
+export function chargeMessage(booking: Booking, priceCents: number): Outgoing {
+    const price = new Intl.NumberFormat("pt-BR", {style: "currency", currency: "BRL"}).format(priceCents / 100);
+    return {type: "template", template: {name: chargeTemplateDefinition.name, language: {code: TEMPLATE_LANGUAGE}, components: [
+        {type: "body", parameters: parameters([firstName(booking.clientName), booking.serviceName, price])},
+        {type: "button", sub_type: "url", index: "0", parameters: [{type: "text", text: booking.id}]},
+    ]}};
+}
 export function confirmationMessage(booking: Booking): Outgoing {
     const reply = (index: number, action: string) => ({type: "button", sub_type: "quick_reply", index: String(index), parameters: [{type: "payload", payload: `${action}:${booking.id}`}]});
     return {type: "template", template: {name: CONFIRMATION_TEMPLATE, language: {code: TEMPLATE_LANGUAGE}, components: [

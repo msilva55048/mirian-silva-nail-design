@@ -1,7 +1,7 @@
 import {createClient} from "npm:@supabase/supabase-js@2.110.8";
 import {type DailyStore, runDaily} from "./daily.ts";
 import {answer, incomingMessages, type Store} from "./flow.ts";
-import {BIRTHDAY_TEMPLATE, type Booking, chargeTemplateDefinition, confirmationMessage, confirmationTemplateDefinition, helloMessage, type Outgoing, type Slot} from "./messages.ts";
+import {BIRTHDAY_TEMPLATE, type Booking, chargeMessage, chargeTemplateDefinition, confirmationMessage, confirmationTemplateDefinition, helloMessage, type Outgoing, type Slot} from "./messages.ts";
 import {samePhone, sameText, validSignature} from "./security.ts";
 
 /**
@@ -157,6 +157,15 @@ async function command(settings: Settings, action: unknown) {
     if (action === "charge-template") {
         const created = await graph(`${settings.waba_id}/message_templates`, chargeTemplateDefinition);
         return json(created.error ? {error: created.error} : {status: created.data.status, category: created.data.category});
+    }
+    if (action === "charge-test") {
+        // Amostra da cobrança: só o telefone de teste, com o agendamento mais novo dele.
+        const own = (await rpc<BookingRow[]>("whatsapp_robot_bookings")).filter((item) => samePhone(item.phone, settings.test_phone));
+        const {data: latest} = await admin.from("appointments").select("id, price_cents").in("id", own.map((item) => item.id)).order("created_at", {ascending: false}).limit(1).maybeSingle();
+        const row = own.find((item) => item.id === latest?.id);
+        if (!row || latest?.price_cents == null) return json({error: "Nenhum agendamento com valor para o telefone de teste."}, 409);
+        const result = await send(settings, settings.test_phone, chargeMessage(toBooking(row), latest.price_cents));
+        return json(result.ok ? {ok: true} : {error: result.error}, result.ok ? 200 : 502);
     }
     if (action === "health") {
         // Só leitura: o que a própria Meta diz sobre a conta e o número (bloqueios e motivo).
