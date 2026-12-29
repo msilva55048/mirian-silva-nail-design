@@ -1,7 +1,7 @@
 import {createClient} from "npm:@supabase/supabase-js@2.110.8";
 import {type DailyStore, runDaily} from "./daily.ts";
 import {answer, incomingMessages, type Store} from "./flow.ts";
-import {BIRTHDAY_TEMPLATE, type Booking, chargeMessage, chargeTemplateDefinition, confirmationMessage, confirmationTemplateDefinition, helloMessage, type Outgoing, type Slot} from "./messages.ts";
+import {BIRTHDAY_TEMPLATE, type Booking, chargeInOpenChat, chargeMessage, chargeTemplateDefinition, confirmationMessage, confirmationTemplateDefinition, helloMessage, type Outgoing, type Slot} from "./messages.ts";
 import {samePhone, sameText, validSignature} from "./security.ts";
 
 /**
@@ -164,7 +164,9 @@ async function command(settings: Settings, action: unknown) {
         const {data: latest} = await admin.from("appointments").select("id, price_cents").in("id", own.map((item) => item.id)).order("created_at", {ascending: false}).limit(1).maybeSingle();
         const row = own.find((item) => item.id === latest?.id);
         if (!row || latest?.price_cents == null) return json({error: "Nenhum agendamento com valor para o telefone de teste."}, 409);
-        const result = await send(settings, settings.test_phone, chargeMessage(toBooking(row), latest.price_cents));
+        let result = await send(settings, settings.test_phone, chargeMessage(toBooking(row), latest.price_cents));
+        // Modelo ainda em análise: vai o mesmo texto pela conversa aberta.
+        if (!result.ok) result = await send(settings, settings.test_phone, chargeInOpenChat(toBooking(row), latest.price_cents));
         return json(result.ok ? {ok: true} : {error: result.error}, result.ok ? 200 : 502);
     }
     if (action === "health") {

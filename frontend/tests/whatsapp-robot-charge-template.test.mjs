@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
 import {readFileSync} from "node:fs";
-import {chargeMessage, chargeTemplateDefinition} from "../supabase/functions/whatsapp-robot/messages.ts";
+import {chargeInOpenChat, chargeMessage, chargeTemplateDefinition} from "../supabase/functions/whatsapp-robot/messages.ts";
 
 test("modelo de cobrança do Pix: texto aprovado pelo Mo, utilidade, com botão para o site", () => {
     const [body, buttons] = chargeTemplateDefinition.components;
@@ -32,4 +32,11 @@ test("o teste da cobrança só vai para o telefone de teste", () => {
     assert.match(action, /samePhone\(item\.phone, settings\.test_phone\)/);
     assert.match(action, /send\(settings, settings\.test_phone, chargeMessage\(/);
     assert.doesNotMatch(action.replaceAll("send(settings, settings.test_phone", ""), /send\(settings/);
+});
+
+test("na conversa aberta, a amostra usa o mesmo texto do modelo e o link do agendamento", () => {
+    const sent = chargeInOpenChat({id: "abc", clientName: "Ana Souza", serviceName: "Reparo", date: "2027-01-04", time: "09:00:00"}, 1000);
+    assert.match(sent.interactive.body.text, /Olá, Ana! ✨/);
+    assert.match(sent.interactive.body.text, /💰 Valor: R\$\s10,00/);
+    assert.deepEqual(sent.interactive.action.parameters, {display_text: "Pagar com Pix", url: "https://agendamentosmiriansilva.com.br/?pix=abc"});
 });

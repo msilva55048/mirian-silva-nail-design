@@ -49,10 +49,16 @@ export const chargeTemplateDefinition = {
     ],
 };
 const parameters = (values: string[]) => values.map((value) => ({type: "text", text: value.replace(/\s+/g, " ").trim() || "-"}));
+const money = (cents: number) => new Intl.NumberFormat("pt-BR", {style: "currency", currency: "BRL"}).format(cents / 100);
+/** Mesmo texto fora do modelo: a Meta só aceita se a pessoa escreveu ao robô nas últimas 24 horas. */
+export function chargeInOpenChat(booking: Booking, priceCents: number): Outgoing {
+    const values = [firstName(booking.clientName), booking.serviceName, money(priceCents)];
+    const body = chargeTemplateDefinition.components[0].text!.replace(/\{\{(\d)\}\}/g, (_, index) => values[Number(index) - 1]);
+    return linkButton(body, "Pagar com Pix", `https://agendamentosmiriansilva.com.br/?pix=${booking.id}`);
+}
 export function chargeMessage(booking: Booking, priceCents: number): Outgoing {
-    const price = new Intl.NumberFormat("pt-BR", {style: "currency", currency: "BRL"}).format(priceCents / 100);
     return {type: "template", template: {name: chargeTemplateDefinition.name, language: {code: TEMPLATE_LANGUAGE}, components: [
-        {type: "body", parameters: parameters([firstName(booking.clientName), booking.serviceName, price])},
+        {type: "body", parameters: parameters([firstName(booking.clientName), booking.serviceName, money(priceCents)])},
         {type: "button", sub_type: "url", index: "0", parameters: [{type: "text", text: booking.id}]},
     ]}};
 }
