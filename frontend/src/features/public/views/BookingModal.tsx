@@ -1,4 +1,4 @@
-import {useEffect} from "react";
+import {useEffect, useRef} from "react";
 import {parseLocalDate} from "../../../shared/calendar";
 import {formatCurrency} from "../../../shared/domain";
 import {isClientBookingDateBlocked} from "../bookingDateRules";
@@ -11,17 +11,18 @@ export function BookingModal({site}: {site: PublicSiteModel}) {
         confirmBooking, editingClientAppointment, getMonthCalendarCells, isCancellingClientAppointment,
         isConfirmingBooking, isLoadingAppointments, moveBookingWeek, moveCalendarMonth, openMonthCalendar,
         referralDiscountAppliesToCurrentBooking, selectBookingDate, selectedDate,
-        selectedServiceDiscountedPriceCents, selectedTime, setBookingError, setSelectedTime, showMonthCalendar,
+        selectedService, selectedServiceDiscountedPriceCents, selectedTime, setBookingError, setSelectedTime, showMonthCalendar,
         today, visibleWeekDates, weekReferenceDate,
     } = site;
 
-    // A escolha abre dentro da página: leva a tela para o começo dela.
+    // O calendário abre abaixo dos serviços: ao escolher um, leva a tela até ele.
+    const calendarRef = useRef<HTMLDivElement>(null);
     useEffect(() => {
-        if (bookingStep === 2) document.querySelector(".home--client-panel")?.scrollTo({top: 0});
-    }, [bookingStep]);
+        if (bookingStep === 2) calendarRef.current?.scrollIntoView({behavior: "smooth", block: "start"});
+    }, [bookingStep, selectedService]);
 
     return (
-        bookingStep === 2 && <div className="booking-modal">
+        bookingStep === 2 && <div ref={calendarRef} className="booking-modal">
             <div className="booking-modal__content">
                 <button
                     className="booking-modal__close"

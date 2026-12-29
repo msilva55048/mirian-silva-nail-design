@@ -102,8 +102,10 @@ export function canServiceUseClientStart(
     if (start >= 19 * 60 && start + agendaDuration > protectedEnd) {
         return false;
     }
-    if (start === 13 * 60 && serviceName !== undefined) {
-        const normalizedName = serviceName.trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    const normalizedName = serviceName?.trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    // A partir de 2027, terça ao meio-dia não é oferecida à cliente.
+    if (start === 12 * 60 && usesTuesday2027Schedule(context.date)) return false;
+    if (start === 13 * 60 && normalizedName !== undefined) {
         if (!normalizedName.startsWith('esmaltacao') && !normalizedName.startsWith('alongamento')) return false;
     }
     if (context.fixedStarts.includes(start)) return true;
