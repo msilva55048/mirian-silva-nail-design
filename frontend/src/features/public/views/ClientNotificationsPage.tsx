@@ -39,7 +39,7 @@ export function ClientNotificationsPage({site}: {site: PublicSiteModel}) {
                 <h2>Notificações</h2>
                 <div className="client-notification-push-control">
                     <div className="client-notification-push-control__copy"><strong>Ativar notificações</strong><span>{clientPushState === "active" ? "Notificações ativadas" : clientPushState === "loading" ? "Verificando status..." : clientPushState === "ios-home-screen" ? "Adicione à Tela de Início para ativar" : "Notificações desativadas"}</span></div>
-                    <button type="button" role="switch" aria-checked={clientPushState === "active"} aria-label={clientPushState === "active" ? "Desativar notificações" : "Ativar notificações"} className={`client-notification-push-toggle${clientPushState === "active" ? " is-active" : ""}`} disabled={clientPushState === "loading"} onClick={() => void toggleClientPush()} />
+                    <button type="button" role="switch" aria-checked={clientPushState === "active"} aria-label={clientPushState === "active" ? "Notificações ativadas" : "Ativar notificações"} className={`client-notification-push-toggle${clientPushState === "active" ? " is-active" : ""}`} disabled={clientPushState === "loading" || clientPushState === "active"} onClick={() => void toggleClientPush()} />
                 </div>
                 {clientPushError && <p className="client-push-hint" role="status">{clientPushError}</p>}
 

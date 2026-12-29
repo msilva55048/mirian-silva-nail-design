@@ -29,7 +29,7 @@ test("controle ADM usa serviço e estado real da subscription ADM", () => {
   assert.match(app, /onClick=\{\(\) => void toggleAdminPush\(\)\}/);
   assert.match(adminPush, /invoke\("admin-web-push"/);
   assert.match(adminPush, /sendSubscription\("status", subscription\)/);
-  assert.match(adminPush, /sendSubscription\("unsubscribe", subscription\)/);
+  assert.doesNotMatch(adminPush, /sendSubscription\("unsubscribe", subscription\)/);
   assert.match(edgePush, /admin_push_subscriptions/);
 });
 

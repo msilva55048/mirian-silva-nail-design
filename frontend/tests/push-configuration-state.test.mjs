@@ -51,11 +51,10 @@ test("ADM começa em loading e nunca transforma falha de status em falso desativ
     assert.match(app, /state !== "enabled"\) throw new Error\("O backend não confirmou a ativação neste aparelho\."\)/);
 });
 
-test("ADM aguarda Service Worker ativo e confirma o escopo no backend após ativação e desativação", () => {
+test("ADM aguarda Service Worker ativo e confirma o escopo no backend após a ativação", () => {
     assert.match(admin, /await navigator\.serviceWorker\.ready/);
     assert.match(admin, /getRegistration\(\)/);
     assert.match(admin, /await isAdminSubscriptionRegistered\(subscription\)/);
-    assert.match(admin, /backend ainda reconhece as notificações ADM como ativas/);
     assert.match(admin, /HTTP \$\{context\.status\}/);
     assert.match(admin, /URL redigida/);
 });

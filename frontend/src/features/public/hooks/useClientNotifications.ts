@@ -1,7 +1,6 @@
 import {useEffect} from "react";
 import {
     type ClientPushState,
-    disableClientPush,
     enableClientPush,
     getClientPushState,
     isClientPushRegistered,
@@ -71,13 +70,13 @@ export function useClientNotifications(site: ClientSessionState & ClientNotifica
     }
 
     async function toggleClientPush() {
-        if (clientPushState === "loading") return;
+        if (clientPushState === "loading" || clientPushState === "active") return;
         setClientPushError("");
-        if (clientPushState !== "active" && isIOSDevice() && !isStandaloneDisplay()) { setShowIosPushGuide(true); return; }
+        if (isIOSDevice() && !isStandaloneDisplay()) { setShowIosPushGuide(true); return; }
         setClientPushState("loading");
         try {
-            if (clientPushState === "active") { await disableClientPush(); setClientPushState("inactive"); }
-            else { await enableClientPush(); setClientPushState(await isClientPushRegistered() ? "active" : "inactive"); }
+            await enableClientPush();
+            setClientPushState(await isClientPushRegistered() ? "active" : "inactive");
         } catch (error) {
             setClientPushState(await getClientPushState().catch((): ClientPushState => "error"));
             setClientPushError(error instanceof Error ? error.message : "Não foi possível ativar os lembretes.");

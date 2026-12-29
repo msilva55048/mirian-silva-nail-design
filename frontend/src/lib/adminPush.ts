@@ -25,7 +25,7 @@ async function getRegistration(createIfMissing = false) {
     return activeRegistration;
 }
 
-async function sendSubscription(action: "subscribe" | "unsubscribe" | "status", subscription: PushSubscription) {
+async function sendSubscription(action: "subscribe" | "status", subscription: PushSubscription) {
     const {data, error} = await supabase.functions.invoke("admin-web-push", {
         body: {action, subscription: subscription.toJSON()},
     });
@@ -96,17 +96,5 @@ export async function enableAdminPush() {
     } catch (error) {
         if (!current) await subscription.unsubscribe();
         throw error;
-    }
-}
-
-export async function disableAdminPush() {
-    if (!isWebPushSupported()) return;
-    const registration = await getRegistration();
-    if (!registration) return;
-    const subscription = await registration.pushManager.getSubscription();
-    if (!subscription) return;
-    await sendSubscription("unsubscribe", subscription);
-    if (await isAdminSubscriptionRegistered(subscription)) {
-        throw new Error("O backend ainda reconhece as notificações ADM como ativas.");
     }
 }

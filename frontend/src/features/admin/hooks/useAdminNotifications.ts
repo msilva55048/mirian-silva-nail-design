@@ -1,4 +1,4 @@
-import {type AdminPushState, disableAdminPush, enableAdminPush, getAdminPushState} from "../../../lib/adminPush";
+import {type AdminPushState, enableAdminPush, getAdminPushState} from "../../../lib/adminPush";
 import {supabase} from "../../../lib/supabase";
 import {type AdminSessionState} from "../state/useAdminSessionState";
 import {type AdminReferral} from "../types";
@@ -11,7 +11,7 @@ export function useAdminNotifications(admin: AdminSessionState) {
     } = admin;
 
     async function toggleAdminPush() {
-        if (isUpdatingAdminPush || adminPushState === "loading" || adminPushState === "unsupported" || adminPushState === "configuration-error" || adminPushState === "blocked") return;
+        if (isUpdatingAdminPush || adminPushState === "enabled" || adminPushState === "loading" || adminPushState === "unsupported" || adminPushState === "configuration-error" || adminPushState === "blocked") return;
         setIsUpdatingAdminPush(true);
         setAdminPushMessage("");
 
@@ -21,13 +21,6 @@ export function useAdminNotifications(admin: AdminSessionState) {
                 const state = await getAdminPushState();
                 setAdminPushState(state);
                 setAdminPushMessage(state === "enabled" ? "Notificações confirmadas neste aparelho." : "");
-            } else if (adminPushState === "enabled") {
-                setAdminPushState("loading");
-                await disableAdminPush();
-                const state = await getAdminPushState();
-                if (state === "enabled") throw new Error("O backend ainda informa que este aparelho está inscrito no escopo ADM.");
-                setAdminPushState(state);
-                setAdminPushMessage("Notificações desativadas neste aparelho.");
             } else {
                 setAdminPushState("loading");
                 await enableAdminPush();

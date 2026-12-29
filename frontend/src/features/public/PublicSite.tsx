@@ -17,6 +17,7 @@ import {OpportunityModal} from "./views/OpportunityModal";
 import {PasswordRecoveryRequestModal} from "./views/PasswordRecoveryRequestModal";
 import {PasswordRecoveryResetModal} from "./views/PasswordRecoveryResetModal";
 import {ReminderModal} from "./views/ReminderModal";
+import {ClientPushGate} from "./views/ClientPushGate";
 import {WhatsAppConsentModal} from "./views/WhatsAppConsentModal";
 
 export function PublicSite() {
@@ -52,6 +53,9 @@ export function PublicSite() {
 
                     {/* Obrigatório: cobre qualquer tela da cliente até ela preencher a data e aceitar. */}
                     <WhatsAppConsentModal userId={clientUserId}/>
+
+                    {/* Obrigatório: sem o sino ativo neste aparelho, a cliente não passa. */}
+                    <ClientPushGate userId={clientUserId} onActivated={() => site.setClientPushState("active")}/>
 
                 </div>
 

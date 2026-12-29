@@ -28,7 +28,7 @@ async function registration() {
     return active;
 }
 
-async function send(action: "subscribe" | "unsubscribe", subscription: PushSubscription) {
+async function send(action: "subscribe", subscription: PushSubscription) {
     const {error} = await supabase.functions.invoke("client-web-push", {
         body: {action, subscription: subscription.toJSON()},
     });
@@ -69,12 +69,4 @@ export async function enableClientPush() {
         await send("subscribe", subscription);
         if (!await isClientPushRegistered()) throw new Error("O backend não confirmou a ativação das notificações neste aparelho.");
     } catch (error) { if (!current) await subscription.unsubscribe(); throw error; }
-}
-
-export async function disableClientPush() {
-    if (!supported()) return;
-    const subscription = await (await registration()).pushManager.getSubscription();
-    if (!subscription) return;
-    await send("unsubscribe", subscription);
-    if (await isClientPushRegistered()) throw new Error("O backend ainda reconhece as notificações como ativas.");
 }

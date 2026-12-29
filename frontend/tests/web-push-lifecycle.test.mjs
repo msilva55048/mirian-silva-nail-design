@@ -42,7 +42,7 @@ for (const scope of ['client', 'admin']) {
     const title = scope === 'client' ? 'Client' : 'Admin';
     const enabled = scope === 'client' ? 'active' : 'enabled';
     const disabled = scope === 'client' ? 'inactive' : 'disabled';
-    const get = `get${title}PushState`, enable = `enable${title}Push`, disable = `disable${title}Push`;
+    const get = `get${title}PushState`, enable = `enable${title}Push`;
     for (const [options, expected] of [[{supported: false}, 'unsupported'], [{configured: false}, 'configuration-error'], [{permission: 'denied'}, 'blocked'], [{permission: 'default'}, disabled]]) {
         test(`${scope}: state ${expected} never prompts or subscribes automatically`, async () => {
             const h = setup(scope, options);
@@ -86,14 +86,11 @@ for (const scope of ['client', 'admin']) {
         await assert.rejects(existing.api[enable](), /Backend/);
         assert(!existing.events.includes('physical-unsubscribe'));
     });
-    test(`${scope}: disabling preserves physical subscription used by the other scope`, async () => {
-        const h = setup(scope, {registered: true}); h.state.subscription = h.subscription;
-        await h.api[disable]();
-        assert.equal(await h.api[get](), disabled);
-        assert.equal(h.state.subscription, h.subscription);
-        assert(!h.events.includes('physical-unsubscribe'));
+    test(`${scope}: once active there is no way to disable`, async () => {
+        const h = setup(scope);
+        assert.equal(h.api[`disable${title}Push`], undefined);
     });
-    test(`${scope}: backend failures are propagated rather than reported as disabled`, async () => {
+    test(`${scope}: backend failures are propagated rather than reported as inactive`, async () => {
         const h = setup(scope, {backendError: true}); h.state.subscription = h.subscription;
         await assert.rejects(h.api[get](), /Backend/);
     });
