@@ -28,7 +28,7 @@ test('database: same rule for booking, direct writes and waitlist', async () => 
         returns boolean language sql as $$ select true $$;
       create table public.appointments(appointment_date date, start_time time, service_name text);
     `);
-    await db.exec(await readFile(new URL('../supabase/migrations/20261229234000_close_tuesday_noon.sql', import.meta.url), 'utf8'));
+    await db.exec(await readFile(new URL('../supabase/migrations/20261229234256_close_tuesday_noon.sql', import.meta.url), 'utf8'));
     const allowed = async (date, time, name) => (await db.query(
       'select client_booking_start_allowed($1,$2,$3,90,null) as ok', [date, time, name])).rows[0].ok;
     assert.equal(await allowed('2027-01-05', '12:00', gel), false);
