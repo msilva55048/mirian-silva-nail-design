@@ -7,7 +7,8 @@ test("modelo de cobrança do Pix: texto aprovado pelo Mo, utilidade, com botão 
     const [body, buttons] = chargeTemplateDefinition.components;
     assert.equal(chargeTemplateDefinition.category, "UTILITY");
     assert.match(body.text, /Segue o Pix do seu atendimento de hoje comigo\./);
-    assert.match(body.text, /avisar no meu WhatsApp pessoal/);
+    assert.match(body.text, /copie o código Pix\.\nObrigada! 💕$/);
+    assert.doesNotMatch(body.text, /WhatsApp pessoal/);
     assert.equal(body.example.body_text[0].length, 3);
     assert.equal(buttons.buttons[0].text, "Pagar com Pix");
     assert.equal(buttons.buttons[0].url, "https://agendamentosmiriansilva.com.br/?pix={{1}}");
@@ -21,7 +22,7 @@ test("o envio do modelo para a Meta é uma ação separada, que não manda mensa
 test("mensagem de cobrança leva primeiro nome, serviço, valor do agendamento e o link dele", () => {
     const sent = chargeMessage({id: "abc", clientName: "Ana Souza", serviceName: "Reparo", date: "2027-01-04", time: "09:00:00"}, 1000);
     const [body, button] = sent.template.components;
-    assert.equal(sent.template.name, "cobranca_pix");
+    assert.equal(sent.template.name, "cobranca_pix_atendimento");
     assert.deepEqual(body.parameters.map((item) => item.text.replace(/\s/g, " ")), ["Ana", "Reparo", "R$ 10,00"]);
     assert.deepEqual(button, {type: "button", sub_type: "url", index: "0", parameters: [{type: "text", text: "abc"}]});
 });
