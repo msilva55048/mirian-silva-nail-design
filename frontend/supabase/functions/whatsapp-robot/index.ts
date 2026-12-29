@@ -1,7 +1,7 @@
 import {createClient} from "npm:@supabase/supabase-js@2.110.8";
 import {type DailyStore, runDaily} from "./daily.ts";
 import {answer, incomingMessages, type Store} from "./flow.ts";
-import {BIRTHDAY_TEMPLATE, type Booking, confirmationMessage, confirmationTemplateDefinition, helloMessage, type Outgoing, type Slot} from "./messages.ts";
+import {BIRTHDAY_TEMPLATE, type Booking, chargeTemplateDefinition, confirmationMessage, confirmationTemplateDefinition, helloMessage, type Outgoing, type Slot} from "./messages.ts";
 import {samePhone, sameText, validSignature} from "./security.ts";
 
 /**
@@ -153,6 +153,10 @@ async function command(settings: Settings, action: unknown) {
     if (action === "templates") {
         const list = await graph(`${settings.waba_id}/message_templates?fields=name,status,category,rejected_reason&limit=50`);
         return json(list.error ? {error: list.error} : list.data.data);
+    }
+    if (action === "charge-template") {
+        const created = await graph(`${settings.waba_id}/message_templates`, chargeTemplateDefinition);
+        return json(created.error ? {error: created.error} : {status: created.data.status, category: created.data.category});
     }
     if (action === "health") {
         // Só leitura: o que a própria Meta diz sobre a conta e o número (bloqueios e motivo).

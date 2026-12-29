@@ -36,6 +36,18 @@ export const confirmationTemplateDefinition = {
         ]},
     ],
 };
+/** Cobrança do Pix: por enquanto só o cadastro na Meta; o envio entra depois da aprovação. */
+export const chargeTemplateDefinition = {
+    name: "cobranca_pix", language: TEMPLATE_LANGUAGE, category: "UTILITY",
+    components: [
+        {type: "BODY",
+            text: "Olá, {{1}}! ✨\n\nSegue o Pix do seu atendimento de hoje comigo.\n\n💅 Serviço: {{2}}\n💰 Valor: {{3}}\n\nPara pagar, toque no botão abaixo e copie o código Pix.\nDepois de pagar, é só me avisar no meu WhatsApp pessoal. Obrigada! 💕",
+            example: {body_text: [["Ana", "Alongamento", "R$ 150,00"]]}},
+        {type: "BUTTONS", buttons: [
+            {type: "URL", text: "Pagar com Pix", url: "https://agendamentosmiriansilva.com.br/?pix={{1}}", example: ["https://agendamentosmiriansilva.com.br/?pix=exemplo"]},
+        ]},
+    ],
+};
 const parameters = (values: string[]) => values.map((value) => ({type: "text", text: value.replace(/\s+/g, " ").trim() || "-"}));
 export function confirmationMessage(booking: Booking): Outgoing {
     const reply = (index: number, action: string) => ({type: "button", sub_type: "quick_reply", index: String(index), parameters: [{type: "payload", payload: `${action}:${booking.id}`}]});
