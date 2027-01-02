@@ -55,7 +55,7 @@ export function useAdminPanel() {
     const services = useServiceSettings({...sessionState, ...servicesState});
     const navigation = useAdminNavigation({...sessionState, ...agendaState, ...manualState});
     useAdminBack({...sessionState, ...editorState, ...clientsState, ...history, ...navigation});
-    const editorView = useAppointmentEditorView({...editorState, ...editor});
+    const editorView = useAppointmentEditorView({...sessionState, ...editorState, ...editor});
     const cards = useAgendaCards({...sessionState, ...editorState, ...scheduleState, ...editor, ...clientList, ...finance, ...messages, ...blocks, ...editorView});
 
     return {

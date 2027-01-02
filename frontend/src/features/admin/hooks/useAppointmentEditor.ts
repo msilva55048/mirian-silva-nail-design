@@ -269,7 +269,11 @@ export function useAppointmentEditor(admin: AdminSessionState & AdminAgendaState
             setAppointmentEditError("Informe nome completo e telefone válido.");
             return;
         }
-        if (appointmentConflicts(selectedAdminAppointment.id, editAppointmentDate, editAppointmentTime, service.duration_minutes)) {
+        // Como o banco: trocar só o serviço (mesma duração) não mexe no período ocupado.
+        const intervalChanged = selectedAdminAppointment.appointment_date !== editAppointmentDate
+            || selectedAdminAppointment.start_time.slice(0, 5) !== editAppointmentTime.slice(0, 5)
+            || selectedAdminAppointment.duration_minutes !== service.duration_minutes;
+        if (intervalChanged && appointmentConflicts(selectedAdminAppointment.id, editAppointmentDate, editAppointmentTime, service.duration_minutes)) {
             setAppointmentEditError("O novo período entra em conflito com outro agendamento ou bloqueio.");
             return;
         }

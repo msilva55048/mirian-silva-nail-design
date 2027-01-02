@@ -1,28 +1,49 @@
 import {formatDateForInput} from "../../../shared/domain";
+import {ServicePicker} from "../../shared/ServicePicker";
+import {type AdminSessionState} from "../state/useAdminSessionState";
 import {type AppointmentEditor} from "../hooks/useAppointmentEditor";
 import {type AppointmentEditorState} from "../state/useAppointmentEditorState";
 import {formatAdminDate} from "../utils";
 
 /** Desenha a edição de um agendamento. */
-export function useAppointmentEditorView(admin: AppointmentEditorState & AppointmentEditor) {
+export function useAppointmentEditorView(admin: Pick<AdminSessionState, "adminServices"> & AppointmentEditorState & AppointmentEditor) {
     const {
-        appointmentConfirmation, appointmentEditError, cancelAppointment, confirmCancelAppointment,
+        adminServices, appointmentConfirmation, appointmentEditError, cancelAppointment, confirmCancelAppointment,
         confirmDeleteAppointment, deleteConfirmedAppointmentFromHistory, deletingConfirmedAppointmentId,
         editAppointmentAvailableTimes, editAppointmentDate, editAppointmentTime, editCalendarMonth,
         editCanAnticipatePastDate, editSelectedService, editVisibleWeekDates, editWeekReferenceDate,
         getEditAppointmentMonthCells, isCancellingAdminAppointment, isSavingAppointment,
         moveEditAppointmentWeek, openEditAppointmentMonthCalendar, saveAppointmentChanges,
         selectedAdminAppointment, selectEditAppointmentDate, setAppointmentConfirmation,
-        setAppointmentEditError, setEditAppointmentTime, setEditCalendarMonth, setSelectedAdminAppointment,
+        setAppointmentEditError, setEditAppointmentService, setEditAppointmentTime, setEditCalendarMonth, setSelectedAdminAppointment,
         setShowEditDateTimePicker, showEditDateTimePicker, showEditMonthCalendar,
     } = admin;
 
     const renderSelectedAppointmentEditor = () => selectedAdminAppointment ? (
                     <div className="admin-appointment-edit-backdrop admin-client-flow-backdrop">
                         <section className="admin-modal admin-appointment-edit-modal" role="region" aria-labelledby="admin-appointment-edit-title">
-                            <div className="admin-modal__header"><div><h2 id="admin-appointment-edit-title">Editar data e horário</h2></div><button className="admin-modal__close" type="button" aria-label="Fechar edição do agendamento" onClick={() => setSelectedAdminAppointment(null)}>×</button></div>
+                            <div className="admin-modal__header"><div><h2 id="admin-appointment-edit-title">Editar agendamento</h2></div><button className="admin-modal__close" type="button" aria-label="Fechar edição do agendamento" onClick={() => setSelectedAdminAppointment(null)}>×</button></div>
                             <div className="admin-modal__body">
                                 <div className="admin-edit-form">
+                                    {editAppointmentDate >= formatDateForInput(new Date()) && (
+                                        <div className="admin-edit-form__full">
+                                            <ServicePicker
+                                                variant="minimal"
+                                                label="Serviço"
+                                                placeholder={editSelectedService?.name}
+                                                services={adminServices
+                                                    .filter((service) => service.is_active || service.name === editSelectedService?.name)
+                                                    .map((service) => ({id: Number(service.id), name: service.name}))}
+                                                value={String(adminServices.find((service) => service.name === editSelectedService?.name)?.id ?? "")}
+                                                onChange={(serviceId) => {
+                                                    const service = adminServices.find((item) => String(item.id) === serviceId);
+                                                    if (!service) return;
+                                                    setEditAppointmentService(service.name);
+                                                    setAppointmentEditError("");
+                                                }}
+                                            />
+                                        </div>
+                                    )}
                                     <div className="admin-edit-date-time admin-edit-form__full">
                                         <span className="admin-edit-date-time__label">Data e hora</span>
 
