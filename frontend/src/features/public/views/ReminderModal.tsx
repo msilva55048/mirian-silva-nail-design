@@ -12,7 +12,7 @@ export function ReminderModal({site}: {site: PublicSiteModel}) {
                 <section className="client-reminder-modal" role="dialog" aria-modal="true" aria-labelledby="client-reminder-title">
                     <header className="client-reminder-modal__header">
                         <img src="/logo-mirian.png?v=3" alt="" />
-                        <div><strong>Mirian Silva</strong><span>Nail Design</span></div>
+                        <div><strong>Mirian Silva</strong><span>Nail Designer</span></div>
                         <button type="button" className="client-reminder-modal__close" aria-label="Fechar lembrete" onClick={closeReminderModal}>×</button>
                     </header>
                     <div className="client-reminder-modal__body">

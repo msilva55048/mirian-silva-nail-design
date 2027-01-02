@@ -15,7 +15,7 @@ export function LandingHero({site}: {site: PublicSiteModel}) {
                     <span className="brand__symbol">
                         <img
                             src="/logo-mirian-topo.webp"
-                            alt="Logo Mirian Silva Nail Design"
+                            alt="Logo Mirian Silva Nail Designer"
                             style={{
                                 width: "100%",
                                 height: "100%",
@@ -27,7 +27,7 @@ export function LandingHero({site}: {site: PublicSiteModel}) {
                     </span>
                     <span className="brand__text">
                         <strong>Mirian Silva</strong>
-                        <small>Nail Design</small>
+                        <small>Nail Designer</small>
                     </span>
                 </a>
 
@@ -43,7 +43,7 @@ export function LandingHero({site}: {site: PublicSiteModel}) {
 
             <div className="hero__content">
                 <div className="hero__main-content">
-                    <h1>Mirian Silva<span>Nail Design</span></h1>
+                    <h1>Mirian Silva<span>Nail Designer</span></h1>
                     <p className="hero__tagline">Sua beleza merece um cuidado extraordinário.</p>
 
                     <div className="hero__actions">

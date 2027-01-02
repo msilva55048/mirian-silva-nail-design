@@ -53,7 +53,7 @@ export function WhatsAppConsentModal({userId}: {userId: string}) {
             <section className="client-reminder-modal" role="dialog" aria-modal="true" aria-labelledby="whatsapp-consent-title">
                 <header className="client-reminder-modal__header">
                     <img src="/logo-mirian.png?v=3" alt="" />
-                    <div><strong>Mirian Silva</strong><span>Nail Design</span></div>
+                    <div><strong>Mirian Silva</strong><span>Nail Designer</span></div>
                 </header>
                 <div className="client-reminder-modal__body">
                     <h1 id="whatsapp-consent-title">{consent ? "Seus horários pelo WhatsApp" : "Quando é o seu aniversário?"}</h1>

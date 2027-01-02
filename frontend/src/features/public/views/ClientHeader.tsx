@@ -26,9 +26,9 @@ export function ClientHeader({site}: {site: PublicSiteModel}) {
         <header className="client-logged-header">
             <div className="client-logged-header__top">
               <div className="client-logged-header__brand">
-                <img src="/logo-mirian.png?v=3" alt="Mirian Silva Nail Design" />
+                <img src="/logo-mirian.png?v=3" alt="Mirian Silva Nail Designer" />
                 <div>
-                    <strong>Mirian Silva Nail Design</strong>
+                    <strong>Mirian Silva Nail Designer</strong>
                     <span>Olá, {clientProfile?.full_name.split(/\s+/)[0]}</span>
                 </div>
               </div>

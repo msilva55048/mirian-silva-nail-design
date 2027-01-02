@@ -7,10 +7,10 @@ self.addEventListener("push", (event) => {
     try {
         payload = event.data ? event.data.json() : {};
     } catch {
-        payload = {title: "Mirian Silva Nail Design", body: event.data?.text() ?? "Novo evento de agendamento."};
+        payload = {title: "Mirian Silva Nail Designer", body: event.data?.text() ?? "Novo evento de agendamento."};
     }
 
-    const title = payload.title || "Mirian Silva Nail Design";
+    const title = payload.title || "Mirian Silva Nail Designer";
     const options = {
         body: payload.body || "Há uma atualização em seus agendamentos.",
         icon: "/icon-192.png",

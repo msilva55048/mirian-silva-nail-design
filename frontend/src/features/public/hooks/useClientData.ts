@@ -143,7 +143,7 @@ export function useClientData(site: ClientSessionState & ClientFormsState & Clie
 
         const referralUrl = `${MIRIAN_SITE_URL}?${REFERRAL_QUERY_PARAMETER}=${encodeURIComponent(summary.referral_code)}`;
         const message = [
-            "Oi! Quero te indicar a Mirian Silva Nail Design 💅",
+            "Oi! Quero te indicar a Mirian Silva Nail Designer 💅",
             "",
             "Crie sua conta e agende seu horário pelo link:",
             referralUrl,

@@ -13,7 +13,7 @@ export function OpportunityModal({site}: {site: PublicSiteModel}) {
                 <section className="client-reminder-modal waitlist-opportunity-modal" role="dialog" aria-modal="true" aria-labelledby="waitlist-opportunity-title">
                     <header className="client-reminder-modal__header">
                         <img src="/logo-mirian.png?v=3" alt="" />
-                        <div><strong>Mirian Silva</strong><span>Nail Design</span></div>
+                        <div><strong>Mirian Silva</strong><span>Nail Designer</span></div>
                     </header>
                     <div className="client-reminder-modal__body">
                         <h1 id="waitlist-opportunity-title">Vaga disponível na sua semana 💅</h1>

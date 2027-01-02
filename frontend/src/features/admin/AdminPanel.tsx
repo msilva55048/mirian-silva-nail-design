@@ -44,7 +44,7 @@ export function AdminPanel() {
                 <style>{adminStyles + adminEnhancementStyles + adminServiceManagerStyles + adminSevenDaysOnlyStyles + adminAgendaMonthSameSizeStyles + adminMatchedCalendarAndWeekStyles + adminEditDateTimeStyles + adminClientScheduledMetricStyles}</style><style>{`.admin-manual-week-days, .admin-agenda-date-picker__week-days { display:none !important; } .admin-manual-month-calendar { display:block !important; } .admin-manual-week-picker__month button, .admin-manual-week-picker__top > .admin-manual-week-picker__navs { display:none !important; }`}</style>
                 <div className="admin-login">
                     <form className="admin-login__card" onSubmit={handleLogin}>
-                        <div className="admin-login__brand"><img className="admin-login__logo" src="/logo-mirian.png?v=3" alt="Logo Mirian Silva Nail Design"/><div><strong>Mirian Silva</strong><span>Painel administrativo</span></div></div>
+                        <div className="admin-login__brand"><img className="admin-login__logo" src="/logo-mirian.png?v=3" alt="Logo Mirian Silva Nail Designer"/><div><strong>Mirian Silva</strong><span>Painel administrativo</span></div></div>
                         <h1>Acesso da Mirian</h1>
                         <p>Entre com o e-mail e a senha cadastrados no Supabase.</p>
                         {loginError && <p className="admin-login__error">{loginError}</p>}
