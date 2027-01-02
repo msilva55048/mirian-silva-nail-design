@@ -4,6 +4,7 @@ import {supabase} from "../../../lib/supabase";
 import {clearMirianLastAccessMode, setMirianLastAccessMode} from "../../../shared/accessMode";
 import {MIRIAN_ADMIN_EMAIL, type ScheduleTimeOverride} from "../../../shared/domain";
 import {fetchAllRows} from "../../../shared/fetchAllRows";
+import {historyCutoff} from "../adminHistory";
 import {type AdminClientsState} from "../state/useAdminClientsState";
 import {type AdminSessionState} from "../state/useAdminSessionState";
 import {type ManualBookingState} from "../state/useManualBookingState";
@@ -21,7 +22,7 @@ export function useAdminSession(admin: AdminSessionState & ManualBookingState & 
         authBootstrapRef, email, hasLoadedAdminReferralsRef, isAuthenticated, nailRecordLoadVersionRef,
         password, setAdminBlocks, setAdminClientProfiles, setAdminNow, setAdminPushMessage, setAdminPushState,
         setAdminReferrals, setAdminReferralsError, setAdminServices, setAdminTimeOverrides, setAppointments,
-        setIsAuthenticated, setIsCheckingSession, setIsLoading, setIsLoadingAdminReferrals,
+        setIsAuthenticated, setIsCheckingSession, setIsLoading, setIsLoadingAdminReferrals, setIsLoadingHistory,
         setIsLoadingNailRecords, setIsLoggingIn, setLoginError, setManualServiceName, setNailRecords,
         setNotificationClock, setPanelError, setPassword, setShowAdminBackToTop,
     } = admin;
@@ -151,11 +152,19 @@ export function useAdminSession(admin: AdminSessionState & ManualBookingState & 
         });
 
         let hasLoadedAdminData = false;
+        setIsLoadingHistory(true);
         let latestLoad = 0;
         let pendingReload: number | undefined;
 
-        async function loadAdminData() {
+        // "recent": do corte em diante, para a agenda abrir logo. "older": o restante. "all": releituras.
+        async function loadAdminData(part: "recent" | "older" | "all" = "all"): Promise<boolean> {
             const currentLoad = ++latestLoad;
+            const cutoff = historyCutoff(new Date());
+            const byPart = <Query extends {gte: (column: string, value: string) => Query; lt: (column: string, value: string) => Query}>(query: Query, column: "appointment_date" | "block_date") => {
+                if (part === "all") return query;
+                if (column === "appointment_date") return part === "recent" ? query.gte("appointment_date", cutoff) : query.lt("appointment_date", cutoff);
+                return part === "recent" ? query.gte("block_date", cutoff) : query.lt("block_date", cutoff);
+            };
             if (!hasLoadedAdminData) setIsLoading(true);
             setPanelError("");
             const [
@@ -166,15 +175,15 @@ export function useAdminSession(admin: AdminSessionState & ManualBookingState & 
                 {data: timeOverrideData, error: timeOverrideLoadError},
             ] = await Promise.all([
                 (async () => {
-                    const withAnticipation = await fetchAllRows((from, to) => supabase.from("appointments")
+                    const withAnticipation = await fetchAllRows((from, to) => byPart(supabase.from("appointments")
                         .select("id, client_id, client_name, client_phone, client_email, musical_taste, service_name, appointment_date, start_time, duration_minutes, price_cents, original_price_cents, referral_discount_percent, referral_reward_id, is_referred_first_appointment, is_paid, client_hidden, status, confirmation_sent_at, anticipated_from_date, anticipated_from_time, completion_recorded_without_time, created_at")
-                        .order("appointment_date", {ascending: true}).order("start_time", {ascending: true}).order("id").range(from, to));
+                        .order("appointment_date", {ascending: true}).order("start_time", {ascending: true}).order("id"), "appointment_date").range(from, to));
                     if (!withAnticipation.error || !["42703", "PGRST204"].includes(withAnticipation.error.code ?? "")) return withAnticipation;
-                    return fetchAllRows((from, to) => supabase.from("appointments")
+                    return fetchAllRows((from, to) => byPart(supabase.from("appointments")
                         .select("id, client_id, client_name, client_phone, client_email, musical_taste, service_name, appointment_date, start_time, duration_minutes, price_cents, original_price_cents, referral_discount_percent, referral_reward_id, is_referred_first_appointment, is_paid, client_hidden, status, confirmation_sent_at, created_at")
-                        .order("appointment_date", {ascending: true}).order("start_time", {ascending: true}).order("id").range(from, to));
+                        .order("appointment_date", {ascending: true}).order("start_time", {ascending: true}).order("id"), "appointment_date").range(from, to));
                 })(),
-                fetchAllRows((from, to) => supabase.rpc("admin_list_schedule_blocks", {p_block_date: null}).order("block_date").order("start_time").order("id").range(from, to)),
+                fetchAllRows((from, to) => byPart(supabase.rpc("admin_list_schedule_blocks", {p_block_date: null}).order("block_date").order("start_time").order("id"), "block_date").range(from, to)),
                 supabase.from("services")
                     .select("id, name, description, duration_minutes, price_cents, display_order, is_active")
                     .order("price_cents", {ascending: false})
@@ -189,7 +198,7 @@ export function useAdminSession(admin: AdminSessionState & ManualBookingState & 
             ]);
 
             // Uma leitura mais nova já está a caminho: ignora a resposta atrasada.
-            if (currentLoad !== latestLoad) return;
+            if (currentLoad !== latestLoad) return false;
 
             if (timeOverrideLoadError) {
                 console.warn("Exceções de horário ainda não disponíveis no ADM:", timeOverrideLoadError);
@@ -199,7 +208,14 @@ export function useAdminSession(admin: AdminSessionState & ManualBookingState & 
                 console.error("Erro ao carregar painel:", appointmentError || blockLoadError || serviceLoadError || clientProfileLoadError);
                 setPanelError("Não foi possível carregar os dados do painel. Atualize a página.");
                 setIsLoading(false);
-                return;
+                return false;
+            }
+
+            if (part === "older") {
+                setAppointments((current) => [...(appointmentData ?? []) as AdminAppointment[], ...current]);
+                setAdminBlocks((current) => [...(blockData ?? []) as AdminScheduleBlock[], ...current]);
+                setIsLoadingHistory(false);
+                return true;
             }
 
             setAppointments((appointmentData ?? []) as AdminAppointment[]);
@@ -216,10 +232,13 @@ export function useAdminSession(admin: AdminSessionState & ManualBookingState & 
             if (!hasLoadedAdminData && serviceData?.length) setManualServiceName(serviceData[0].name);
             hasLoadedAdminData = true;
             setIsLoading(false);
+            if (part === "all") setIsLoadingHistory(false);
+            return true;
         }
 
         async function initializeAdminData() {
-            await loadAdminData();
+            // Uma releitura no meio do caminho já traz tudo, então o histórico não é pedido de novo.
+            if (await loadAdminData("recent")) await loadAdminData("older");
         }
 
         void initializeAdminData();
@@ -261,7 +280,7 @@ export function useAdminSession(admin: AdminSessionState & ManualBookingState & 
             window.clearInterval(refreshTimer);
             window.removeEventListener("focus", refresh);
         };
-    }, [isAuthenticated, setAdminBlocks, setAdminClientProfiles, setAdminPushMessage, setAdminPushState, setAdminServices, setAdminTimeOverrides, setAppointments, setIsLoading, setManualServiceName, setPanelError]);
+    }, [isAuthenticated, setAdminBlocks, setAdminClientProfiles, setAdminPushMessage, setAdminPushState, setAdminServices, setAdminTimeOverrides, setAppointments, setIsLoading, setIsLoadingHistory, setManualServiceName, setPanelError]);
 
     async function handleLogin(event: React.FormEvent<HTMLFormElement>) {
         event.preventDefault();

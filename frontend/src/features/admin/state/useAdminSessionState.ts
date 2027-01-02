@@ -28,6 +28,8 @@ export function useAdminSessionState() {
     const [adminBlocks, setAdminBlocks] = useState<AdminScheduleBlock[]>([]);
     const [adminServices, setAdminServices] = useState<AdminServiceSetting[]>([]);
     const [isLoading, setIsLoading] = useState(false);
+    // Só vira false quando agendamentos e bloqueios antigos também chegaram.
+    const [isLoadingHistory, setIsLoadingHistory] = useState(true);
     const [panelError, setPanelError] = useState("");
     const [panelSuccess, setPanelSuccess] = useState("");
     const [notificationClock, setNotificationClock] = useState(() => Date.now());
@@ -48,11 +50,11 @@ export function useAdminSessionState() {
         adminBlocks, adminClientProfiles, adminNotificationsTriggerRef, adminNow,
         adminPushMessage, adminPushState, adminReferrals, adminReferralsError, adminServices,
         adminTimeOverrides, adminView, appointments, authBootstrapRef, email, hasLoadedAdminReferralsRef,
-        isAuthenticated, isCheckingSession, isLoading, isLoadingAdminReferrals, isLoggingIn,
+        isAuthenticated, isCheckingSession, isLoading, isLoadingAdminReferrals, isLoadingHistory, isLoggingIn,
         isUpdatingAdminPush, loginError, notificationClock, panelError, panelSuccess, password, setAdminBlocks,
         setAdminClientProfiles, setAdminNow, setAdminPushMessage, setAdminPushState, setAdminReferrals,
         setAdminReferralsError, setAdminServices, setAdminTimeOverrides, setAdminView, setAppointments,
-        setEmail, setIsAuthenticated, setIsCheckingSession, setIsLoading, setIsLoadingAdminReferrals,
+        setEmail, setIsAuthenticated, setIsCheckingSession, setIsLoading, setIsLoadingAdminReferrals, setIsLoadingHistory,
         setIsLoggingIn, setIsUpdatingAdminPush, setLoginError, setNotificationClock, setPanelError,
         setPanelSuccess, setPassword, setShowAdminBackToTop, showAdminBackToTop,
     };

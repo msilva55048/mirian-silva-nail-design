@@ -26,7 +26,7 @@ import {ServiceSettingsView} from "./views/ServiceSettingsView";
 export function AdminPanel() {
     const admin = useAdminPanel();
     const {
-        adminView, appointmentToRestore, email, handleLogin, isAuthenticated, isCheckingSession, isLoggingIn,
+        adminView, appointmentToRestore, email, handleLogin, isAuthenticated, isCheckingSession, isLoadingHistory, isLoggingIn,
         isRestoringAppointment, isSelectedAppointmentEditorInline, loginError, panelError, panelSuccess,
         password, passwordResetClient, passwordResetError, passwordResetSuccess,
         renderSelectedAppointmentEditor, restoreCancelledAppointment, scrollAdminToTop,
@@ -75,7 +75,9 @@ export function AdminPanel() {
                 {panelError && <p className="admin-panel__error">{panelError}</p>}
                 {panelSuccess && <p className="admin-panel__success">{panelSuccess}</p>}
 
-                {adminView === "notifications" ? (
+                {isLoadingHistory && (adminView === "finance" || adminView === "clients") ? (
+                    <div className="admin-loading">Carregando...</div>
+                ) : adminView === "notifications" ? (
                     <AdminNotificationsView admin={admin}/>
                 ) : adminView === "month" ? (
                     <MonthView admin={admin}/>

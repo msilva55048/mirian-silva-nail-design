@@ -1,4 +1,5 @@
 import {formatDateForInput} from "../../../shared/domain";
+import {historyCutoff, waitsForHistory} from "../adminHistory";
 import {type AdminPanelModel} from "../hooks/useAdminPanel";
 import {addDaysToInputDate, formatAdminDate} from "../utils";
 
@@ -7,7 +8,7 @@ export function AgendaView({admin}: {admin: AdminPanelModel}) {
     const {
         adminView, agendaAvailableTimes, agendaCalendarMonth, agendaDate, agendaDateAppointmentCount,
         agendaPickerMonthLabel, agendaVisibleWeekDates, dailyAgendaEntries, getAgendaMonthCalendarCells,
-        isLoading, moveAgendaPickerWeek, openAgendaMonthCalendar, openNewAppointmentFromAvailableTime,
+        isLoading, isLoadingHistory, moveAgendaPickerWeek, openAgendaMonthCalendar, openNewAppointmentFromAvailableTime,
         renderAdminAgendaClientRow, renderAdminAgendaEntry, renderBlockCard,
         selectAgendaPickerDate, setAgendaCalendarMonth, setAgendaDate, setAgendaWeekReferenceDate,
         setShowAgendaDatePicker, setShowAgendaMonthCalendar, showAgendaDatePicker, showAgendaMonthCalendar,
@@ -285,7 +286,7 @@ export function AgendaView({admin}: {admin: AdminPanelModel}) {
                     </div>
                 )}
 
-                                        {isLoading ? (
+                                        {isLoading || waitsForHistory(isLoadingHistory, adminView === "week" ? weekDates[0] : agendaDate, historyCutoff(new Date())) ? (
                     <div className="admin-loading">Carregando...</div>
                 ) : adminView === "agenda" ? (
                     <div className="admin-card-list admin-agenda-day-list">
