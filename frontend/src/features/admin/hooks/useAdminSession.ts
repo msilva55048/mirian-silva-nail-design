@@ -4,7 +4,7 @@ import {supabase} from "../../../lib/supabase";
 import {clearMirianLastAccessMode, setMirianLastAccessMode} from "../../../shared/accessMode";
 import {MIRIAN_ADMIN_EMAIL, type ScheduleTimeOverride} from "../../../shared/domain";
 import {fetchAllRows} from "../../../shared/fetchAllRows";
-import {historyCutoff} from "../adminHistory";
+import {initialWeek} from "../adminHistory";
 import {type AdminClientsState} from "../state/useAdminClientsState";
 import {type AdminSessionState} from "../state/useAdminSessionState";
 import {type ManualBookingState} from "../state/useManualBookingState";
@@ -156,14 +156,19 @@ export function useAdminSession(admin: AdminSessionState & ManualBookingState & 
         let latestLoad = 0;
         let pendingReload: number | undefined;
 
-        // "recent": do corte em diante, para a agenda abrir logo. "older": o restante. "all": releituras.
-        async function loadAdminData(part: "recent" | "older" | "all" = "all"): Promise<boolean> {
+        // "week": só a semana atual, para a agenda abrir logo. "rest": passado e futuro. "all": releituras.
+        async function loadAdminData(part: "week" | "rest" | "all" = "all"): Promise<boolean> {
             const currentLoad = ++latestLoad;
-            const cutoff = historyCutoff(new Date());
-            const byPart = <Query extends {gte: (column: string, value: string) => Query; lt: (column: string, value: string) => Query}>(query: Query, column: "appointment_date" | "block_date") => {
+            const week = initialWeek(new Date());
+            type DateFilter<Query> = {gte: (column: string, value: string) => Query; lte: (column: string, value: string) => Query; or: (filters: string) => Query};
+            const byPart = <Query extends DateFilter<Query>>(query: Query, column: "appointment_date" | "block_date") => {
                 if (part === "all") return query;
-                if (column === "appointment_date") return part === "recent" ? query.gte("appointment_date", cutoff) : query.lt("appointment_date", cutoff);
-                return part === "recent" ? query.gte("block_date", cutoff) : query.lt("block_date", cutoff);
+                if (column === "appointment_date") return part === "week"
+                    ? query.gte("appointment_date", week.first).lte("appointment_date", week.last)
+                    : query.or(`appointment_date.lt.${week.first},appointment_date.gt.${week.last}`);
+                return part === "week"
+                    ? query.gte("block_date", week.first).lte("block_date", week.last)
+                    : query.or(`block_date.lt.${week.first},block_date.gt.${week.last}`);
             };
             if (!hasLoadedAdminData) setIsLoading(true);
             setPanelError("");
@@ -211,9 +216,13 @@ export function useAdminSession(admin: AdminSessionState & ManualBookingState & 
                 return false;
             }
 
-            if (part === "older") {
-                setAppointments((current) => [...(appointmentData ?? []) as AdminAppointment[], ...current]);
-                setAdminBlocks((current) => [...(blockData ?? []) as AdminScheduleBlock[], ...current]);
+            if (part === "rest") {
+                // Passado e futuro cercam a semana já carregada: reordena como o servidor entregaria.
+                const byDateAndTime = (first: string, second: string) => first < second ? -1 : first > second ? 1 : 0;
+                setAppointments((current) => [...current, ...(appointmentData ?? []) as AdminAppointment[]]
+                    .sort((a, b) => byDateAndTime(a.appointment_date + a.start_time + a.id, b.appointment_date + b.start_time + b.id)));
+                setAdminBlocks((current) => [...current, ...(blockData ?? []) as AdminScheduleBlock[]]
+                    .sort((a, b) => byDateAndTime(a.block_date + a.start_time + a.id, b.block_date + b.start_time + b.id)));
                 setIsLoadingHistory(false);
                 return true;
             }
@@ -238,7 +247,7 @@ export function useAdminSession(admin: AdminSessionState & ManualBookingState & 
 
         async function initializeAdminData() {
             // Uma releitura no meio do caminho já traz tudo, então o histórico não é pedido de novo.
-            if (await loadAdminData("recent")) await loadAdminData("older");
+            if (await loadAdminData("week")) await loadAdminData("rest");
         }
 
         void initializeAdminData();

@@ -1,5 +1,5 @@
 import {formatDateForInput} from "../../../shared/domain";
-import {historyCutoff, waitsForHistory} from "../adminHistory";
+import {waitsForHistory} from "../adminHistory";
 import {type AdminPanelModel} from "../hooks/useAdminPanel";
 import {addDaysToInputDate, formatAdminDate} from "../utils";
 
@@ -190,7 +190,7 @@ export function AgendaView({admin}: {admin: AdminPanelModel}) {
                                                                 onClick={() => selectAgendaPickerDate(date)}
                                                             >
                                                                 <span>{new Date(`${date}T12:00:00`).getDate()}</span>
-                                                                {agendaDate === date && <small>{agendaDateAppointmentCount} {agendaDateAppointmentCount === 1 ? "horário" : "horários"}</small>}
+                                                                {agendaDate === date && <small>{isLoading || waitsForHistory(isLoadingHistory, date) ? "…" : `${agendaDateAppointmentCount} ${agendaDateAppointmentCount === 1 ? "horário" : "horários"}`}</small>}
                                                             </button>
                                                         );
                                                     })}
@@ -259,34 +259,40 @@ export function AgendaView({admin}: {admin: AdminPanelModel}) {
                     <div className="admin-top-agenda__header admin-available-times-panel">
                         <div style={{width: "100%"}}>
                             <span>Horários disponíveis</span>
-                            <strong>{agendaAvailableTimes.length} {agendaAvailableTimes.length === 1 ? "horário" : "horários"}</strong>
-
-                            {agendaAvailableTimes.length ? (
-                                <div className="admin-manual-times">
-                                    {agendaAvailableTimes.map((time) => (
-                                        <button
-                                            key={time}
-                                            type="button"
-                                            aria-label={`Criar novo agendamento às ${time}`}
-                                            title={`Novo agendamento às ${time}`}
-                                            onClick={() =>
-                                                openNewAppointmentFromAvailableTime(time)
-                                            }
-                                        >
-                                            {time}
-                                        </button>
-                                    ))}
-                                </div>
+                            {isLoading || waitsForHistory(isLoadingHistory, agendaDate) ? (
+                                <div className="admin-loading">Carregando...</div>
                             ) : (
-                                <div className="admin-empty admin-empty--top">
-                                    Nenhum horário disponível nesta data.
-                                </div>
+                                <>
+                                    <strong>{agendaAvailableTimes.length} {agendaAvailableTimes.length === 1 ? "horário" : "horários"}</strong>
+
+                                    {agendaAvailableTimes.length ? (
+                                        <div className="admin-manual-times">
+                                            {agendaAvailableTimes.map((time) => (
+                                                <button
+                                                    key={time}
+                                                    type="button"
+                                                    aria-label={`Criar novo agendamento às ${time}`}
+                                                    title={`Novo agendamento às ${time}`}
+                                                    onClick={() =>
+                                                        openNewAppointmentFromAvailableTime(time)
+                                                    }
+                                                >
+                                                    {time}
+                                                </button>
+                                            ))}
+                                        </div>
+                                    ) : (
+                                        <div className="admin-empty admin-empty--top">
+                                            Nenhum horário disponível nesta data.
+                                        </div>
+                                    )}
+                                </>
                             )}
                         </div>
                     </div>
                 )}
 
-                                        {isLoading || waitsForHistory(isLoadingHistory, adminView === "week" ? weekDates[0] : agendaDate, historyCutoff(new Date())) ? (
+                                        {isLoading || waitsForHistory(isLoadingHistory, adminView === "week" ? weekDates[0] : agendaDate) ? (
                     <div className="admin-loading">Carregando...</div>
                 ) : adminView === "agenda" ? (
                     <div className="admin-card-list admin-agenda-day-list">

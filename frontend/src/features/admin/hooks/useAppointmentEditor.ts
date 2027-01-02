@@ -1,3 +1,4 @@
+import {waitsForHistory} from "../adminHistory";
 import {useMemo} from "react";
 import {supabase} from "../../../lib/supabase";
 import {
@@ -22,7 +23,7 @@ export function useAppointmentEditor(admin: AdminSessionState & AdminAgendaState
         adminBlocks, adminNow, adminServices, adminTimeOverrides, appointments, appointmentToRestore,
         editAppointmentDate, editAppointmentEmail, editAppointmentMusicTaste, editAppointmentName,
         editAppointmentPhone, editAppointmentService, editAppointmentTime, editCalendarMonth,
-        editWeekReferenceDate, expandedAppointmentCardId, isRestoringAppointment, selectedAdminAppointment,
+        editWeekReferenceDate, expandedAppointmentCardId, isLoadingHistory, isRestoringAppointment, selectedAdminAppointment,
         setAgendaDate, setAppointmentConfirmation, setAppointmentEditError, setAppointments,
         setAppointmentToRestore, setClearingCancelledAppointmentId, setDeletingConfirmedAppointmentId,
         setEditAppointmentDate, setEditAppointmentEmail, setEditAppointmentMusicTaste, setEditAppointmentName,
@@ -166,6 +167,9 @@ export function useAppointmentEditor(admin: AdminSessionState & AdminAgendaState
             return [] as string[];
         }
 
+        // Sem a agenda completa, um horário ocupado apareceria como livre.
+        if (waitsForHistory(isLoadingHistory, editAppointmentDate)) return [] as string[];
+
         const candidateStarts = getConfiguredAdminStartMinutes(editAppointmentDate, adminTimeOverrides);
 
         const occupied: TimeInterval[] = [
@@ -224,6 +228,7 @@ export function useAppointmentEditor(admin: AdminSessionState & AdminAgendaState
         appointments,
         adminBlocks,
         adminTimeOverrides,
+        isLoadingHistory,
     ]);
 
     async function saveAppointmentChanges(confirmReopen = false) {

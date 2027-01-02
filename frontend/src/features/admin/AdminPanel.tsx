@@ -75,7 +75,7 @@ export function AdminPanel() {
                 {panelError && <p className="admin-panel__error">{panelError}</p>}
                 {panelSuccess && <p className="admin-panel__success">{panelSuccess}</p>}
 
-                {isLoadingHistory && (adminView === "finance" || adminView === "clients") ? (
+                {isLoadingHistory && !["agenda", "week", "settings"].includes(adminView) ? (
                     <div className="admin-loading">Carregando...</div>
                 ) : adminView === "notifications" ? (
                     <AdminNotificationsView admin={admin}/>

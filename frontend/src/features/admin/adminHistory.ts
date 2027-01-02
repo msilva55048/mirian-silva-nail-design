@@ -1,11 +1,17 @@
 import {formatDateForInput} from "../../shared/domain.ts";
 
-/** Primeiro dia que a agenda já traz na abertura: o mês inteiro de uma semana atrás. O anterior chega em seguida. */
-export function historyCutoff(now: Date) {
-    const weekAgo = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 7);
-    return formatDateForInput(new Date(weekAgo.getFullYear(), weekAgo.getMonth(), 1));
+export type DateRange = {first: string; last: string};
+
+/** Semana (segunda a domingo) que a agenda traz na abertura; o restante chega em seguida. */
+export function initialWeek(now: Date): DateRange {
+    const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (now.getDay() + 6) % 7);
+    return {
+        first: formatDateForInput(monday),
+        last: formatDateForInput(new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + 6)),
+    };
 }
 
-export function waitsForHistory(isLoadingHistory: boolean, date: string, cutoff: string) {
-    return isLoadingHistory && date < cutoff;
+/** Enquanto o restante não chega, datas fora da semana não podem parecer vazias ou livres. */
+export function waitsForHistory(isLoadingHistory: boolean, date: string, week: DateRange = initialWeek(new Date())) {
+    return isLoadingHistory && (date < week.first || date > week.last);
 }

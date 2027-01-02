@@ -1,5 +1,4 @@
 import {formatDateForInput} from "../../../shared/domain";
-import {historyCutoff, waitsForHistory} from "../adminHistory";
 import {mergeAdminAgendaItems} from "../adminAgendaBlocks";
 import {type AdminPanelModel} from "../hooks/useAdminPanel";
 import {formatAdminDate} from "../utils";
@@ -7,7 +6,7 @@ import {formatAdminDate} from "../utils";
 /** Agenda do mês. */
 export function MonthView({admin}: {admin: AdminPanelModel}) {
     const {
-        addMonthsToAgendaMonth, isLoading, isLoadingHistory, monthlyAgendaMonth, monthlyAgendaAppointments, monthlyAgendaDates,
+        addMonthsToAgendaMonth, isLoading, monthlyAgendaAppointments, monthlyAgendaDates,
         monthlyAgendaMonthLabel, monthlyPersonalBlocksByDate, renderAdminAgendaEntry, setMonthlyAgendaMonth,
     } = admin;
 
@@ -58,7 +57,7 @@ export function MonthView({admin}: {admin: AdminPanelModel}) {
                 </div>
             </div>
 
-            {isLoading || waitsForHistory(isLoadingHistory, `${monthlyAgendaMonth}-01`, historyCutoff(new Date())) ? (
+            {isLoading ? (
                 <div className="admin-loading">Carregando...</div>
             ) : monthlyAgendaDates.length ? (
                 <div className="admin-month-agenda__days">
